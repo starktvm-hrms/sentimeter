@@ -304,7 +304,18 @@ h2{font-family:var(--f-display);font-size:14.5px;font-weight:600;margin:0;letter
 .cal-i.paid{box-shadow:inset 3px 0 0 #f59e0b}.cal-i.published,.cal-i.partial{background:#e7f8ee}
 #cal-day .tbl td{white-space:normal;vertical-align:top}#cal-day .tbl td:first-child{min-width:260px;overflow-wrap:anywhere}
 .cal-ab{display:inline-grid;place-items:center;min-width:14px;height:14px;border-radius:3px;background:#475569;color:#fff;font-size:7.5px;font-weight:800;padding:0 2px}.cal-i .ct{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.cal-c.sel{background:var(--accent-soft)}.cal-more{border:0;background:transparent;color:var(--accent);font:inherit;font-size:11.5px;font-weight:600;cursor:pointer;text-align:left;padding:0 4px}
+.cal-c.sel{background:var(--accent-soft)}
+.cal-prow{display:flex;gap:12px;align-items:flex-start}.cal-th{flex:none}.cal-th{width:56px;height:56px;border-radius:10px;border:1px solid var(--line);background:var(--sunk);overflow:hidden;padding:0;cursor:pointer;display:grid;place-items:center;color:var(--muted);font-weight:700;font-size:12px}
+.cal-th img{width:100%;height:100%;object-fit:cover;display:block}.cal-ptxt{border:0;background:none;padding:0;text-align:left;font:inherit;color:inherit;cursor:pointer}.cal-ptxt:hover{color:var(--accent)}
+.cal-modal{position:fixed;inset:0;z-index:300;background:rgba(14,11,31,.55);display:grid;place-items:center;padding:20px}
+.cal-mcard{position:relative;background:var(--surface);color:var(--ink);border-radius:18px;max-width:min(560px,94vw);max-height:92vh;overflow:auto;box-shadow:0 30px 80px rgba(0,0,0,.35);display:flex;flex-direction:column}
+.cal-mx{position:absolute;top:10px;right:10px;width:34px;height:34px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:20px;cursor:pointer;z-index:1}
+.cal-mimg{background:#000;display:grid;place-items:center;border-radius:18px 18px 0 0;overflow:hidden}.cal-mimg img{width:100%;height:auto;max-height:56vh;object-fit:contain;display:block}
+.cal-mbody{padding:16px 18px 18px;display:flex;flex-direction:column;gap:8px}.cal-mhead{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.cal-mp{display:inline-flex;align-items:center;gap:5px;font-weight:600;font-size:13px}.cal-mp svg{width:16px;height:16px}
+.cal-mt{margin:4px 0 0;font-size:16px}.cal-mtext{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.55}
+.cal-mstats{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--muted);border-top:1px solid var(--line);padding-top:10px}.cal-mstats b{color:var(--ink)}
+.cal-mact{display:flex;gap:8px;margin-top:4px}.cal-more{border:0;background:transparent;color:var(--accent);font:inherit;font-size:11.5px;font-weight:600;cursor:pointer;text-align:left;padding:0 4px}
 .seg-sm{display:inline-flex;border:1px solid var(--line);border-radius:10px;padding:2px;gap:2px}.seg-sm button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:12.5px;font-weight:600;padding:5px 10px;border-radius:8px;cursor:pointer}
 .seg-sm button.on{background:var(--accent-soft);color:var(--accent)}
 .promo-chk{display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;white-space:nowrap}.promo-chk input{accent-color:#f59e0b}
@@ -2344,6 +2355,7 @@ function mrModel(b,Pin){
   plats.filter(p=>p.key==="tiktok").forEach(p=>slides.push({type:"plat",p}));
   if(plats.some(p=>p.key==="tiktok"))postSlides("Post-wise performance - TikTok",tts,"x");
   let L=null,Cm=null;
+  slides.push(...mrAllSlides(b,{R},SMA.grpAll||"cards"));   // every post of the period (cards or table), after the platform pages
   if(rc.sections.listening){L=mrListening(b,P,days);
     if(L){slides.push({type:"ugc",L,cards:L.top},{type:"sent",L});if(L.secs)slides.push({type:"secs",L});const kn=Math.ceil(L.kw.length/48);for(let i=0;i<kn;i++)slides.push({type:"kw",L,items:L.kw.slice(i*48,i*48+48),page:i+1,pages:kn});
       slides.push({type:"trend",L},{type:"geo",L},{type:"tags",L},{type:"neg",L,cards:L.neg});}}
@@ -2638,6 +2650,7 @@ function smaMonthly(b){
     <select class="select" id="mr-sort" aria-label="Sort posts"><option value="date" ${SMA.mrSort==="date"?"selected":""}>Posts by date</option><option value="eng" ${SMA.mrSort==="eng"?"selected":""}>Posts by engagement</option><option value="reach" ${SMA.mrSort==="reach"?"selected":""}>Posts by reach</option></select>
     <select class="select" id="mr-limit" aria-label="Posts shown">${[[0,"All posts"],[10,"Top 10"],[20,"Top 20"]].map(([v,l])=>`<option value="${v}" ${SMA.mrLimit===v?"selected":""}>${l}</option>`).join("")}</select>
     <label class="nopaid"><input type="checkbox" id="mr-nopaid" ${SMA.noPaid?"checked":""}> Leave out promoted posts</label>
+    <select class="select" id="mr-all" aria-label="All posts pages">${[["cards","All posts: cards"],["table","All posts: table"],["off","No all-posts pages"]].map(([v,l])=>`<option value="${v}" ${(SMA.grpAll||"cards")===v?"selected":""}>${l}</option>`).join("")}</select>
     <span class="spacer" style="flex:1"></span><button class="btn" type="button" id="mr-csv">Copy posts (CSV)</button><button class="btn" type="button" id="mr-ppt">Download PPT</button><button class="btn primary" type="button" id="mr-pdf">Download PDF</button></div>
     <textarea id="mr-out" class="no-print" hidden rows="4" style="width:100%;margin-bottom:12px" aria-label="CSV output"></textarea>`;
   if(!M.plats.length&&!M.R.posts.length)return toolbar+`<div class="card"><p class="empty">No platform is connected for ${esc(b.name)} yet. Connect Facebook, Instagram, LinkedIn or YouTube in <a href="#sma-${b.id}-settings">Settings</a>, sync, and the monthly report fills in automatically.</p></div>`;
@@ -3254,6 +3267,7 @@ function bindBrand(b,tab){
     $("mr-sort").onchange=e=>{SMA.mrSort=e.target.value;renderSMA();};
     $("mr-limit").onchange=e=>{SMA.mrLimit=+e.target.value;renderSMA();};
     if($("mr-nopaid"))$("mr-nopaid").onchange=e=>{SMA.noPaid=e.target.checked;renderSMA();};
+    if($("mr-all"))$("mr-all").onchange=e=>{SMA.grpAll=e.target.value;renderSMA();};
     const exp=(id,fn,label)=>{const btn=$(id);if(!btn)return;btn.onclick=async()=>{if(btn.disabled)return;btn.disabled=true;
       try{await fn(SMA.mrModel,btn);smaMsg("Downloaded.");}catch(err){smaMsg(err.message||String(err),true);}finally{btn.disabled=false;btn.textContent=label;}};};
     exp("mr-pdf",mrPDF,"Download PDF");exp("mr-ppt",mrPPT,"Download PPT");
@@ -3618,9 +3632,9 @@ async function renderCalendar(){const root=$("cal-root");
   const push=(d,x)=>{(byDay[d]=byDay[d]||[]).push(x);};
   posts.forEach(p=>{const live=["published","partial"].includes(p.status);const d=p.status==="scheduled"&&p.when?localDay(new Date(p.when)):live&&(p.published_at||p.when)?localDay(new Date(p.published_at||p.when)):null;if(!d)return;
     const keys=Object.entries(p.results||{}).filter(([,r])=>r.ok&&r.id).map(([k,r])=>{sent.add(k+":"+r.id);return {k,key:k+":"+r.id,url:r.url,paid:isPromoted(b,k,{id:r.id})};});
-    push(d,{k:p.platforms[0],t:(p.title||p.text||"Untitled").split("\n")[0],st:p.status,id:p.id,keys,paid:keys.some(x=>x.paid),url:(keys[0]||{}).url,day:d,when:p.published_at||p.when});});
+    push(d,{k:p.platforms[0],plats:p.platforms,t:(p.title||p.text||"Untitled").split("\n")[0],full:p.text||"",title:p.title||"",img:(p.media||[])[0]?`api/sma/brands/${b.id}/media/${p.media[0]}`:"",st:p.status,id:p.id,keys,paid:keys.some(x=>x.paid),url:(keys[0]||{}).url,day:d,when:p.published_at||p.when});});
   R.posts.forEach(p=>{const key=promoKey(p.plat,p);if(sent.has(key))return;const d=localDay(new Date(p.published));
-    push(d,{k:p.plat,t:(p.title||p.text||"").split("\n")[0]||"Post",st:"live",url:p.url,key,paid:p.paid,auto:!!p.promoted,tag:tags[key],account:p.account,reach:p.reach,eng:p.eng,day:d,when:p.published});});
+    push(d,{k:p.plat,t:(p.title||p.text||"").split("\n")[0]||"Post",full:p.text||"",title:p.title||"",img:p.thumb?thumbUrl(b.id,p.thumb):(p.pic||""),st:"live",url:p.url,key,paid:p.paid,auto:!!p.promoted,tag:tags[key],account:p.account,reach:p.reach,eng:p.eng,day:d,when:p.published});});
   const F=PUB.calF||"all",keep=x=>F==="all"||(F==="paid"?x.paid:!x.paid&&x.st!=="scheduled"&&x.st!=="draft");
   Object.keys(byDay).forEach(d=>byDay[d]=byDay[d].filter(keep).sort((a,c)=>(a.when||"")<(c.when||"")?-1:1));
   const inMonth=x=>x.day&&x.day.slice(0,7)===PUB.calM,all=Object.values(byDay).flat().filter(inMonth),nPaid=all.filter(x=>x.paid).length;
@@ -3630,7 +3644,8 @@ async function renderCalendar(){const root=$("cal-root");
     return `<div class="card" id="cal-day"><div class="card-head"><h2>${new Date(d+"T00:00:00").toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</h2><button class="btn" type="button" id="cal-day-close">Close</button></div><div class="card-body">
       ${it.length?`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Post</th><th>Platform</th><th class="r">Reach</th><th class="r">Engagements</th><th>Promoted</th><th></th></tr></thead><tbody>${it.map(x=>{
         const ks=x.keys||(x.key?[{k:x.k,key:x.key,paid:x.paid}]:[]);
-        return `<tr><td style="max-width:420px">${x.paid?`<span class="paid-tag">Paid</span>`:""}${esc(x.t.slice(0,140))}${x.st==="scheduled"?` <span class="pill neu">Scheduled</span>`:x.id?` <span class="hint">· published with Sentimeter</span>`:""}</td>
+        return `<tr><td style="max-width:480px"><div class="cal-prow"><button type="button" class="cal-th" data-prev="${it.indexOf(x)}" title="Preview">${x.img?`<img src="${esc(x.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:'${esc((MRP[x.k]||{a:""}).a)}'}))">`:`<span>${esc((MRP[x.k]||{a:""}).a)}</span>`}</button>
+          <div><button type="button" class="cal-ptxt" data-prev="${it.indexOf(x)}">${x.paid?`<span class="paid-tag">Paid</span>`:""}${esc(x.t.slice(0,140))}</button>${x.st==="scheduled"?` <span class="pill neu">Scheduled</span>`:x.id?` <span class="hint">· published with Sentimeter</span>`:""}</div></div></td>
           <td style="white-space:nowrap">${PICON[x.k]||`<span class="cal-ab" style="background:${(MRP[x.k]||{}).c||"#475569"}">${esc((MRP[x.k]||{a:x.k.slice(0,2)}).a)}</span>`} ${esc((MRP[x.k]||{n:x.k}).n)}${x.account?`<div class="hint">${esc(x.account)}</div>`:""}</td><td class="r">${x.reach==null?"–":fmtInt(x.reach)}</td><td class="r">${x.eng==null?"–":fmtInt(x.eng)}</td>
           <td>${ks.length?ks.map(k=>{const t=tags[k.key];return `<label class="promo-chk"><input type="checkbox" data-promo="${esc(k.key)}" ${k.paid?"checked":""}> ${ks.length>1?esc((MRP[k.k]||{n:k.k}).n):"Promoted"}</label>${t?` <button type="button" class="linkish" data-promo-reset="${esc(k.key)}" title="Tagged by ${esc(t.by||"")}">use platform signal</button>`:(x.auto&&k.paid?` <span class="hint">detected</span>`:"")}`;}).join("<br>"):`<span class="hint">after it goes live</span>`}</td>
           <td class="r">${x.url?`<a class="btn" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" style="padding:4px 10px;font-size:12.5px">Open ↗</a>`:x.id?`<button class="btn" type="button" data-cal-post="${x.id}" style="padding:4px 10px;font-size:12.5px">Edit</button>`:""}</td></tr>`;}).join("")}</tbody></table></div>`:`<p class="empty">Nothing on this day${F!=="all"?" for this filter":""}.</p>`}
@@ -3648,7 +3663,23 @@ async function renderCalendar(){const root=$("cal-root");
   if($("cal-day-close"))$("cal-day-close").onclick=()=>{PUB.calDay=null;renderCalendar();};
   const setTag=async(key,val)=>{try{const j=await smaApi(`/brands/${b.id}/promoted`,{method:"POST",body:JSON.stringify({key,promoted:val})});(SMA.extra[b.id]=SMA.extra[b.id]||{}).promoted=j.promoted;renderCalendar();}catch(e){alert(e.message);}};
   root.querySelectorAll("[data-promo]").forEach(x=>x.onchange=()=>setTag(x.dataset.promo,x.checked));
-  root.querySelectorAll("[data-promo-reset]").forEach(x=>x.onclick=()=>setTag(x.dataset.promoReset,null));}
+  root.querySelectorAll("[data-promo-reset]").forEach(x=>x.onclick=()=>setTag(x.dataset.promoReset,null));
+  root.querySelectorAll("[data-prev]").forEach(x=>x.onclick=()=>calPreview(b,(byDay[PUB.calDay]||[])[+x.dataset.prev]));}
+/* full preview of one post: image, whole caption, platforms, figures, link */
+function calPreview(b,x){if(!x)return;const old=$("cal-prev-modal");if(old)old.remove();
+  const plats=x.plats||[x.k],rate=x.reach?pctf((x.eng||0)/x.reach):null,when=x.when?new Date(x.when):null;
+  const m=document.createElement("div");m.id="cal-prev-modal";m.className="cal-modal";m.setAttribute("role","dialog");m.setAttribute("aria-label","Post preview");
+  m.innerHTML=`<div class="cal-mcard"><button type="button" class="cal-mx" aria-label="Close">×</button>
+    ${x.img?`<div class="cal-mimg"><img src="${esc(x.img)}" alt="" referrerpolicy="no-referrer"></div>`:""}
+    <div class="cal-mbody"><div class="cal-mhead">${plats.map(k=>`<span class="cal-mp">${PICON[k]||""} ${esc((MRP[k]||{n:k}).n)}</span>`).join("")}${x.paid?`<span class="paid-tag">Paid</span>`:""}${x.st==="scheduled"?`<span class="pill neu">Scheduled</span>`:""}</div>
+      <div class="hint">${x.account?esc(x.account)+" · ":""}${when?when.toLocaleString("en-IN",{weekday:"short",day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit"}):""}</div>
+      ${x.title?`<h3 class="cal-mt">${esc(x.title)}</h3>`:""}<div class="cal-mtext">${esc(x.full||x.t||"(No caption)")}</div>
+      ${x.reach!=null||x.eng!=null?`<div class="cal-mstats"><span><b>${x.reach==null?"–":fmtInt(x.reach)}</b> ${x.k==="youtube"||x.k==="x"?"views":"reach"}</span><span><b>${fmtInt(x.eng||0)}</b> engagements</span>${rate?`<span><b>${rate}</b> engagement rate</span>`:""}</div>`:""}
+      <div class="cal-mact">${x.url?`<a class="btn primary" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">Open the post ↗</a>`:""}${x.id&&x.st==="scheduled"?`<button type="button" class="btn" data-medit="${x.id}">Edit</button>`:""}</div></div></div>`;
+  document.body.appendChild(m);
+  const close=()=>{m.remove();document.removeEventListener("keydown",onk);};const onk=e=>{if(e.key==="Escape")close();};
+  m.addEventListener("click",e=>{if(e.target===m||e.target.closest(".cal-mx"))close();const ed=e.target.closest("[data-medit]");if(ed){close();const p=(PUB.posts[b.id]||[]).find(q=>q.id===ed.dataset.medit);if(p){PUB.draft=Object.assign(draftFrom(p),{brand:b.id});PUB.tab="create";go("publish");}}});
+  document.addEventListener("keydown",onk);m.querySelector(".cal-mx").focus();}
 
 /* ---------- Brand workspace: one brand selected in the sidebar drives every section ---------- */
 let CURB=(()=>{try{return localStorage.getItem("sentimeter-brand")||null;}catch(e){return null;}})(),BRLOAD=false;
