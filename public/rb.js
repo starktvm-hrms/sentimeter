@@ -355,6 +355,25 @@ function topPosts(doc, cfg) {
   ps.sort((a, c) => k === "date" ? (c.published < a.published ? -1 : 1) : ((c[k] || 0) - (a[k] || 0)));
   return ps.slice(0, cfg.limit || 5).map(p => ({ ...p, img: p.thumb ? thumbUrl(b.id, p.thumb) : p.pic }));
 }
+/* every post in the period, one per platform post or combined across platforms (same content posted on several networks) */
+function postList(doc, cfg) {
+  const b = brandOf(doc, cfg), P = rbPeriod(doc, cfg.period), M = b && model(b, P);
+  if (!M) return [];
+  const raw = postsOf(M, cfg.platform, cfg.campaign);
+  const img = p => p.thumb ? thumbUrl(b.id, p.thumb) : p.pic;
+  let list;
+  if (cfg.combine) {
+    const keep = new Set(raw.map(p => p.key + "|" + p.id));
+    list = (M.R.groups || []).map(g => ({ g, ps: g.posts.filter(p => keep.has(p.key + "|" + p.id)) })).filter(x => x.ps.length).map(({ g, ps }) => ({
+      plats: [...new Set(ps.map(p => p.plat))], published: ps.map(p => p.published).sort()[0], title: g.title, text: g.text,
+      reach: ps.some(p => p.reach != null) ? ps.reduce((a, p) => a + (p.reach || 0), 0) : null, eng: ps.reduce((a, p) => a + (p.eng || 0), 0),
+      paid: ps.some(p => p.paid), img: (g.thumb ? thumbUrl(b.id, g.thumb) : null) || ps.map(img).find(Boolean) || null }));
+  } else list = raw.map(p => ({ plats: [p.plat], published: p.published, title: p.title, text: p.text, reach: p.reach, eng: p.eng, paid: p.paid, img: img(p) }));
+  if (cfg.paid === "organic") list = list.filter(p => !p.paid); else if (cfg.paid === "paid") list = list.filter(p => p.paid);
+  const s = cfg.sort || "date_asc";
+  list.sort((a, c) => s === "date_desc" ? (c.published > a.published ? 1 : -1) : s === "eng" ? (c.eng || 0) - (a.eng || 0) : s === "reach" ? (c.reach || 0) - (a.reach || 0) : (a.published > c.published ? 1 : -1));
+  return list;
+}
 function hashtags(doc, cfg) {
   const b = brandOf(doc, cfg); const P = rbPeriod(doc, cfg.period); if (!b) return [];
   if (cfg.source === "posts") {
@@ -482,13 +501,14 @@ const WIDGETS = {
   competitor: { label: "Competitor comparison", ic: "competitor", w: 520, h: 300, cfg: { net: "ig", group: "all", limit: 10 } },
   sov: { label: "Share of voice", ic: "sov", w: 360, h: 260, cfg: { basis: "followers", net: "ig", group: "all", limit: 6, alert: "", manual: "" } },
   topposts: { label: "Top performing posts", ic: "posts", w: 560, h: 330, cfg: { sort: "eng", limit: 3, campaign: "" } },
+  postlist: { label: "Monthly posts", ic: "posts", w: 698, h: 600, cfg: { title: "Posts this period", layout: "cards", cols: 3, sort: "date_asc", paid: "all", combine: true, limit: 9, offset: 0, campaign: "" } },
   topmentions: { label: "Top mentions", ic: "mentions", w: 520, h: 300, cfg: { sort: "reach", limit: 4, tone: "all", alert: "" } },
   hashtags: { label: "Top hashtags", ic: "tags", w: 360, h: 240, cfg: { source: "listening", limit: 15, style: "cloud", alert: "" } },
   growth: { label: "Audience growth", ic: "growth", w: 460, h: 260, cfg: {} },
   geo: { label: "Geographic insights", ic: "geo", w: 360, h: 260, cfg: { limit: 8, alert: "" } }
 };
 const WIDGET_GROUPS = [["Metrics", ["kpi", "table", "platcompare", "growth"]], ["Charts", ["line", "bar", "area", "pie", "donut"]],
-  ["Listening & competitors", ["sentiment", "topmentions", "hashtags", "geo", "competitor", "sov"]], ["Content", ["topposts"]]];
+  ["Listening & competitors", ["sentiment", "topmentions", "hashtags", "geo", "competitor", "sov"]], ["Content", ["postlist", "topposts"]]];
 
 function manualRows(txt) {
   return String(txt || "").split(/\n/).map(l => l.split(/[,\t]/)).filter(a => a.length >= 2 && a[0].trim() && !isNaN(parseFloat(a[1]))).map(a => [a[0].trim(), parseFloat(a[1])]);
@@ -592,6 +612,22 @@ function widgetBody(el, doc, c, w, h) {
       <div class="rbw-pt">${esc((p.title || p.text || "(No caption)").slice(0, 160))}</div>
       <div class="rbw-ps"><span><b>${p.reach == null ? "–" : compact(p.reach)}</b> ${p.plat === "youtube" || p.plat === "x" ? "views" : "reach"}</span><span><b>${compact(p.eng || 0)}</b> engagements</span></div></div></div>`).join("")}</div>`;
   }
+  if (k === "postlist") {
+    const all = postList(doc, c), from = Math.max(0, +c.offset || 0), n = Math.max(1, +c.limit || 9), ps = all.slice(from, from + n);
+    if (!all.length) return `<div class="rbc-empty">No posts in this period${c.paid !== "all" ? " for this filter" : ""}</div>`;
+    if (!ps.length) return `<div class="rbc-empty">No more posts: this period has ${all.length}</div>`;
+    const range = `<div class="rbw-lrange">Posts ${from + 1}–${from + ps.length} of ${all.length}</div>`;
+    const chips = p => p.plats.map(k => `<span class="rbw-chip" style="background:${PLAT_COLORS[k] || "#555"}">${esc((MRP[k] || { a: k }).a)}</span>`).join("") + (p.paid ? `<span class="rbw-chip" style="background:#F59E0B">PAID</span>` : "");
+    const rate = p => p.reach ? pctf((p.eng || 0) / p.reach) : "–";
+    if (c.layout === "table") {
+      return `<table class="rbw-tbl rbw-ltbl"><thead><tr><th>Date</th><th>Platform</th><th>Post</th><th>Reach / views</th><th>Engagements</th><th>Rate</th></tr></thead><tbody>${ps.map(p => `<tr><td>${fmtD(localDay(new Date(p.published)))}</td><td>${chips(p)}</td><td class="t">${esc((p.title || p.text || "(No caption)").slice(0, 90))}</td><td>${p.reach == null ? "–" : compact(p.reach)}</td><td>${compact(p.eng || 0)}</td><td>${rate(p)}</td></tr>`).join("")}</tbody></table>` + range;
+    }
+    const cols = clamp(+c.cols || 3, 1, 5);
+    return `<div class="rbw-lgrid" style="--c:${cols}">${ps.map(p => `<div class="rbw-lcard">${p.img ? `<img src="${esc(p.img)}" alt="" crossorigin="anonymous" referrerpolicy="no-referrer">` : `<div class="rbw-noimg">${esc((MRP[p.plats[0]] || { a: "" }).a)}</div>`}
+      <div class="rbw-pb"><div class="rbw-pm">${chips(p)}<span>${fmtD(localDay(new Date(p.published)), true)}</span></div>
+      ${p.title ? `<div class="rbw-pt b">${esc(p.title.slice(0, 90))}</div>` : ""}<div class="rbw-pt">${esc((p.text || (p.title ? "" : "(No caption)")).slice(0, 180))}</div>
+      <div class="rbw-ps"><span><b>${p.reach == null ? "–" : compact(p.reach)}</b> reach</span><span><b>${compact(p.eng || 0)}</b> eng.</span><span><b>${rate(p)}</b></span></div></div></div>`).join("")}</div>` + range;
+  }
   if (k === "topmentions") {
     const L = listening(b, P, c.alert);
     if (!L || !L.cur.length) return `<div class="rbc-empty">No listening mentions for this period</div>`;
@@ -632,7 +668,8 @@ function widgetFields(k) {
     bar: [...brand, "mode", "platform", "metric", "split", ...per, "manual"], pie: [...brand, "metric", ...per, "manual"], donut: [...brand, "metric", ...per, "manual"],
     table: [...brand, "metrics", ...per], platcompare: [...brand, "metric", ...per, "manual"], sentiment: [...brand, "alert", ...per],
     competitor: [...brand, "net", "group", "limit"], sov: [...brand, "basis", "net", "group", "alert", "limit", ...per, "manual"],
-    topposts: [...brand, "platform", "sort", "limit", "campaign", ...per], topmentions: [...brand, "alert", "tone", "msort", "limit", ...per],
+    topposts: [...brand, "platform", "sort", "limit", "campaign", ...per],
+    postlist: [...brand, "platform", "paidf", "layout", "cols", "lsort", "limit", "offset", "combine", "campaign", ...per], topmentions: [...brand, "alert", "tone", "msort", "limit", ...per],
     hashtags: [...brand, "source", "platform", "alert", "style", "limit", ...per], growth: [...brand, "platform", ...per], geo: [...brand, "alert", "limit", ...per]
   };
   return F[k] || brand;
@@ -675,6 +712,7 @@ function T(doc) {
           w("donut", 48, 716, 340, 280, { title: "Reach share", metric: "reach" }), w("growth", 402, 716, 344, 280, { title: "Audience growth" })]),
         page("Top content", [H("Top performing posts"), w("topposts", 48, 146, 698, 380, { title: "Top posts by engagement", limit: 3 }),
           w("bar", 48, 542, 698, 270, { title: "Posts published per day", metric: "posts", mode: "daily", split: true })]),
+        page("All posts", [H("All posts this month"), w("postlist", 48, 146, 698, 900, { showTitle: false, limit: 9, cols: 3 })]),
         page("Listening", [H("Social listening"), ...kpis(146, ["mentions", "mention_reach", "positive", "net_sentiment"]),
           w("topmentions", 48, 282, 698, 360, { title: "Top mentions", limit: 4 }), w("hashtags", 48, 658, 340, 290, { title: "Top hashtags" }), w("geo", 402, 658, 344, 290, { title: "Where mentions came from" })])
       ]
@@ -1363,9 +1401,16 @@ function widgetPanel(e) {
     limit: F("How many", inNum(ck("limit"), c.limit, { min: 1, max: 30 })),
     tone: F("Sentiment", inSel(ck("tone"), [["all", "All"], ["pos", "Positive"], ["neu", "Neutral"], ["neg", "Negative"]], c.tone)),
     source: F("Hashtags from", inSel(ck("source"), [["listening", "Listening mentions"], ["posts", "Brand's own posts"]], c.source)),
-    style: F("Show as", inSel(ck("style"), [["cloud", "Tag cloud"], ["bars", "Bar chart"]], c.style))
+    style: F("Show as", inSel(ck("style"), [["cloud", "Tag cloud"], ["bars", "Bar chart"]], c.style)),
+    paidf: F("Posts", inSel(ck("paid"), [["all", "All posts"], ["organic", "Organic only"], ["paid", "Promoted only"]], c.paid), "Promoted posts are tagged in the Content Calendar."),
+    layout: F("Layout", inSel(ck("layout"), [["cards", "Cards with images"], ["table", "Table"]], c.layout)),
+    cols: c.layout === "table" ? "" : F("Cards per row", inSel(ck("cols"), [[1, "1"], [2, "2"], [3, "3"], [4, "4"], [5, "5"]], c.cols)),
+    lsort: F("Order", inSel(ck("sort"), [["date_asc", "Date (oldest first)"], ["date_desc", "Date (newest first)"], ["eng", "Most engagements"], ["reach", "Most reach / views"]], c.sort)),
+    offset: F("Start from post no.", inNum(ck("offset"), (+c.offset || 0) + 0, { min: 0, max: 2000 }), "0 = the first post. Follow-on pages set this for you."),
+    combine: inChk(ck("combine"), c.combine, "Combine the same post shared on several platforms")
   };
-  return `<div class="rb-grp">${F("Title", inTxt(ck("title"), c.title, W.label))}${k !== "kpi" ? inChk(ck("showTitle"), c.showTitle, "Show title") : ""}</div>
+  const more = k === "postlist" ? (() => { const n = postList(ST.doc, c).length, from = (+c.offset || 0) + (+c.limit || 9); return n > from ? `<div class="rb-box"><b>${n - from} more post${n - from === 1 ? "" : "s"}</b> in this period don't fit here.<button type="button" class="btn primary" data-act="postpages">Add pages for the rest</button><span class="rb-note">Adds pages after this one with the same layout, continuing the list.</span></div>` : `<p class="rb-note">All ${n} post${n === 1 ? "" : "s"} in this period are shown${(+c.offset || 0) ? " (with the earlier pages)" : ""}.</p>`; })() : "";
+  return `${more}<div class="rb-grp">${F("Title", inTxt(ck("title"), c.title, W.label))}${k !== "kpi" ? inChk(ck("showTitle"), c.showTitle, "Show title") : ""}</div>
     <div class="rb-subh">Data</div>${widgetFields(k).filter(f => !(f === "platform" && k === "hashtags" && c.source !== "posts")).map(f => fld[f] || "").join("")}
     <p class="rb-note">Comparison: ${ST.doc.compare === "none" ? "off" : ST.doc.compare === "year" ? "same period last year" : "previous period"} (change it under Report settings). Data updates automatically when the period or filters change.</p>`;
 }
@@ -1967,7 +2012,7 @@ function onField(ev, final) {
     if (t.dataset.k.startsWith("props.font") && v) loadGoogleFont(v);
     if (t.dataset.k.startsWith("props.cfg")) { const e = els[0]; if (t.dataset.k === "props.cfg.brand") ensureData(doc).then(() => { renderStage(); renderNavSoon(); }); }
     renderStage(); renderNavSoon();
-    if (final) { commit("edit"); if (/cfg\.(mode|source|basis|period|brand)|ratio/.test(t.dataset.k)) renderRight(); }
+    if (final) { commit("edit"); if (/cfg\.(mode|source|basis|period|brand|layout|offset|limit|paid|platform|combine|campaign)|ratio/.test(t.dataset.k)) renderRight(); }
     return;
   }
   if (t.dataset.pg) { setPath(curPage(), t.dataset.pg, v); renderStage(); renderNavSoon(); if (final) { commit("page"); if (t.dataset.pg === "orientation" && ST.fit) { ST.zoom = fitZoom(); renderStage(); } if (t.dataset.pg === "name") renderNav(); } return; }
@@ -2037,6 +2082,18 @@ async function doAct(a, btn) {
     case "pgbg": return pickFile("image", async f => { toast("Uploading…", 30000); try { const r = await uploadFile(f); curPage().bgImage = r.src; commit("bg"); renderStage(); renderNavSoon(); renderRight(); toast("Background set"); } catch (e) { toast(e.message, 6000, true); } });
     case "pgbgclear": curPage().bgImage = ""; commit("bg"); renderStage(); renderNavSoon(); return renderRight();
     case "hfall": doc.pages.forEach(p => { p.header = "inherit"; p.footer = "inherit"; }); commit("hf"); renderStage(); renderNavSoon(); return renderRight();
+    case "postpages": {   // continue a Monthly posts list on new pages
+      const e = selEls()[0]; if (!e || e.props.kind !== "postlist") return;
+      const c = e.props.cfg, n = postList(doc, c).length, per = Math.max(1, +c.limit || 9);
+      let from = (+c.offset || 0) + per, at = ST.page + 1, added = 0;
+      while (from < n && added < 40) {
+        const pg = newPage(curPage().name.replace(/ \(cont\.\)( \d+)?$/, "") + " (cont.)" + (added ? " " + (added + 1) : ""));
+        pg.orientation = curPage().orientation; pg.bg = curPage().bg;
+        const cp = clone(e); cp.id = uid(); cp.group = ""; cp.props.cfg.offset = from; pg.elements.push(cp);
+        doc.pages.splice(at, 0, pg); at++; from += per; added++;
+      }
+      commit("post pages"); renderAll(); toast(`${added} page${added === 1 ? "" : "s"} added`); return;
+    }
     case "mvpage": case "cppage": { const s = $q("#rb-mvpage"); if (s) moveToPage(+s.value, a === "cppage"); return; }
   }
 }

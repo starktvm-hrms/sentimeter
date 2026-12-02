@@ -31,13 +31,14 @@ const WIDGETS = {
   competitor: { label: "Competitor comparison", ic: "competitor", w: 520, h: 300, cfg: { net: "ig", group: "all", limit: 10 } },
   sov: { label: "Share of voice", ic: "sov", w: 360, h: 260, cfg: { basis: "followers", net: "ig", group: "all", limit: 6, alert: "", manual: "" } },
   topposts: { label: "Top performing posts", ic: "posts", w: 560, h: 330, cfg: { sort: "eng", limit: 3, campaign: "" } },
+  postlist: { label: "Monthly posts", ic: "posts", w: 698, h: 600, cfg: { title: "Posts this period", layout: "cards", cols: 3, sort: "date_asc", paid: "all", combine: true, limit: 9, offset: 0, campaign: "" } },
   topmentions: { label: "Top mentions", ic: "mentions", w: 520, h: 300, cfg: { sort: "reach", limit: 4, tone: "all", alert: "" } },
   hashtags: { label: "Top hashtags", ic: "tags", w: 360, h: 240, cfg: { source: "listening", limit: 15, style: "cloud", alert: "" } },
   growth: { label: "Audience growth", ic: "growth", w: 460, h: 260, cfg: {} },
   geo: { label: "Geographic insights", ic: "geo", w: 360, h: 260, cfg: { limit: 8, alert: "" } }
 };
 const WIDGET_GROUPS = [["Metrics", ["kpi", "table", "platcompare", "growth"]], ["Charts", ["line", "bar", "area", "pie", "donut"]],
-  ["Listening & competitors", ["sentiment", "topmentions", "hashtags", "geo", "competitor", "sov"]], ["Content", ["topposts"]]];
+  ["Listening & competitors", ["sentiment", "topmentions", "hashtags", "geo", "competitor", "sov"]], ["Content", ["postlist", "topposts"]]];
 
 function manualRows(txt) {
   return String(txt || "").split(/\n/).map(l => l.split(/[,\t]/)).filter(a => a.length >= 2 && a[0].trim() && !isNaN(parseFloat(a[1]))).map(a => [a[0].trim(), parseFloat(a[1])]);
@@ -141,6 +142,22 @@ function widgetBody(el, doc, c, w, h) {
       <div class="rbw-pt">${esc((p.title || p.text || "(No caption)").slice(0, 160))}</div>
       <div class="rbw-ps"><span><b>${p.reach == null ? "–" : compact(p.reach)}</b> ${p.plat === "youtube" || p.plat === "x" ? "views" : "reach"}</span><span><b>${compact(p.eng || 0)}</b> engagements</span></div></div></div>`).join("")}</div>`;
   }
+  if (k === "postlist") {
+    const all = postList(doc, c), from = Math.max(0, +c.offset || 0), n = Math.max(1, +c.limit || 9), ps = all.slice(from, from + n);
+    if (!all.length) return `<div class="rbc-empty">No posts in this period${c.paid !== "all" ? " for this filter" : ""}</div>`;
+    if (!ps.length) return `<div class="rbc-empty">No more posts: this period has ${all.length}</div>`;
+    const range = `<div class="rbw-lrange">Posts ${from + 1}–${from + ps.length} of ${all.length}</div>`;
+    const chips = p => p.plats.map(k => `<span class="rbw-chip" style="background:${PLAT_COLORS[k] || "#555"}">${esc((MRP[k] || { a: k }).a)}</span>`).join("") + (p.paid ? `<span class="rbw-chip" style="background:#F59E0B">PAID</span>` : "");
+    const rate = p => p.reach ? pctf((p.eng || 0) / p.reach) : "–";
+    if (c.layout === "table") {
+      return `<table class="rbw-tbl rbw-ltbl"><thead><tr><th>Date</th><th>Platform</th><th>Post</th><th>Reach / views</th><th>Engagements</th><th>Rate</th></tr></thead><tbody>${ps.map(p => `<tr><td>${fmtD(localDay(new Date(p.published)))}</td><td>${chips(p)}</td><td class="t">${esc((p.title || p.text || "(No caption)").slice(0, 90))}</td><td>${p.reach == null ? "–" : compact(p.reach)}</td><td>${compact(p.eng || 0)}</td><td>${rate(p)}</td></tr>`).join("")}</tbody></table>` + range;
+    }
+    const cols = clamp(+c.cols || 3, 1, 5);
+    return `<div class="rbw-lgrid" style="--c:${cols}">${ps.map(p => `<div class="rbw-lcard">${p.img ? `<img src="${esc(p.img)}" alt="" crossorigin="anonymous" referrerpolicy="no-referrer">` : `<div class="rbw-noimg">${esc((MRP[p.plats[0]] || { a: "" }).a)}</div>`}
+      <div class="rbw-pb"><div class="rbw-pm">${chips(p)}<span>${fmtD(localDay(new Date(p.published)), true)}</span></div>
+      ${p.title ? `<div class="rbw-pt b">${esc(p.title.slice(0, 90))}</div>` : ""}<div class="rbw-pt">${esc((p.text || (p.title ? "" : "(No caption)")).slice(0, 180))}</div>
+      <div class="rbw-ps"><span><b>${p.reach == null ? "–" : compact(p.reach)}</b> reach</span><span><b>${compact(p.eng || 0)}</b> eng.</span><span><b>${rate(p)}</b></span></div></div></div>`).join("")}</div>` + range;
+  }
   if (k === "topmentions") {
     const L = listening(b, P, c.alert);
     if (!L || !L.cur.length) return `<div class="rbc-empty">No listening mentions for this period</div>`;
@@ -181,7 +198,8 @@ function widgetFields(k) {
     bar: [...brand, "mode", "platform", "metric", "split", ...per, "manual"], pie: [...brand, "metric", ...per, "manual"], donut: [...brand, "metric", ...per, "manual"],
     table: [...brand, "metrics", ...per], platcompare: [...brand, "metric", ...per, "manual"], sentiment: [...brand, "alert", ...per],
     competitor: [...brand, "net", "group", "limit"], sov: [...brand, "basis", "net", "group", "alert", "limit", ...per, "manual"],
-    topposts: [...brand, "platform", "sort", "limit", "campaign", ...per], topmentions: [...brand, "alert", "tone", "msort", "limit", ...per],
+    topposts: [...brand, "platform", "sort", "limit", "campaign", ...per],
+    postlist: [...brand, "platform", "paidf", "layout", "cols", "lsort", "limit", "offset", "combine", "campaign", ...per], topmentions: [...brand, "alert", "tone", "msort", "limit", ...per],
     hashtags: [...brand, "source", "platform", "alert", "style", "limit", ...per], growth: [...brand, "platform", ...per], geo: [...brand, "alert", "limit", ...per]
   };
   return F[k] || brand;

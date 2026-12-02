@@ -464,9 +464,26 @@ def sync(bid, full=False, cid=None):
                         x = dict(vinfo[v])
                         x["thumb"] = sma.cache_thumb(bid, "yt", v, x.get("picture", "")) or None
                         ups.append(x)
+                old = {u["id"]: u for u in d.get("uploads") or []}
+                for x in ups:   # keep the advertising signal for videos too old to check again
+                    for f in ("promoted", "ad_views"):
+                        if f not in x and f in old.get(x["id"], {}):
+                            x[f] = old[x["id"]][f]
                 d["uploads"] = sma.merge_posts(d.get("uploads"), ups)
         except Exception as e:
             notes.append(f"Recent uploads unavailable ({str(e)[:140]})")
+
+        # Promoted videos: views that came from YouTube advertising (Google Ads video campaigns)
+        try:
+            cut = (today - timedelta(days=60)).isoformat()
+            recent = [u for u in d.get("uploads") or [] if (u.get("published") or "")[:10] >= cut][:40]
+            for u in recent:
+                rows = _report(bid, cid, max(cut, (u.get("published") or cut)[:10]), end, ["views"], dimensions="insightTrafficSourceType", filters=f"video=={u['id']}")
+                ad = sum(_n(r.get("views")) or 0 for r in rows if r.get("insightTrafficSourceType") == "ADVERTISING")
+                u["ad_views"] = ad
+                u["promoted"] = ad > 0
+        except Exception as e:
+            notes.append(f"Advertising views unavailable ({str(e)[:140]})")
 
         d["synced_at"] = sma.iso()
         d["notes"] = notes[:30]

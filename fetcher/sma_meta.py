@@ -21,8 +21,10 @@ GRAPH = os.environ.get("SENTIMETER_FB_GRAPH_BASE", "https://graph.facebook.com")
 REDIRECT_PATH = "/api/sma/meta/callback"
 DEFAULT_VERSION = "v23.0"
 DEFAULT_SCOPES = ("pages_show_list pages_read_engagement read_insights business_management "
+                  "instagram_basic instagram_manage_insights pages_manage_posts instagram_content_publish ads_read")
+PRE_ADS_SCOPES = ("pages_show_list pages_read_engagement read_insights business_management "
                   "instagram_basic instagram_manage_insights pages_manage_posts instagram_content_publish")
-OLD_DEFAULT_SCOPES = ("pages_show_list pages_read_engagement read_insights business_management instagram_basic instagram_manage_insights",)
+OLD_DEFAULT_SCOPES = ("pages_show_list pages_read_engagement read_insights business_management instagram_basic instagram_manage_insights", PRE_ADS_SCOPES)
 STATES = {}
 
 
@@ -68,6 +70,7 @@ def public(b):
     granted = set(str(m.get("granted_scopes") or "").replace(",", " ").split())
     m["can_post_fb"] = m["page_connected"] and "pages_manage_posts" in granted
     m["can_post_ig"] = m["page_connected"] and bool(m.get("ig_id")) and "instagram_content_publish" in granted
+    m["can_read_ads"] = m["page_connected"] and "ads_read" in granted
     m.setdefault("version", "")
     m["default_version"] = DEFAULT_VERSION
     return m
@@ -157,6 +160,35 @@ def start(bid, email):
 def _proof(bid, token):
     sec = sma.app_secret("meta") or ""
     return hmac.new(sec.encode(), token.encode(), hashlib.sha256).hexdigest()
+
+
+def promoted_from_ads(bid, user_token, max_accounts=10, max_pages=10):
+    """(Facebook post ids, Instagram media ids, ad accounts) promoted by ads or boosts in the last ~13 months."""
+    accts = graph(bid, "me/adaccounts", {"fields": "id,name,account_status", "limit": 50}, token=user_token).get("data") or []
+    fb_ids, ig_ids = set(), set()
+    since = int(time.time() - 400 * 86400)
+    for a in accts[:max_accounts]:
+        after = None
+        for _ in range(max_pages):
+            prm = {"fields": "effective_status,creative{effective_object_story_id,object_story_id,effective_instagram_media_id}", "limit": 200,
+                   "filtering": json.dumps([{"field": "updated_time", "operator": "GREATER_THAN", "value": since}])}
+            if after:
+                prm["after"] = after
+            try:
+                j = graph(bid, f"{a['id']}/ads", prm, token=user_token)
+            except RuntimeError:
+                break   # an account the user can see but not read: skip it
+            for ad in j.get("data") or []:
+                c = ad.get("creative") or {}
+                for f in ("effective_object_story_id", "object_story_id"):
+                    if c.get(f):
+                        fb_ids.add(str(c[f]))
+                if c.get("effective_instagram_media_id"):
+                    ig_ids.add(str(c["effective_instagram_media_id"]))
+            after = ((j.get("paging") or {}).get("cursors") or {}).get("after")
+            if not after or not (j.get("paging") or {}).get("next"):
+                break
+    return fb_ids, ig_ids, [{"id": a.get("id"), "name": a.get("name", "")} for a in accts]
 
 
 def graph(bid, path, params=None, token=None, b=None):
@@ -490,6 +522,26 @@ def sync(bid, full=False):
         else:
             d.pop("ig", None)
             notes.append("No Instagram professional account is linked to this Facebook Page.")
+
+        # Promoted posts from the brand's ad accounts: every ad or boost names the Facebook post / Instagram media it promotes
+        granted = set(str(cfg(sma.get_brand(bid)).get("granted_scopes") or "").replace(",", " ").split())
+        ut = sma.secret(bid, "fb_user_token")
+        if "ads_read" in granted and ut:
+            try:
+                fb_ids, ig_ids, accts = promoted_from_ads(bid, ut)
+                for x in d.get("fb_posts") or []:
+                    if x["id"] in fb_ids:
+                        x["promoted"], x["promoted_via"] = True, "ads"
+                for x in d.get("ig_media") or []:
+                    if x["id"] in ig_ids:
+                        x["promoted"], x["promoted_via"] = True, "ads"
+                d["ad_accounts"] = accts
+                if not accts:
+                    notes.append("No Meta ad account is shared with the person who connected Facebook & Instagram, so boosts can't be read.")
+            except Exception as e:
+                notes.append(f"Ad accounts unavailable ({str(e)[:140]})")
+        else:
+            notes.append("Reconnect Facebook & Instagram (ads_read) to detect boosted Instagram and Facebook posts from the ad account.")
 
         d["page_id"] = page_id
         d["synced_at"] = sma.iso()

@@ -260,7 +260,7 @@ function onField(ev, final) {
     if (t.dataset.k.startsWith("props.font") && v) loadGoogleFont(v);
     if (t.dataset.k.startsWith("props.cfg")) { const e = els[0]; if (t.dataset.k === "props.cfg.brand") ensureData(doc).then(() => { renderStage(); renderNavSoon(); }); }
     renderStage(); renderNavSoon();
-    if (final) { commit("edit"); if (/cfg\.(mode|source|basis|period|brand)|ratio/.test(t.dataset.k)) renderRight(); }
+    if (final) { commit("edit"); if (/cfg\.(mode|source|basis|period|brand|layout|offset|limit|paid|platform|combine|campaign)|ratio/.test(t.dataset.k)) renderRight(); }
     return;
   }
   if (t.dataset.pg) { setPath(curPage(), t.dataset.pg, v); renderStage(); renderNavSoon(); if (final) { commit("page"); if (t.dataset.pg === "orientation" && ST.fit) { ST.zoom = fitZoom(); renderStage(); } if (t.dataset.pg === "name") renderNav(); } return; }
@@ -330,6 +330,18 @@ async function doAct(a, btn) {
     case "pgbg": return pickFile("image", async f => { toast("Uploading…", 30000); try { const r = await uploadFile(f); curPage().bgImage = r.src; commit("bg"); renderStage(); renderNavSoon(); renderRight(); toast("Background set"); } catch (e) { toast(e.message, 6000, true); } });
     case "pgbgclear": curPage().bgImage = ""; commit("bg"); renderStage(); renderNavSoon(); return renderRight();
     case "hfall": doc.pages.forEach(p => { p.header = "inherit"; p.footer = "inherit"; }); commit("hf"); renderStage(); renderNavSoon(); return renderRight();
+    case "postpages": {   // continue a Monthly posts list on new pages
+      const e = selEls()[0]; if (!e || e.props.kind !== "postlist") return;
+      const c = e.props.cfg, n = postList(doc, c).length, per = Math.max(1, +c.limit || 9);
+      let from = (+c.offset || 0) + per, at = ST.page + 1, added = 0;
+      while (from < n && added < 40) {
+        const pg = newPage(curPage().name.replace(/ \(cont\.\)( \d+)?$/, "") + " (cont.)" + (added ? " " + (added + 1) : ""));
+        pg.orientation = curPage().orientation; pg.bg = curPage().bg;
+        const cp = clone(e); cp.id = uid(); cp.group = ""; cp.props.cfg.offset = from; pg.elements.push(cp);
+        doc.pages.splice(at, 0, pg); at++; from += per; added++;
+      }
+      commit("post pages"); renderAll(); toast(`${added} page${added === 1 ? "" : "s"} added`); return;
+    }
     case "mvpage": case "cppage": { const s = $q("#rb-mvpage"); if (s) moveToPage(+s.value, a === "cppage"); return; }
   }
 }

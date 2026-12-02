@@ -182,6 +182,25 @@ function topPosts(doc, cfg) {
   ps.sort((a, c) => k === "date" ? (c.published < a.published ? -1 : 1) : ((c[k] || 0) - (a[k] || 0)));
   return ps.slice(0, cfg.limit || 5).map(p => ({ ...p, img: p.thumb ? thumbUrl(b.id, p.thumb) : p.pic }));
 }
+/* every post in the period, one per platform post or combined across platforms (same content posted on several networks) */
+function postList(doc, cfg) {
+  const b = brandOf(doc, cfg), P = rbPeriod(doc, cfg.period), M = b && model(b, P);
+  if (!M) return [];
+  const raw = postsOf(M, cfg.platform, cfg.campaign);
+  const img = p => p.thumb ? thumbUrl(b.id, p.thumb) : p.pic;
+  let list;
+  if (cfg.combine) {
+    const keep = new Set(raw.map(p => p.key + "|" + p.id));
+    list = (M.R.groups || []).map(g => ({ g, ps: g.posts.filter(p => keep.has(p.key + "|" + p.id)) })).filter(x => x.ps.length).map(({ g, ps }) => ({
+      plats: [...new Set(ps.map(p => p.plat))], published: ps.map(p => p.published).sort()[0], title: g.title, text: g.text,
+      reach: ps.some(p => p.reach != null) ? ps.reduce((a, p) => a + (p.reach || 0), 0) : null, eng: ps.reduce((a, p) => a + (p.eng || 0), 0),
+      paid: ps.some(p => p.paid), img: (g.thumb ? thumbUrl(b.id, g.thumb) : null) || ps.map(img).find(Boolean) || null }));
+  } else list = raw.map(p => ({ plats: [p.plat], published: p.published, title: p.title, text: p.text, reach: p.reach, eng: p.eng, paid: p.paid, img: img(p) }));
+  if (cfg.paid === "organic") list = list.filter(p => !p.paid); else if (cfg.paid === "paid") list = list.filter(p => p.paid);
+  const s = cfg.sort || "date_asc";
+  list.sort((a, c) => s === "date_desc" ? (c.published > a.published ? 1 : -1) : s === "eng" ? (c.eng || 0) - (a.eng || 0) : s === "reach" ? (c.reach || 0) - (a.reach || 0) : (a.published > c.published ? 1 : -1));
+  return list;
+}
 function hashtags(doc, cfg) {
   const b = brandOf(doc, cfg); const P = rbPeriod(doc, cfg.period); if (!b) return [];
   if (cfg.source === "posts") {
