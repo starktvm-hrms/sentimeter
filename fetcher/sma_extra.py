@@ -143,7 +143,7 @@ def save(bid, name, d):
 def _log(d, ok, msg, extra=None):
     d.setdefault("sync_log", []).append({"at": sma.iso(), "ok": ok, "message": msg[:400], **(extra or {})})
     d["sync_log"] = d["sync_log"][-20:]
-    d["last_error"] = "" if ok else msg[:400]
+    d["last_error"] = "" if ok else msg[:900]
 
 
 def fname(plat):
@@ -493,7 +493,7 @@ def sync_competitors(bid):
             try:
                 got = _collect(pk, lst, tok)
             except Exception as e:
-                errors.append(f"{COMP_PLATS[pk].title()}: {e}")
+                errors.append((COMP_PLATS[pk].title(), str(e)))
                 continue
             for h, (n, name) in got.items():
                 snap[pk][h] = n
@@ -504,6 +504,10 @@ def sync_competitors(bid):
         snap["at"] = sma.iso()
         d.setdefault("months", {})[month] = snap
         d["last_sync"] = sma.iso()
+        by = {}
+        for plat, why in errors:   # one line per distinct reason ("Facebook and Instagram: ...")
+            by.setdefault(why, []).append(plat)
+        errors = [f"{' and '.join(ps)}: {why}" for why, ps in by.items()]
         msg = "; ".join(errors + ([f"Not found: {', '.join(missing[:8])}{'…' if len(missing) > 8 else ''}"] if missing else [])) or "OK"
         _log(d, not errors, msg, {"found": found, "missing": len(missing)})
         if missing and not errors:

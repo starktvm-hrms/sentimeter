@@ -13,7 +13,7 @@ Sources (each skipped cleanly when disabled or missing a key):
 
 Usage: fetch.py [--config fetcher/config.json] [--out public/data/mentions.json] [--only google_news,reddit] [--force]
 """
-import argparse, calendar, email.utils, fcntl, hashlib, html, json, os, re, sys, time, urllib.parse, urllib.request
+import argparse, calendar, email.utils, fcntl, hashlib, html, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 
@@ -400,7 +400,36 @@ def save_usage(u):
 
 def apify_call(path, token, data=None, timeout=60):
     url = os.environ.get("SENTIMETER_APIFY_BASE", "https://api.apify.com/v2") + path
-    return json.loads(http(url, data=data, headers={"Authorization": "Bearer " + token}, timeout=timeout))
+    try:
+        return json.loads(http(url, data=data, headers={"Authorization": "Bearer " + token}, timeout=timeout))
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(apify_error(e, path)) from None
+
+
+def apify_error(e, path=""):
+    """Turn an Apify HTTP error into its own reason plus what to do about it (no token in the text)."""
+    try:
+        err = json.loads(e.read().decode(errors="replace") or "{}").get("error") or {}
+    except Exception:
+        err = {}
+    typ, msg = str(err.get("type") or ""), str(err.get("message") or "").strip()
+    m = re.search(r"/acts/([^/?]+)", path or "")
+    actor = urllib.parse.unquote(m.group(1)).replace("~", "/") if m else "the actor"
+    low = (typ + " " + msg).lower()
+    if e.code == 401 or "token-not-found" in low or "user-or-token" in low:
+        hint = "Apify doesn't recognise this token. Copy a current API token from Apify > Settings > API & Integrations into Sources & keys."
+    elif "usage" in low or "credit" in low or "limit" in low and "exceed" in low or e.code == 402:
+        hint = "The Apify account behind this token has used up its monthly credit or hit its usage limit. Top up or raise the limit in Apify > Billing, or use another account's token."
+    elif "rent" in low:
+        hint = f"This Apify account needs to rent {actor} in the Apify Store before it can run it."
+    elif "permission" in low or "scope" in low or "forbidden" in low or e.code == 403:
+        hint = ("This Apify token isn't allowed to run these Actors. If it is a scoped token, allow it to run Actors (or create a token with full access) "
+                "in Apify > Settings > API & Integrations, then paste it again in Sources & keys.")
+    else:
+        hint = ""
+    msg = msg[:160].rstrip(" .")
+    reason = f"Apify {e.code}" + (f" ({typ})" if typ else "") + (f": {msg}" if msg else "")
+    return reason + (". " + hint if hint else "")
 
 
 def apify_run_capped(actor, payload, token, max_items):
