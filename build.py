@@ -24,6 +24,13 @@ rbv = hashlib.sha256((rb_js + rb_css).encode()).hexdigest()[:10]
 (root / "public/rb.js").write_text(rb_js)
 (root / "public/rb.css").write_text(rb_css)
 body = body.replace("__RBV__", rbv)
+# public/version.txt: lets anyone check which code the server has (no secrets in it)
+import datetime, subprocess
+try:
+    base = subprocess.run(["git", "-C", str(root), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
+except Exception:
+    base = ""
+(root / "public/version.txt").write_text(f"built {datetime.datetime.now(datetime.timezone.utc):%Y-%m-%d %H:%M} UTC on top of {base}\n")
 out = root / "public/index.html"
 out.parent.mkdir(exist_ok=True)
 out.write_text(head + body + "\n</body>\n</html>\n")
