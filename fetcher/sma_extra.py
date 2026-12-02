@@ -177,7 +177,27 @@ def data(bid):
         d = load(bid, fname(k))
         d.pop("sync_log", None)
         ap[k] = d
-    return {"x": ap["x"], "apify": ap, "competitors": load(bid, "competitors.json")}
+    return {"x": ap["x"], "apify": ap, "competitors": load(bid, "competitors.json"), "promoted": load(bid, "promoted.json").get("tags") or {}}
+
+
+# ---------------- promoted (paid) post tags: set by hand, override the platforms' own signals ----------------
+PROMO_KEY = re.compile(r"(facebook|instagram|linkedin|youtube|x|tiktok):[A-Za-z0-9_:.\-]{1,140}")
+
+
+def set_promoted(bid, key, value, user):
+    key = str(key or "")
+    if not PROMO_KEY.fullmatch(key):
+        raise ValueError("Unknown post.")
+    d = load(bid, "promoted.json")
+    tags = d.setdefault("tags", {})
+    if value is None:
+        tags.pop(key, None)
+    else:
+        tags[key] = {"promoted": bool(value), "by": user, "at": sma.iso()}
+    if len(tags) > 20000:
+        raise ValueError("Too many tagged posts.")
+    save(bid, "promoted.json", d)
+    return tags
 
 
 # ---------------- X via Apify ----------------

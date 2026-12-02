@@ -200,22 +200,22 @@ function rangeLabel(a, b) {
   if (whole && s.getMonth() === e.getMonth() && s.getFullYear() === e.getFullYear()) return s.toLocaleDateString("en-IN", { month: "long", year: "numeric" });
   return s.getFullYear() === e.getFullYear() ? `${fmtD(a)} – ${fmtD(b, true)}` : `${fmtD(a, true)} – ${fmtD(b, true)}`;
 }
-function makeP(from, to, compare) {
+function makeP(from, to, compare, noPaid) {
   const all = daysBetween(from, to);
   let prev;
   if (compare === "year") prev = all.map(k => { const d = new Date(k + "T00:00:00"); d.setFullYear(d.getFullYear() - 1); return iso(d); });
   else prev = all.map(k => addDays(k, -all.length));
   const label = rangeLabel(from, to);
-  return { kind: "custom", from, to, allDays: all, prevDays: prev, label, cover: ["SOCIAL MEDIA REPORT", label.toUpperCase()], month: to.slice(0, 7), word: "period" };
+  return { kind: "custom", from, to, allDays: all, prevDays: prev, label, cover: ["SOCIAL MEDIA REPORT", label.toUpperCase()], month: to.slice(0, 7), word: "period", noPaid: !!noPaid };
 }
 function rbPeriod(doc, over) {
   const pr = over && over.preset && over.preset !== "report" ? over : doc.period || {};
   const [a, b] = presetRange(pr.preset, pr.from, pr.to);
-  return makeP(a, b, doc.compare);
+  return makeP(a, b, doc.compare, doc.excludePaid);
 }
 function prevP(doc, P) {
   if (doc.compare === "none") return null;
-  return makeP(P.prevDays[0], P.prevDays[P.prevDays.length - 1], "prev");
+  return makeP(P.prevDays[0], P.prevDays[P.prevDays.length - 1], "prev", P.noPaid);
 }
 
 /* ----- loading every brand a document uses ----- */
@@ -234,7 +234,7 @@ const MODELS = new Map();
 function brandOf(doc, cfg) { const id = (cfg && cfg.brand) || doc.brand; return (SMA.brands || []).find(b => b.id === id) || null; }
 function verKey(b) { return [b.id, SMA.dataFor[b.id], SMA.metaFor[b.id], SMA.ytAllFor[b.id], SMA.extraFor[b.id], MENTIONS.length].join("|"); }
 function model(b, P) {
-  const k = verKey(b) + "|" + P.from + "|" + P.to + "|" + P.prevDays[0];
+  const k = verKey(b) + "|" + P.from + "|" + P.to + "|" + P.prevDays[0] + "|" + (P.noPaid ? 1 : 0) + "|" + JSON.stringify((SMA.extra[b.id] || {}).promoted || {}).length;
   if (!MODELS.has(k)) {
     if (MODELS.size > 60) MODELS.clear();
     let M = null;
@@ -588,7 +588,7 @@ function widgetBody(el, doc, c, w, h) {
     if (!ps.length) return `<div class="rbc-empty">No posts in this period</div>`;
     const n = ps.length, wide = w / n > 150 && n <= 4;
     return `<div class="rbw-posts ${wide ? "cols" : "rows"}" style="--n:${n}">${ps.map(p => `<div class="rbw-post">${p.img ? `<img src="${esc(p.img)}" alt="" crossorigin="anonymous" referrerpolicy="no-referrer">` : `<div class="rbw-noimg">${esc((MRP[p.plat] || { a: "" }).a)}</div>`}
-      <div class="rbw-pb"><div class="rbw-pm"><span class="rbw-chip" style="background:${PLAT_COLORS[p.plat] || "#555"}">${esc((MRP[p.plat] || { a: p.plat }).a)}</span>${fmtD(localDay(new Date(p.published)), true)}</div>
+      <div class="rbw-pb"><div class="rbw-pm"><span class="rbw-chip" style="background:${PLAT_COLORS[p.plat] || "#555"}">${esc((MRP[p.plat] || { a: p.plat }).a)}</span>${p.paid ? `<span class="rbw-chip" style="background:#F59E0B">PAID</span>` : ""}${fmtD(localDay(new Date(p.published)), true)}</div>
       <div class="rbw-pt">${esc((p.title || p.text || "(No caption)").slice(0, 160))}</div>
       <div class="rbw-ps"><span><b>${p.reach == null ? "–" : compact(p.reach)}</b> ${p.plat === "youtube" || p.plat === "x" ? "views" : "reach"}</span><span><b>${compact(p.eng || 0)}</b> engagements</span></div></div></div>`).join("")}</div>`;
   }
@@ -1432,6 +1432,7 @@ function renderDocPanel(R) {
     ${F("Agency name", inTxt(D("agency"), doc.agency))}${F("Website", inTxt(D("website"), doc.website))}${F("Copyright", inTxt(D("copyright"), doc.copyright))}
     <div class="rb-2">${F("Font", inSel(D("theme.font"), FONTS.map(f => [f, f]), doc.theme.font))}${F("Accent colour", inCol(D("theme.accent"), doc.theme.accent))}</div>
     ${F("Comparison", inSel(D("compare"), [["prev", "Previous period"], ["year", "Same period last year"], ["none", "No comparison"]], doc.compare))}
+    ${inChk(D("excludePaid"), doc.excludePaid, "Leave out promoted posts")}<p class="rb-note" style="margin-top:-4px">Removes posts tagged as promoted (Content Calendar) from post lists, top posts and post counts. Page-level totals reported by the platforms can't be split and still include paid activity.</p>
     <div class="rb-2">${F("Page size", inSel(D("page.size"), [["A4", "A4"], ["A3", "A3"], ["Letter", "Letter"], ["Custom", "Custom"]], doc.page.size))}${F("Orientation", inSel(D("page.orientation"), [["portrait", "Portrait"], ["landscape", "Landscape"]], doc.page.orientation))}</div>
     ${doc.page.size === "Custom" ? `<div class="rb-2">${F("Width (mm)", inNum(D("page.w"), doc.page.w, { min: 50, max: 1200 }))}${F("Height (mm)", inNum(D("page.h"), doc.page.h, { min: 50, max: 1200 }))}</div>` : ""}
     <div class="rb-subh">Editor</div><div class="rb-chks">${inChk('data-act="snapchk"', ST.snap, "Snap to guides and grid")}${inChk('data-act="gridchk"', ST.showGrid, "Show grid")}</div>
@@ -1974,7 +1975,7 @@ function onField(ev, final) {
     setPath(doc, t.dataset.d, v);
     if (t.dataset.d === "header.firstPage" && v === "custom" && !doc.header.first) doc.header.first = { text: doc.header.text, height: doc.header.height + 40, bg: doc.header.bg };
     if (t.dataset.d === "theme.font") loadGoogleFont(v);
-    if (t.dataset.d === "compare") MODELS.clear();
+    if (t.dataset.d === "compare" || t.dataset.d === "excludePaid") MODELS.clear();
     renderStage(); renderNavSoon();
     if (final) { commit("report"); if (/firstPage|page\.|compare|name/.test(t.dataset.d)) { if (ST.fit) ST.zoom = fitZoom(); renderTop(); renderStage(); renderRight(); } }
     return;

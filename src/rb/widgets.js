@@ -137,7 +137,7 @@ function widgetBody(el, doc, c, w, h) {
     if (!ps.length) return `<div class="rbc-empty">No posts in this period</div>`;
     const n = ps.length, wide = w / n > 150 && n <= 4;
     return `<div class="rbw-posts ${wide ? "cols" : "rows"}" style="--n:${n}">${ps.map(p => `<div class="rbw-post">${p.img ? `<img src="${esc(p.img)}" alt="" crossorigin="anonymous" referrerpolicy="no-referrer">` : `<div class="rbw-noimg">${esc((MRP[p.plat] || { a: "" }).a)}</div>`}
-      <div class="rbw-pb"><div class="rbw-pm"><span class="rbw-chip" style="background:${PLAT_COLORS[p.plat] || "#555"}">${esc((MRP[p.plat] || { a: p.plat }).a)}</span>${fmtD(localDay(new Date(p.published)), true)}</div>
+      <div class="rbw-pb"><div class="rbw-pm"><span class="rbw-chip" style="background:${PLAT_COLORS[p.plat] || "#555"}">${esc((MRP[p.plat] || { a: p.plat }).a)}</span>${p.paid ? `<span class="rbw-chip" style="background:#F59E0B">PAID</span>` : ""}${fmtD(localDay(new Date(p.published)), true)}</div>
       <div class="rbw-pt">${esc((p.title || p.text || "(No caption)").slice(0, 160))}</div>
       <div class="rbw-ps"><span><b>${p.reach == null ? "–" : compact(p.reach)}</b> ${p.plat === "youtube" || p.plat === "x" ? "views" : "reach"}</span><span><b>${compact(p.eng || 0)}</b> engagements</span></div></div></div>`).join("")}</div>`;
   }

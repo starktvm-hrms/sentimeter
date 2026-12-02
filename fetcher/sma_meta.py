@@ -378,8 +378,23 @@ def sync(bid, full=False):
                             break
                         except Exception:
                             continue
+                for n in ("post_impressions_paid", "post_impressions_paid_unique"):   # boosted posts show paid impressions
+                    try:
+                        r = graph(bid, f"{x['id']}/insights", {"metric": n})
+                        vals = ((r.get("data") or [{}])[0].get("values") or [{}])
+                        paid = _num(vals[0].get("value")) if vals else None
+                        if paid is not None:
+                            x["paid_impressions"] = paid
+                            x["promoted"] = paid > 0
+                            break
+                    except Exception:
+                        continue
             for x in posts:
                 x["thumb"] = sma.cache_thumb(bid, "fb", x["id"], x.get("picture", "")) or None
+            old = {p["id"]: p for p in d.get("fb_posts") or []}
+            for x in posts:   # keep an earlier paid signal for posts too old to check again
+                if "promoted" not in x and "promoted" in old.get(x["id"], {}):
+                    x["promoted"] = old[x["id"]]["promoted"]
             d["fb_posts"] = sma.merge_posts(d.get("fb_posts"), posts)
         except Exception as e:
             errors.append(f"Facebook posts: {e}")

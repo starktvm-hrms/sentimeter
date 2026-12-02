@@ -268,7 +268,7 @@ function onField(ev, final) {
     setPath(doc, t.dataset.d, v);
     if (t.dataset.d === "header.firstPage" && v === "custom" && !doc.header.first) doc.header.first = { text: doc.header.text, height: doc.header.height + 40, bg: doc.header.bg };
     if (t.dataset.d === "theme.font") loadGoogleFont(v);
-    if (t.dataset.d === "compare") MODELS.clear();
+    if (t.dataset.d === "compare" || t.dataset.d === "excludePaid") MODELS.clear();
     renderStage(); renderNavSoon();
     if (final) { commit("report"); if (/firstPage|page\.|compare|name/.test(t.dataset.d)) { if (ST.fit) ST.zoom = fitZoom(); renderTop(); renderStage(); renderRight(); } }
     return;

@@ -599,6 +599,13 @@ class H(BaseHTTPRequestHandler):
                     self.wfile.write(raw)
                     return True
                 return self.send(405, {"error": "Method not allowed"}) or True
+            pr = re.fullmatch(r"/api/sma/brands/(b[0-9a-f]{8})/promoted", path)
+            if pr and m == "POST":
+                if not sma.get_brand(pr.group(1)):
+                    return self.send(404, {"error": "Brand not found"}) or True
+                body = self.body()
+                v = body.get("promoted")
+                return self.send(200, {"promoted": sma_extra.set_promoted(pr.group(1), body.get("key"), None if v is None else bool(v), email)}) or True
             ex = re.fullmatch(r"/api/sma/brands/(b[0-9a-f]{8})/(extra|x/sync|competitors/sync|competitors/manual|apify/(facebook|instagram|x|linkedin|youtube|tiktok)/sync)", path)
             if ex:
                 bid, what = ex.group(1), ex.group(2)

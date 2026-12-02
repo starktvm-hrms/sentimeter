@@ -803,8 +803,10 @@ def li_sync(bid, full=False):
             for p in j.get("elements", []):
                 pid = p.get("id", "")
                 text = p.get("commentary") or ((p.get("content") or {}).get("article") or {}).get("title") or ""
+                ad = p.get("adContext") or {}
+                dark = bool(ad.get("isDsc") or ad.get("dscAdAccount") or ad.get("dscStatus")) or (p.get("distribution") or {}).get("feedDistribution") == "NONE"
                 posts.append({"id": pid, "text": text[:1200], "published": iso(_n(p.get("publishedAt") or p.get("createdAt")) / 1000),
-                              "url": f"https://www.linkedin.com/feed/update/{pid}/", "state": p.get("lifecycleState", "")})
+                              "url": f"https://www.linkedin.com/feed/update/{pid}/", "state": p.get("lifecycleState", ""), **({"promoted": True} if dark else {})})
             stats = {}
             shares = [p["id"] for p in posts if p["id"].startswith("urn:li:share:")]
             ugcs = [p["id"] for p in posts if p["id"].startswith("urn:li:ugcPost:")]

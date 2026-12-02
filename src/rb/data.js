@@ -27,22 +27,22 @@ function rangeLabel(a, b) {
   if (whole && s.getMonth() === e.getMonth() && s.getFullYear() === e.getFullYear()) return s.toLocaleDateString("en-IN", { month: "long", year: "numeric" });
   return s.getFullYear() === e.getFullYear() ? `${fmtD(a)} – ${fmtD(b, true)}` : `${fmtD(a, true)} – ${fmtD(b, true)}`;
 }
-function makeP(from, to, compare) {
+function makeP(from, to, compare, noPaid) {
   const all = daysBetween(from, to);
   let prev;
   if (compare === "year") prev = all.map(k => { const d = new Date(k + "T00:00:00"); d.setFullYear(d.getFullYear() - 1); return iso(d); });
   else prev = all.map(k => addDays(k, -all.length));
   const label = rangeLabel(from, to);
-  return { kind: "custom", from, to, allDays: all, prevDays: prev, label, cover: ["SOCIAL MEDIA REPORT", label.toUpperCase()], month: to.slice(0, 7), word: "period" };
+  return { kind: "custom", from, to, allDays: all, prevDays: prev, label, cover: ["SOCIAL MEDIA REPORT", label.toUpperCase()], month: to.slice(0, 7), word: "period", noPaid: !!noPaid };
 }
 function rbPeriod(doc, over) {
   const pr = over && over.preset && over.preset !== "report" ? over : doc.period || {};
   const [a, b] = presetRange(pr.preset, pr.from, pr.to);
-  return makeP(a, b, doc.compare);
+  return makeP(a, b, doc.compare, doc.excludePaid);
 }
 function prevP(doc, P) {
   if (doc.compare === "none") return null;
-  return makeP(P.prevDays[0], P.prevDays[P.prevDays.length - 1], "prev");
+  return makeP(P.prevDays[0], P.prevDays[P.prevDays.length - 1], "prev", P.noPaid);
 }
 
 /* ----- loading every brand a document uses ----- */
@@ -61,7 +61,7 @@ const MODELS = new Map();
 function brandOf(doc, cfg) { const id = (cfg && cfg.brand) || doc.brand; return (SMA.brands || []).find(b => b.id === id) || null; }
 function verKey(b) { return [b.id, SMA.dataFor[b.id], SMA.metaFor[b.id], SMA.ytAllFor[b.id], SMA.extraFor[b.id], MENTIONS.length].join("|"); }
 function model(b, P) {
-  const k = verKey(b) + "|" + P.from + "|" + P.to + "|" + P.prevDays[0];
+  const k = verKey(b) + "|" + P.from + "|" + P.to + "|" + P.prevDays[0] + "|" + (P.noPaid ? 1 : 0) + "|" + JSON.stringify((SMA.extra[b.id] || {}).promoted || {}).length;
   if (!MODELS.has(k)) {
     if (MODELS.size > 60) MODELS.clear();
     let M = null;

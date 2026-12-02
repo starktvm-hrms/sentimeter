@@ -147,6 +147,14 @@ The **Social Media Analytics** tab holds **brands**. Each brand has four section
 - **Source**: the connected company page, who connected it and when, token expiry, granted permissions, API version, stored data range and sync history. Sync now, re-sync 12 months, or disconnect.
 - **Settings**: brand name and logo, Connect buttons for LinkedIn, Facebook & Instagram, YouTube and X, page or channel choice, scopes and API version.
 
+### Promoted (paid) posts
+
+The **Content Calendar** shows everything that went live for the brand: posts published with Sentimeter and posts collected from Facebook, Instagram, LinkedIn, YouTube, X and other Apify-tracked accounts. Promoted posts carry a **Paid** tag; the filter switches between All, Organic and Promoted, and clicking a post (or "+N more") opens the day with each post's reach, engagements, link and a **Promoted** tick box.
+
+- Detected automatically where the connected APIs say so: Facebook posts with paid impressions (checked for posts from the last 45 days on each Meta sync) and LinkedIn ad-only (direct sponsored) posts.
+- Tick or untick to set it yourself for any post on any platform; a hand-set tag overrides the platform's signal ("use platform signal" undoes it). Tags are stored per brand in `/var/lib/sentimeter/sma/<brand>/promoted.json` (`POST /api/sma/brands/<id>/promoted`).
+- **Leave out promoted posts** (monthly/weekly/quarterly report toolbar, group report toolbar, Custom Report Builder > Report settings) removes them from post lists, top posts and post-based figures. Page-level totals reported by the platforms (daily reach, impressions, followers) can't be split per post and still include paid activity.
+
 ### Custom Report Builder (Reports > Custom report)
 
 A drag-and-drop, multi-page report designer with live analytics. Flow: **1 Select Data** (brand, client name, reporting period, comparison, and start from a blank page, one of 7 Sentimeter templates or a saved template) → **2 Build Report** (the editor) → **3 Preview & Download** (desktop or mobile preview; PDF, PPTX, PNG, JPG).
