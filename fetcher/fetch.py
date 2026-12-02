@@ -275,7 +275,7 @@ def apify_run(actor, payload, token):
 
 
 def src_apify(cfg, kws):
-    token = os.environ.get("APIFY_TOKEN")
+    token = (split_keys(os.environ.get("APIFY_TOKEN")) or [""])[0]
     if not token:
         log("apify skipped: set APIFY_TOKEN in /etc/sentimeter.env to collect X and Instagram")
         return None
@@ -342,10 +342,11 @@ TOKEN_ENV = {"meta": "APIFY_TOKEN_META", "x_linkedin": "APIFY_TOKEN_X_LINKEDIN",
 
 
 def token_for(job):
-    """The Apify token for a job: its group's own token, else the default APIFY_TOKEN."""
+    """(any key available?, key group) for a job: its group's own keys, else the default keys."""
     grp = next((g for g, jobs in TOKEN_GROUPS.items() if job in jobs), "other")
-    own = os.environ.get(TOKEN_ENV[grp], "").strip()
-    return (own or os.environ.get("APIFY_TOKEN", "").strip()), (grp if own else "default")
+    L = key_lists()
+    own = L.get(grp) or []
+    return ((own or L.get("default") or [""])[0]), (grp if own else "default")
 
 
 KEYWORD_JOBS = ["x_search", "instagram_hashtags", "facebook_search", "linkedin_search", "tiktok_hashtags", "snapchat_hashtags"]
@@ -403,7 +404,153 @@ def apify_call(path, token, data=None, timeout=60):
     try:
         return json.loads(http(url, data=data, headers={"Authorization": "Bearer " + token}, timeout=timeout))
     except urllib.error.HTTPError as e:
+        if e.code in (401, 402, 403, 429):
+            raise ApifyRefused(apify_error(e, path), e.code) from None
         raise RuntimeError(apify_error(e, path)) from None
+
+
+class ApifyRefused(RuntimeError):
+    """Apify turned the key down (invalid, out of credit, not allowed, rate-limited) before any run started: safe to retry with another key."""
+    def __init__(self, msg, code):
+        super().__init__(msg)
+        self.code = code
+
+
+# ---------------- Apify key pool: several keys per group, rotated on every fetch ----------------
+KEY_GROUPS = {"meta": "APIFY_TOKEN_META", "x_linkedin": "APIFY_TOKEN_X_LINKEDIN", "other": "APIFY_TOKEN_OTHER", "default": "APIFY_TOKEN"}
+KEY_STATE_PATH = os.environ.get("SENTIMETER_APIFY_KEYS", os.path.join(os.path.dirname(USAGE_PATH), "apify_keys.json"))
+
+
+def split_keys(v):
+    out = []
+    for t in re.split(r"[\s,;]+", str(v or "")):
+        t = t.strip().strip('"').strip("'")
+        if t and t not in out:
+            out.append(t)
+    return out[:20]
+
+
+def key_lists(env=None):
+    env = env if env is not None else os.environ
+    return {g: split_keys(env.get(var, "")) for g, var in KEY_GROUPS.items()}
+
+
+def key_fp(tok):
+    return hashlib.sha256(tok.encode()).hexdigest()[:12]
+
+
+def key_mask(tok):
+    return (tok[:10] if tok.startswith("apify_api_") else tok[:4]) + "…" + tok[-4:] if len(tok) > 12 else "…" + tok[-3:]
+
+
+def _key_state(fn):
+    """Read-modify-write the rotation/status file under a lock (the server and the collector share it)."""
+    os.makedirs(os.path.dirname(KEY_STATE_PATH), exist_ok=True)
+    with open(KEY_STATE_PATH + ".lock", "a") as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        try:
+            try:
+                st = json.load(open(KEY_STATE_PATH))
+            except Exception:
+                st = {}
+            st.setdefault("next", {}); st.setdefault("keys", {})
+            out = fn(st)
+            tmp = KEY_STATE_PATH + ".tmp"
+            with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
+                json.dump(st, f)
+            os.replace(tmp, KEY_STATE_PATH)
+            return out
+        finally:
+            fcntl.flock(lk, fcntl.LOCK_UN)
+
+
+def key_order(group, env=None):
+    """Keys for one fetch: the group's own keys starting at the next one in turn (the default keys if it has none),
+    then every other configured key as a fallback. Each call moves the group's turn on by one."""
+    L = key_lists(env)
+    own_g = group if L.get(group) else "default"
+    base = L.get(own_g) or []
+    if not base:
+        rest = [t for g in KEY_GROUPS for t in L[g]]
+        return list(dict.fromkeys(rest))
+    def turn(st):
+        i = int(st["next"].get(own_g, 0)) % len(base)
+        st["next"][own_g] = (i + 1) % len(base)
+        return i
+    try:
+        i = _key_state(turn)
+    except Exception as e:
+        log("apify key rotation:", e)
+        i = 0
+    order = base[i:] + base[:i]
+    for g in [own_g, "default"] + list(KEY_GROUPS):
+        order += [t for t in L[g] if t not in order]
+    # keys Apify refused in the last 12 hours (and not used successfully since) go to the back; they still serve as a last resort
+    try:
+        ks = (json.load(open(KEY_STATE_PATH)).get("keys") or {})
+    except Exception:
+        ks = {}
+    cut = iso(datetime.now(timezone.utc) - timedelta(hours=12))
+    def resting(t):
+        k = ks.get(key_fp(t)) or {}
+        return bool(k.get("refused_at") and k["refused_at"] >= cut and (k.get("last_ok") or "") < k["refused_at"])
+    return [t for t in order if not resting(t)] + [t for t in order if resting(t)]
+
+
+def note_key(tok, ok, err="", label="", refused=False):
+    def upd(st):
+        k = st["keys"].setdefault(key_fp(tok), {})
+        k.update({"mask": key_mask(tok), "last_used": iso(datetime.now(timezone.utc)), "uses": int(k.get("uses") or 0) + 1})
+        if label:
+            k["last_job"] = label[:60]
+        if ok:
+            k.update({"last_ok": k["last_used"], "last_error": ""})
+        else:
+            k.update({"last_error": str(err)[:300], "last_error_at": k["last_used"], "fails": int(k.get("fails") or 0) + 1})
+            if refused:
+                k["refused_at"] = k["last_used"]
+    try:
+        _key_state(upd)
+    except Exception as e:
+        log("apify key status:", e)
+
+
+def with_keys(group, fn, env=None, label=""):
+    """Run fn(token) with this fetch's key; when Apify refuses a key, try the next one. Returns (result, token used)."""
+    order = key_order(group, env)
+    if not order:
+        raise ValueError("No Apify token. Add one in Sources > API keys.")
+    last = None
+    for n, tok in enumerate(order):
+        try:
+            res = fn(tok)
+        except ApifyRefused as e:
+            note_key(tok, False, e, label, refused=True)
+            last = e
+            log(f"apify key {key_mask(tok)} refused ({e.code}) for {label or group}; trying the next key" if n + 1 < len(order) else f"apify key {key_mask(tok)} refused ({e.code}); no keys left")
+            continue
+        except Exception as e:
+            note_key(tok, False, e, label)
+            raise
+        note_key(tok, True, "", label)
+        return res, tok
+    raise RuntimeError(f"All {len(order)} Apify key{'s' if len(order) > 1 else ''} were refused. Last: {last}")
+
+
+def key_status(env=None):
+    """Per-key status for the settings page (masked; tokens never leave the server)."""
+    L = key_lists(env)
+    try:
+        st = json.load(open(KEY_STATE_PATH))
+    except Exception:
+        st = {"keys": {}, "next": {}}
+    out = []
+    for g, toks in L.items():
+        for i, t in enumerate(toks):
+            k = (st.get("keys") or {}).get(key_fp(t)) or {}
+            out.append({"group": g, "fp": key_fp(t), "mask": key_mask(t), "next": len(toks) > 1 and int((st.get("next") or {}).get(g, 0)) % len(toks) == i,
+                        **{f: k.get(f) for f in ("last_used", "last_ok", "last_error", "last_error_at", "uses", "fails", "last_job")}})
+    return out
 
 
 def apify_error(e, path=""):
@@ -697,7 +844,8 @@ def src_social(cfg, kws, force=False):
             try:
                 jt = terms + [m for m in mention_terms.get(p, []) if m.lower() not in {x.lower() for x in terms}]
                 payload = platform_input(p, accounts.get(p, []), jt, per, total, since)
-                items, billed = apify_run_capped(actor, payload, token, total)
+                (items, billed), used = with_keys(tgroup, lambda t: apify_run_capped(actor, payload, t, total), label=f"{label} {p}")
+                tgroup = f"{tgroup} key {key_mask(used)}"
             except Exception as e:
                 log(f"social [{label}] {p} failed:", e)
                 run_log["jobs"][p] = {"error": str(e)[:200], "token": tgroup}

@@ -104,6 +104,7 @@ main{min-width:0;display:flex;flex-direction:column}
 a.btn{text-decoration:none;color:inherit}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .btn.danger{color:var(--neg)}
+textarea.keybox{-webkit-text-security:disc;font-family:var(--f-mono);font-size:12.5px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--surface);color:var(--ink);resize:vertical;min-height:40px}
 .btn input[type="file"]{position:absolute;inset:0;opacity:0;cursor:pointer}
 .content{padding-block:20px 56px;padding-left:20px;padding-right:max(20px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:18px}
 .page-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:10px}
@@ -929,20 +930,21 @@ textarea{width:100%;min-height:110px;resize:vertical;font:14px/1.55 var(--f-mono
       </div></div>
 
       <div class="card" id="src-keys" hidden><div class="card-head"><h2>API keys on the server</h2></div><div class="card-body">
-        <p class="hint" style="margin:0">Keys are saved in <code>/etc/sentimeter.env</code> on the server and are never shown again or sent to browsers. Each Apify token runs its own platforms and is shared by every brand on this site. A platform group without its own token uses the default token.</p>
+        <p class="hint" style="margin:0">Keys are saved in <code>/etc/sentimeter.env</code> on the server and are never shown again or sent to browsers. Each Apify field takes <b>one or more keys</b> (one per line, or separated by commas). Every fetch starts with the next key in its group, so usage is spread across your Apify accounts, and if Apify refuses a key (credit used up, not allowed, invalid, rate-limited) the fetch moves straight on to the next key: first the group's other keys, then the default keys, then any other key. A group without keys of its own uses the default keys. Keys are shared by every brand on this site.</p>
         <div class="form">
           <label class="f" for="key-apify-meta"><span class="src" style="background:var(--c1);margin-right:4px">f</span><span class="src" style="background:var(--c5);margin-right:6px">IG</span>Facebook &amp; Instagram</label>
-          <div class="toolbar"><input type="password" id="key-apify-meta" autocomplete="off" placeholder="Apify token" style="flex:1;min-width:200px"><span class="pill" id="key-apify-meta-state">Not set</span></div>
+          <div class="toolbar"><textarea id="key-apify-meta" class="keybox" rows="2" autocomplete="off" spellcheck="false" placeholder="Apify tokens: paste one or more, one per line" style="flex:1;min-width:200px"></textarea><span class="pill" id="key-apify-meta-state">Not set</span></div>
           <label class="f" for="key-apify-xli"><span class="src" style="background:var(--c6);margin-right:4px">X</span><span class="src" style="background:var(--c8);margin-right:6px">in</span>X &amp; LinkedIn</label>
-          <div class="toolbar"><input type="password" id="key-apify-xli" autocomplete="off" placeholder="Apify token" style="flex:1;min-width:200px"><span class="pill" id="key-apify-xli-state">Not set</span></div>
+          <div class="toolbar"><textarea id="key-apify-xli" class="keybox" rows="2" autocomplete="off" spellcheck="false" placeholder="Apify tokens: paste one or more, one per line" style="flex:1;min-width:200px"></textarea><span class="pill" id="key-apify-xli-state">Not set</span></div>
           <label class="f" for="key-apify-other"><span class="src" style="background:var(--neg);margin-right:4px">YT</span><span class="src" style="background:var(--c3);margin-right:4px">TT</span><span class="src" style="background:var(--c9);margin-right:6px">SC</span>Other platforms</label>
-          <div class="toolbar"><input type="password" id="key-apify-other" autocomplete="off" placeholder="Apify token for YouTube, TikTok, Snapchat" style="flex:1;min-width:200px"><span class="pill" id="key-apify-other-state">Not set</span></div>
+          <div class="toolbar"><textarea id="key-apify-other" class="keybox" rows="2" autocomplete="off" spellcheck="false" placeholder="Apify tokens for YouTube, TikTok and Snapchat: one or more, one per line" style="flex:1;min-width:200px"></textarea><span class="pill" id="key-apify-other-state">Not set</span></div>
           <label class="f" for="key-apify">Default Apify token</label>
-          <div class="toolbar"><input type="password" id="key-apify" autocomplete="off" placeholder="Used by any group without its own token" style="flex:1;min-width:200px"><span class="pill" id="key-apify-state">Not set</span></div>
+          <div class="toolbar"><textarea id="key-apify" class="keybox" rows="2" autocomplete="off" spellcheck="false" placeholder="Used by any group without keys of its own: one or more, one per line" style="flex:1;min-width:200px"></textarea><span class="pill" id="key-apify-state">Not set</span></div>
           <label class="f" for="key-yt">YouTube API key</label>
           <div class="toolbar"><input type="password" id="key-yt" autocomplete="off" placeholder="AIza…" style="flex:1;min-width:200px"><span class="pill" id="key-yt-state">Not set</span></div>
         </div>
-        <div class="form-actions"><span class="hint" id="key-msg"></span><span class="spacer"></span><button class="btn" id="key-save" type="button">Save keys</button></div>
+        <div class="form-actions"><label style="display:inline-flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" id="key-add" checked style="accent-color:var(--accent)"> Add to the existing keys (untick to replace a group's keys)</label><span class="hint" id="key-msg"></span><span class="spacer"></span><button class="btn" id="key-save" type="button">Save keys</button></div>
+        <div id="key-status"></div>
       </div></div>
 
       <div class="form-actions" id="src-save-bar" hidden style="border:0;padding:0"><span class="hint" id="src-msg" role="status"></span><span class="spacer"></span><button class="btn primary" id="src-save" type="button">Save sources</button></div>
@@ -1833,7 +1835,18 @@ function renderSources(){
   $("kw-mentions").checked=acctDraft.include_mentions!==false;
   const kset=(id,v)=>{const el=$(id);el.textContent=v?"Saved":"Not set";el.className="pill "+(v?"pos":"neu");};
   kset("key-apify-state",ADM.keys.apify);kset("key-yt-state",ADM.keys.youtube);
-  const grp=(id,own)=>{const el=$(id);if(own){el.textContent="Saved";el.className="pill pos";}else if(ADM.keys.apify){el.textContent="Uses default";el.className="pill neu";}else{el.textContent="Not set";el.className="pill neg";}};
+  const nk=n=>n+" key"+(n===1?"":"s");
+  {const el=$("key-apify-state");const n=+ADM.keys.apify||0;el.textContent=n?nk(n):"Not set";el.className="pill "+(n?"pos":"neu");}
+  const grp=(id,own)=>{const el=$(id);own=+own||0;if(own){el.textContent=nk(own);el.className="pill pos";}else if(ADM.keys.apify){el.textContent="Uses default";el.className="pill neu";}else{el.textContent="Not set";el.className="pill neg";}};
+  const KG={meta:"Facebook & Instagram",x_linkedin:"X & LinkedIn",other:"Other platforms",default:"Default"},ks=ADM.key_status||[];
+  $("key-status").innerHTML=ks.length?`<div class="eyebrow" style="margin:14px 0 6px">Apify keys (${ks.length}) · rotated on every fetch</div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Group</th><th>Key</th><th>Last used</th><th>Status</th><th class="r">Uses</th><th></th></tr></thead><tbody>${ks.map(k=>`<tr>
+      <td>${esc(KG[k.group]||k.group)}${k.next?` <span class="pill pos" title="The next fetch in this group starts with this key">Next</span>`:""}</td><td><code>${esc(k.mask)}</code></td>
+      <td>${k.last_used?relAgo(k.last_used)+(k.last_job?`<div class="hint">${esc(k.last_job)}</div>`:""):`<span class="hint">Not used yet</span>`}</td>
+      <td>${k.last_error&&(!k.last_ok||k.last_error_at>k.last_ok)?`<span class="neg-c" title="${esc(k.last_error)}">Refused ${k.last_error_at?relAgo(k.last_error_at):""}</span><div class="hint" style="max-width:420px">${esc(k.last_error.slice(0,160))}${k.last_error.length>160?"…":""}</div>`:k.last_ok?`<span class="pos-c">OK ${relAgo(k.last_ok)}</span>`:"–"}</td>
+      <td class="r">${fmtInt(k.uses||0)}${k.fails?`<div class="hint">${fmtInt(k.fails)} refused</div>`:""}</td>
+      <td class="r"><button class="btn danger" type="button" data-keyrm="${esc(k.group)}:${esc(k.fp)}" style="padding:4px 10px;font-size:12.5px">Remove</button></td></tr>`).join("")}</tbody></table></div>`:"";
+  $("key-status").querySelectorAll("[data-keyrm]").forEach(btn=>btn.onclick=async()=>{if(btn.dataset.arm!=="1"){btn.dataset.arm="1";btn.textContent="Click again to remove";return;}
+    const [g,fp]=btn.dataset.keyrm.split(":");try{ADM=await adm("/keys",{method:"POST",body:JSON.stringify({remove:{group:g,fp}})});$("key-msg").textContent="Key removed.";renderSources();}catch(e){$("key-msg").textContent=e.message;}});
   grp("key-apify-meta-state",ADM.keys.apify_meta);grp("key-apify-xli-state",ADM.keys.apify_x_linkedin);grp("key-apify-other-state",ADM.keys.apify_other);
 }
 async function admConnect(silent){
@@ -1869,6 +1882,7 @@ $("src-brand").onchange=e=>{SRC_BRAND=e.target.value;acctDraft=null;$("src-msg")
 $("key-save").onclick=async()=>{const b={};const F=[["key-apify","apify_token"],["key-apify-meta","apify_token_meta"],["key-apify-xli","apify_token_x_linkedin"],["key-apify-other","apify_token_other"],["key-yt","youtube_api_key"]];
   F.forEach(([id,f])=>{const v=$(id).value.trim();if(v)b[f]=v;});
   if(!Object.keys(b).length){$("key-msg").textContent="Paste a key to save it.";return;}
+  if($("key-add").checked)b.mode="add";
   try{ADM=await adm("/keys",{method:"POST",body:JSON.stringify(b)});F.forEach(([id])=>$(id).value="");$("key-msg").textContent="Saved on the server.";renderSources();}catch(e){$("key-msg").textContent=e.message;}};
 $("run-now").onclick=async()=>{
   if(!runArm){runArm=true;const dl=daysLeftInMonth();$("run-now").textContent=`Run now (posts since the last run): uses up to ${fmtInt(Math.floor((ADM.settings.monthly_limit-ADM.usage.used)/dl))} posts. Click again`;setTimeout(()=>{runArm=false;$("run-now").textContent="Run today's collection now";},6000);return;}

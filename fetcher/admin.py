@@ -777,8 +777,10 @@ class H(BaseHTTPRequestHandler):
         u = fetch.load_usage()
         month = now_local(s).strftime("%Y-%m")
         mu = u.get("months", {}).get(month, {"posts": 0, "runs": []})
-        return {"settings": s, "keys": {"apify": bool(env.get("APIFY_TOKEN")), "apify_meta": bool(env.get("APIFY_TOKEN_META")), "apify_x_linkedin": bool(env.get("APIFY_TOKEN_X_LINKEDIN")),
-                         "apify_other": bool(env.get("APIFY_TOKEN_OTHER")), "youtube": bool(env.get("YOUTUBE_API_KEY"))},
+        kl = fetch.key_lists(env)
+        return {"settings": s, "keys": {"apify": len(kl["default"]), "apify_meta": len(kl["meta"]), "apify_x_linkedin": len(kl["x_linkedin"]),
+                         "apify_other": len(kl["other"]), "youtube": bool(env.get("YOUTUBE_API_KEY"))},
+                "key_status": fetch.key_status(env),
                 "usage": {"month": month, "used": mu.get("posts", 0), "brands": mu.get("brands") or {"": {"posts": mu.get("posts", 0)}},
                           "runs": mu.get("runs", [])[-40:], "last_daily_run": u.get("last_daily_run")},
                 "running": running(), "public": True, "user": getattr(self, "user", None), "max_monthly": max_monthly(),
@@ -987,13 +989,29 @@ class H(BaseHTTPRequestHandler):
             except Exception as e:
                 return self.send(400, {"error": str(e)})
             up = {}
+            rm = b.get("remove")
+            if isinstance(rm, dict):   # remove one Apify key by its fingerprint (keys themselves never reach the browser)
+                var = fetch.KEY_GROUPS.get(str(rm.get("group")))
+                if not var:
+                    return self.send(400, {"error": "Unknown key group"})
+                keep = [t for t in fetch.key_lists(read_env())[rm["group"]] if fetch.key_fp(t) != str(rm.get("fp"))]
+                write_env_keys({var: ",".join(keep)})
+                return self.send(200, self.overview())
             for field, var in (("apify_token", "APIFY_TOKEN"), ("apify_token_meta", "APIFY_TOKEN_META"), ("apify_token_x_linkedin", "APIFY_TOKEN_X_LINKEDIN"),
                                ("apify_token_other", "APIFY_TOKEN_OTHER"), ("youtube_api_key", "YOUTUBE_API_KEY")):
                 if field in b and b[field] is not None:
-                    v = str(b[field]).strip()
-                    if not re.fullmatch(r"[A-Za-z0-9_\-\.]{0,200}", v):
-                        return self.send(400, {"error": f"{field} has unexpected characters"})
-                    up[var] = v
+                    if var == "YOUTUBE_API_KEY":
+                        v = str(b[field]).strip()
+                        if not re.fullmatch(r"[A-Za-z0-9_\-\.]{0,200}", v):
+                            return self.send(400, {"error": f"{field} has unexpected characters"})
+                        up[var] = v
+                        continue
+                    toks = fetch.split_keys(b[field])   # Apify fields take several keys (commas, spaces or new lines)
+                    if len(toks) > 20 or any(not re.fullmatch(r"[A-Za-z0-9_\-\.]{8,200}", t) for t in toks):
+                        return self.send(400, {"error": "An Apify key has unexpected characters (paste the API tokens separated by commas or new lines; up to 20)."})
+                    if b.get("mode") == "add":
+                        toks = fetch.split_keys(",".join(fetch.key_lists(read_env())[{"APIFY_TOKEN": "default", "APIFY_TOKEN_META": "meta", "APIFY_TOKEN_X_LINKEDIN": "x_linkedin", "APIFY_TOKEN_OTHER": "other"}[var]] + toks))
+                    up[var] = ",".join(toks)
             if up:
                 write_env_keys(up)
             return self.send(200, self.overview())

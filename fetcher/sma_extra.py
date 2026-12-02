@@ -44,10 +44,15 @@ def env():
     return out
 
 
+def key_env():
+    """Apify keys from the server's env file (the Sources page writes it), over the process environment."""
+    return {**os.environ, **env()}
+
+
 def token(group):
-    e = env()
-    own = {"meta": "APIFY_TOKEN_META", "x_linkedin": "APIFY_TOKEN_X_LINKEDIN", "other": "APIFY_TOKEN_OTHER"}[group]
-    return (e.get(own) or e.get("APIFY_TOKEN") or os.environ.get(own) or os.environ.get("APIFY_TOKEN") or "").strip()
+    """Whether this group has a key to start with (the first one); the actual key for a fetch comes from fetch.with_keys, which rotates."""
+    L = fetch.key_lists(key_env())
+    return ((L.get(group) or L.get("default") or [""])[0]).strip()
 
 
 # ---------------- settings ----------------
@@ -323,7 +328,8 @@ def sync_scrape(bid, plat, full=False):
         first = full or not last
         since = sma.iso(time.time() - 35 * 86400) if first else sma.iso(min(time.time() - 7 * 86400, datetime.strptime(last, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp() - 2 * 86400))
         cap = 60 if first else 30
-        items, billed = fetch.apify_run_capped(APIFY_ACTORS[plat], scrape_input(plat, handle, cap, since[:10], first), tok, cap)
+        (items, billed), tok = fetch.with_keys(TOKEN_GROUP[plat], lambda t: fetch.apify_run_capped(APIFY_ACTORS[plat], scrape_input(plat, handle, cap, since[:10], first), t, cap),
+                                               key_env(), label=f"{sma.get_brand(bid)['name']} {plat} posts")
         posts, prof = [], {}
         for i in items:
             if not isinstance(i, dict) or i.get("noResults") or i.get("error"):
@@ -488,10 +494,13 @@ def sync_competitors(bid):
             group = {"fb": "meta", "ig": "meta", "x": "x_linkedin", "li": "x_linkedin", "yt": "other"}[pk]
             tok = token(group)
             if not tok and not (pk == "yt" and (env().get("YOUTUBE_API_KEY") or os.environ.get("YOUTUBE_API_KEY"))):
-                errors.append(f"{COMP_PLATS[pk].title()}: no Apify token")
+                errors.append((COMP_PLATS[pk].title(), "no Apify token"))
                 continue
             try:
-                got = _collect(pk, lst, tok)
+                if tok:
+                    got, _ = fetch.with_keys(group, lambda t: _collect(pk, lst, t), key_env(), label=f"competitors {COMP_PLATS[pk]}")
+                else:
+                    got = _collect(pk, lst, "")
             except Exception as e:
                 errors.append((COMP_PLATS[pk].title(), str(e)))
                 continue

@@ -130,6 +130,8 @@ Three Apify tokens split the work, shared by every brand on the site:
 
 Set them on the Sources page under API keys. The monthly post limit is one total across all tokens.
 
+**Several keys per group, rotated**: each field takes up to 20 keys (one per line or comma-separated; stored comma-separated in the env file). Every fetch (daily collection job, brand posts sync, competitor lookup) starts with the next key in its group, so usage is spread across Apify accounts. If Apify refuses a key (401 invalid, 402 out of credit, 403 not allowed, 429 rate-limited) the fetch moves to the next key at once: the group's other keys, then the default keys, then any other key; nothing is charged for a refused start. A refused key waits at the back of the queue for 12 hours unless it works again. Sources & keys lists every key (masked, never the full key) with last use, status, uses and refusals, and a Remove button; "Add to the existing keys" appends new keys instead of replacing a group's list. Rotation state and key status are kept in `/var/lib/sentimeter/apify_keys.json` (fingerprints and masked keys only).
+
 ## News and duplicates
 
 News (Google News and Bing News) is checked every hour for any alert keyword or Sources search term, keeps articles from the last 24 hours, and does not count toward the Apify limit. Both can be switched off on the Sources page.
