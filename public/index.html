@@ -505,6 +505,19 @@ textarea{width:100%;min-height:110px;resize:vertical;font:14px/1.55 var(--f-mono
 .sl-pt tfoot td{font-weight:700;border-bottom:0}
 .sl-pt a{color:inherit;text-decoration:none}
 .sl-chip{display:inline-flex;align-items:center;justify-content:center;min-width:1.5cqw;height:1.5cqw;padding:0 .3cqw;border-radius:.35cqw;color:#fff;font-size:.75cqw;font-weight:800;margin-right:.4cqw;vertical-align:middle}
+.sl-apg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:1.4cqw;height:calc(100% - 2cqw)}
+.sl-apc{border:1px solid var(--ln);border-radius:.8cqw;overflow:hidden;display:flex;flex-direction:column;min-height:0;background:#fff}
+.sl-apc img,.sl-apn{width:100%;height:45%;object-fit:cover;display:block;flex:none;background:#f1f3f1}.sl-apn{display:grid;place-items:center;color:var(--mut);font-weight:700}
+.sl-apb{padding:.7cqw .8cqw;display:flex;flex-direction:column;gap:.35cqw;min-height:0;flex:1;overflow:hidden}
+.sl-apm{display:flex;align-items:center;gap:.35cqw;font-size:.85cqw;color:var(--mut);flex-wrap:wrap}.sl-apm .d{margin-left:auto}
+.sl-apt1{margin:0;font-size:.95cqw;font-weight:700;overflow:hidden;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical}
+.sl-apx{margin:0;font-size:.9cqw;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.sl-aps{display:flex;gap:.9cqw;font-size:.85cqw;color:var(--mut);margin-top:auto}.sl-aps b{color:var(--ink)}
+.sl-aprng{text-align:right;font-size:.8cqw;color:var(--mut);margin-top:.5cqw}
+.sl-apt{width:100%;border-collapse:collapse;font-size:.95cqw;table-layout:fixed}.sl-apt th{background:#141414;color:#fff;font-size:.8cqw;text-transform:uppercase;padding:.6cqw;text-align:left}
+.sl-apt th:nth-child(1){width:7cqw}.sl-apt th:nth-child(2){width:11cqw}.sl-apt th:nth-child(n+4){width:9cqw;text-align:right}
+.sl-apt td{padding:.5cqw .6cqw;border-bottom:1px solid var(--ln);vertical-align:middle;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sl-apt td:nth-child(n+4){text-align:right}
+.sl-apt td .sl-chip{margin-right:.25cqw}
 .sl-pubk{display:grid;grid-template-columns:repeat(4,1fr);gap:2cqw;margin-top:.4cqw}.sl-pubk .sl-kc b{font-size:2.4cqw;margin:.5cqw 0 0}
 .sl-pubby{display:flex;flex-wrap:wrap;gap:.6cqw 2.2cqw;margin:1.6cqw 0 .3cqw;font-size:1cqw;color:var(--mut)}.sl-pubby span{display:inline-flex;align-items:center;gap:.4cqw}
 .sl-pubt{width:100%;border-collapse:collapse;font-size:1cqw;margin-top:.9cqw}.sl-pubt th{background:#141414;color:#fff;font-size:.85cqw;text-transform:uppercase;padding:.7cqw .6cqw;text-align:left}
@@ -2453,8 +2466,16 @@ function mrPubSlides(b,P){const posts=PUB.posts[b.id]||[];const day=t=>t?localDa
   return Array.from({length:pages},(_,i)=>({type:"pubsum",stats:{published:cnt("published"),partial:cnt("partial"),failed:cnt("failed"),scheduled:sched.length},by,rows:rows.slice(i*per,i*per+per),page:i+1,pages}));}
 const PUBK=[["Published","published","5BB542"],["Partly published","partial","EEA143"],["Failed","failed","E5484D"],["Scheduled","scheduled","4889B1"]];
 const pubDay=t=>t?new Date(t).toLocaleDateString("en-IN",{day:"numeric",month:"short"}):"–";
+const apChips=p=>p.plats.map(k=>slChip(k)).join("")+(p.paid?`<span class="sl-chip" style="background:#f59e0b;min-width:auto;padding:0 .5cqw">PAID</span>`:"");
+const apRate=p=>p.reach?pctf((p.eng||0)/p.reach):"–";
 function slExtraHTML(b,M,s){
   const cfg=(b.extra||{}).config||{};
+  if(s.type==="allposts"){const pg=s.pages>1?`${s.page} / ${s.pages}`:"",rng=`Posts ${s.from+1}–${s.from+s.items.length} of ${s.total}`;
+    if(s.mode==="table")return `<section class="sl">${slHead("05 / All posts","All posts - "+b.name,pg)}<div class="sl-body"><table class="sl-apt"><thead><tr><th>Date</th><th>Platforms</th><th>Post</th><th>Reach / views</th><th>Engagements</th><th>Rate</th></tr></thead><tbody>
+      ${s.items.map(p=>`<tr><td>${pubDay(p.published)}</td><td>${apChips(p)}</td><td class="t">${esc((p.title||p.text||"(No caption)").slice(0,110))}</td><td>${p.reach==null?"–":fmtInt(p.reach)}</td><td>${fmtInt(p.eng||0)}</td><td>${apRate(p)}</td></tr>`).join("")}</tbody></table><div class="sl-aprng">${rng}</div></div></section>`;
+    return `<section class="sl">${slHead("05 / All posts","All posts - "+b.name,pg)}<div class="sl-body"><div class="sl-apg">${s.items.map(p=>`<div class="sl-apc">${p.img?`<img src="${esc(p.img)}" alt="" referrerpolicy="no-referrer" crossorigin="anonymous">`:`<div class="sl-apn">${esc((MRP[p.plats[0]]||{a:""}).a)}</div>`}
+      <div class="sl-apb"><div class="sl-apm">${apChips(p)}<span class="d">${pubDay(p.published)}</span></div>${p.title?`<p class="sl-apt1">${esc(p.title.slice(0,80))}</p>`:""}<p class="sl-apx">${esc((p.text||(p.title?"":"(No caption)")).slice(0,140))}</p>
+      <div class="sl-aps"><span><b>${p.reach==null?"–":compact(p.reach)}</b> reach</span><span><b>${compact(p.eng||0)}</b> eng.</span><span><b>${apRate(p)}</b></span></div></div></div>`).join("")}</div><div class="sl-aprng">${rng}</div></div></section>`;}
   if(s.type==="pubsum")return `<section class="sl">${slHead("04 / Publishing","Publishing summary - "+b.name,s.pages>1?`${s.page} / ${s.pages}`:"")}<div class="sl-body">
     <div class="sl-pubk">${PUBK.map(([l,k,c])=>`<div class="sl-kc" style="--a:#${c}"><i>${l}</i><b>${fmtInt(s.stats[k])}</b></div>`).join("")}</div>
     ${Object.keys(s.by).length?`<div class="sl-pubby">${Object.entries(s.by).map(([k,o])=>`<span>${slChip(k)} ${MRP[k].n}: ${o.ok} posted${o.fail?`, ${o.fail} failed`:""}</span>`).join("")}</div>`:""}
@@ -2497,6 +2518,22 @@ function slExtraHTML(b,M,s){
 
 async function mrPPTExtra(pptx,s,sd,M,head,chip,imgs){
   const F="Arial",C=SLC,b=M.b;const note=t=>s.addText(t,{x:.43,y:5.13,w:9.14,h:.2,fontFace:F,fontSize:6.5,color:C.mut,margin:0});
+  if(sd.type==="allposts"){head(s,"05 / All posts","All posts - "+b.name,sd.pages>1?`${sd.page} / ${sd.pages}`:"");
+    const rng=`Posts ${sd.from+1}–${sd.from+sd.items.length} of ${sd.total}`;const pn=p=>p.plats.map(k=>(MRP[k]||{n:k}).n).join(", ")+(p.paid?" · PAID":"");
+    if(sd.mode==="table"){const cell=(t,o={})=>({text:String(t),options:{fontSize:7,color:C.ink,valign:"middle",border:[{type:"none"},{type:"none"},{type:"solid",pt:.5,color:C.ln},{type:"none"}],...o}});
+      const rows=[["Date","Platforms","Post","Reach / views","Engagements","Rate"].map((t,i)=>cell(t.toUpperCase(),{bold:true,color:"FFFFFF",fill:{color:"141414"},fontSize:6,align:i>2?"right":"left"})),
+        ...sd.items.map(p=>[cell(pubDay(p.published)),cell(pn(p),{fontSize:6.5,color:p.paid?"B45309":C.ink}),cell((p.title||p.text||"(No caption)").slice(0,90)),cell(p.reach==null?"–":fmtInt(p.reach),{align:"right"}),cell(fmtInt(p.eng||0),{align:"right"}),cell(apRate(p),{align:"right"})])];
+      s.addTable(rows,{x:.43,y:1.05,w:9.14,colW:[.7,1.45,4.19,1,1,.8],rowH:.3,fontFace:F,margin:.04});}
+    else{const cw=(9.14-3*.14)/4,chh=1.95;
+      for(let i=0;i<sd.items.length;i++){const p=sd.items[i],x=.43+(i%4)*(cw+.14),y=1.02+Math.floor(i/4)*(chh+.14);
+        s.addShape(pptx.shapes.ROUNDED_RECTANGLE,{x,y,w:cw,h:chh,rectRadius:.05,fill:{color:"FFFFFF"},line:{color:C.ln,width:.75}});
+        const im=p.img?await mrImgData([p.img],cw,.82,"cover"):null;
+        if(im)s.addImage({data:im.data,x,y,w:cw,h:.82});else s.addShape(pptx.shapes.RECTANGLE,{x,y,w:cw,h:.82,fill:{color:"F1F3F1"},line:{color:"F1F3F1",width:0}});
+        s.addText(pn(p),{x:x+.07,y:y+.86,w:cw-.9,h:.16,fontFace:F,fontSize:6,bold:true,color:p.paid?"B45309":C.mut,margin:0,fit:"shrink"});
+        s.addText(pubDay(p.published),{x:x+cw-.8,y:y+.86,w:.73,h:.16,fontFace:F,fontSize:6,color:C.mut,align:"right",margin:0});
+        s.addText((p.title?p.title+"\n":"")+(p.text||(p.title?"":"(No caption)")).slice(0,140),{x:x+.07,y:y+1.04,w:cw-.14,h:.62,fontFace:F,fontSize:6.5,color:C.ink,margin:0,valign:"top",fit:"shrink"});
+        s.addText(`${p.reach==null?"–":compact(p.reach)} reach   ${compact(p.eng||0)} eng.   ${apRate(p)}`,{x:x+.07,y:y+chh-.24,w:cw-.14,h:.18,fontFace:F,fontSize:6,color:C.mut,margin:0});}}
+    note(rng+(M.P.noPaid?". Promoted posts left out.":""));return true;}
   if(sd.type==="pubsum"){head(s,"04 / Publishing","Publishing summary - "+b.name,sd.pages>1?`${sd.page} / ${sd.pages}`:"");const cw=(9.14-3*.22)/4;
     PUBK.forEach(([l,k,c],i)=>{const x=.43+i*(cw+.22),y=1.05;
       s.addShape(pptx.shapes.ROUNDED_RECTANGLE,{x,y,w:cw,h:.72,rectRadius:.06,fill:{color:C.card},line:{color:C.card,width:0}});
@@ -2625,8 +2662,16 @@ async function grpLoad(b,fresh){const j=[];
   if(SMA.ytAllFor[b.id]!==ytAllKey(b))j.push(smaLoadYTAll(b));
   if(SMA.extraFor[b.id]!==extraKey(b))j.push(smaLoadExtra(b));
   j.push(loadPosts(b,fresh));await Promise.all(j);}
-function grpModel(g,bs){const SOCIAL=["cover","handles","dash","table","plat","posts"];
-  const parts=bs.map(b=>{const M=mrModel(b);return {b,M:{...M,slides:M.slides.filter(x=>SOCIAL.includes(x.type)).concat(mrPubSlides(b,M.P))}};});
+/* All posts in the period for one brand (cross-posts combined), as slides of cards or table rows */
+function mrAllPosts(b,M){const img=p=>p.thumb?thumbUrl(b.id,p.thumb):p.pic;
+  return (M.R.groups||[]).map(g=>({plats:[...new Set(g.posts.map(p=>p.plat))],published:g.published,title:g.title,text:g.text,reach:g.hasReach?g.reach:null,eng:g.eng,
+    paid:g.posts.some(p=>p.paid),url:(g.posts.find(p=>p.url)||{}).url||"",img:(g.thumb?thumbUrl(b.id,g.thumb):null)||g.posts.map(img).find(Boolean)||null}))
+    .sort((x,y)=>x.published<y.published?-1:1);}
+function mrAllSlides(b,M,mode){if(!mode||mode==="off")return [];const all=mrAllPosts(b,M);if(!all.length)return [];
+  const per=mode==="table"?12:8,pages=Math.ceil(all.length/per);
+  return Array.from({length:pages},(_,i)=>({type:"allposts",mode,items:all.slice(i*per,i*per+per),from:i*per,total:all.length,page:i+1,pages}));}
+function grpModel(g,bs){const SOCIAL=["cover","handles","dash","table","plat","posts"];const mode=SMA.grpAll||"cards";
+  const parts=bs.map(b=>{const M=mrModel(b);return {b,M:{...M,slides:M.slides.filter(x=>SOCIAL.includes(x.type)).concat(mrAllSlides(b,M,mode),mrPubSlides(b,M.P))}};});
   const P=parts[0].M.P,toDate=parts.some(x=>x.M.toDate);
   const file=`${g.name} - Social Media ${P.kind==="week"?"Weekly Report":P.kind==="quarter"?"Quarterly Report":"Report"} - ${P.label}`.replace(/[–—]/g,"-").replace(/[\\/:*?"<>|]+/g," ").replace(/\s+/g," ").trim();
   return {g,bs,parts,P,toDate,file,count:parts.reduce((a,x)=>a+x.M.slides.length,0)+2};}
@@ -2645,6 +2690,7 @@ function grpToolbar(){const k=SMA.pkind||"month";return `<div class="toolbar no-
   <select class="select" id="grp-sort" aria-label="Sort posts"><option value="date" ${SMA.mrSort==="date"?"selected":""}>Posts by date</option><option value="eng" ${SMA.mrSort==="eng"?"selected":""}>Posts by engagement</option><option value="reach" ${SMA.mrSort==="reach"?"selected":""}>Posts by reach</option></select>
   <select class="select" id="grp-limit" aria-label="Posts shown">${[[0,"All posts"],[10,"Top 10"],[20,"Top 20"]].map(([v,l])=>`<option value="${v}" ${SMA.mrLimit===v?"selected":""}>${l}</option>`).join("")}</select>
   <label class="nopaid"><input type="checkbox" id="grp-nopaid" ${SMA.noPaid?"checked":""}> Leave out promoted posts</label>
+  <select class="select" id="grp-all" aria-label="All posts pages">${[["cards","All posts: cards"],["table","All posts: table"],["off","No all-posts pages"]].map(([v,l])=>`<option value="${v}" ${(SMA.grpAll||"cards")===v?"selected":""}>${l}</option>`).join("")}</select>
   <span class="spacer" style="flex:1"></span><button class="btn" type="button" id="grp-ppt">Download PPT</button><button class="btn primary" type="button" id="grp-pdf">Download PDF</button></div>`;}
 async function renderGroupReport(quick){const root=$("grp-root");const seq=++GRP.seq;
   const head=`<div class="page-head"><div><h1>Group report</h1><p class="sub">One report for several brands: each brand's social media analytics and publishing summary, one after another.</p></div></div>`;
@@ -2662,7 +2708,7 @@ async function renderGroupReport(quick){const root=$("grp-root");const seq=++GRP
   if(!bs.length){root.innerHTML=top+`<div class="card"><p class="empty">This group has no brands left. Click <b>Edit group</b> to add some.</p></div>`;bindGroup();return;}
   if(!quick){root.innerHTML=top+`<p class="hint">Loading ${bs.length} brand${bs.length>1?"s":""}…</p>`;bindGroup();await Promise.all(bs.map(b=>grpLoad(b,true)));if(seq!==GRP.seq||current()!=="groupreport")return;}
   const G=grpModel(g,bs);GRP.model=G;
-  root.innerHTML=top+grpToolbar()+`<p class="hint no-print" style="margin:0">${G.count} slides · ${bs.length} brand${bs.length>1?"s":""}: ${bs.map(b=>esc(b.name)).join(", ")} · ${esc(G.P.label)}${G.toDate?" (to date)":""}. Each brand: social media analytics, then its publishing summary. Statistics are as of each brand's last sync.</p>
+  root.innerHTML=top+grpToolbar()+`<p class="hint no-print" style="margin:0">${G.count} slides · ${bs.length} brand${bs.length>1?"s":""}: ${bs.map(b=>esc(b.name)).join(", ")} · ${esc(G.P.label)}${G.toDate?" (to date)":""}. Each brand: social media analytics, ${(SMA.grpAll||"cards")!=="off"?"all its posts, ":""}then its publishing summary. Statistics are as of each brand's last sync.</p>
     <div class="deck-wrap"><div class="deck" id="grp-deck">${grpCoverHTML(G)}${G.parts.map(({b,M})=>M.slides.map(x=>slHTML(b,M,x)).join("")).join("")}${slHTML({name:"",logo:null},G.parts[0].M,{type:"thanks"})}</div></div>`;
   bindGroup();}
 async function grpPPT(G,btn){await mrLoad("vendor/pptxgen.bundle.js");const pptx=new PptxGenJS();pptx.layout="LAYOUT_16x9";pptx.author="Stark";pptx.company="Stark";pptx.title=G.file;
@@ -2693,6 +2739,7 @@ function bindGroup(){const msg=t=>{const m=$("grp-msg");if(m){m.textContent=t;m.
   if($("grp-sort"))$("grp-sort").onchange=e=>{SMA.mrSort=e.target.value;re();};
   if($("grp-limit"))$("grp-limit").onchange=e=>{SMA.mrLimit=+e.target.value;re();};
   if($("grp-nopaid"))$("grp-nopaid").onchange=e=>{SMA.noPaid=e.target.checked;re();};
+  if($("grp-all"))$("grp-all").onchange=e=>{SMA.grpAll=e.target.value;re();};
   const exp=(id,fn,label)=>{const btn=$(id);if(!btn)return;btn.onclick=async()=>{if(btn.disabled)return;btn.disabled=true;
     try{await fn(GRP.model,btn);msg("Downloaded.");}catch(e){err(e.message||String(e));}finally{btn.disabled=false;btn.textContent=label;}};};
   exp("grp-pdf",(G,btn)=>mrPDF({file:G.file,deckEl:$("grp-deck")},btn),"Download PDF");exp("grp-ppt",grpPPT,"Download PPT");}
