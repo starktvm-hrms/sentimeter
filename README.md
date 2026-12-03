@@ -147,6 +147,10 @@ The **Social Media Analytics** tab holds **brands**. Each brand has four section
 - **Source**: the connected company page, who connected it and when, token expiry, granted permissions, API version, stored data range and sync history. Sync now, re-sync 12 months, or disconnect.
 - **Settings**: brand name and logo, Connect buttons for LinkedIn, Facebook & Instagram, YouTube and X, page or channel choice, scopes and API version.
 
+### Date presets
+
+Every period picker offers the same presets: **Today, Yesterday, Last 7 days, Last 30 days, This month, Last month, Last 90 days, Last 365 days** and a **Custom range** (the Dashboard also keeps Last 14 days; Listening keeps Last 14 days and All time; the Custom Report Builder adds this/last quarter and this year). They are on the Dashboard, the Listening top bar (Sentiment Analysis, Listening & Mentions, Sentiment report), the platform reports, the report decks ("Date range report" next to weekly, monthly and quarterly, in the single-brand and group reports) and the Custom Report Builder. "This month" and "Last month" follow the calendar; platform statistics arrive a day or two late, so the most recent days can be empty.
+
 ### Promoted (paid) posts
 
 The **Content Calendar** shows everything that went live for the brand: posts published with Sentimeter and posts collected from Facebook, Instagram, LinkedIn, YouTube, X and other Apify-tracked accounts. Promoted posts carry a **Paid** tag; the filter switches between All, Organic and Promoted, and clicking a post (or "+N more") opens the day with each post's thumbnail, reach, engagements, link and a **Promoted** tick box. Clicking a thumbnail or caption opens a **preview**: the full image, the whole caption, platforms, account, date and time, reach, engagements, engagement rate and a link to the live post.

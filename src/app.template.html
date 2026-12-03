@@ -688,7 +688,7 @@ textarea{width:100%;min-height:110px;resize:vertical;font:14px/1.55 var(--f-mono
       <span class="spacer"></span>
       <span class="badge" id="data-badge"></span>
       <select class="select" id="range" aria-label="Date range">
-        <option value="7">Last 7 days</option><option value="14">Last 14 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="0">All time</option><option value="custom">Custom range…</option>
+        <option value="today">Today</option><option value="yesterday">Yesterday</option><option value="7">Last 7 days</option><option value="14">Last 14 days</option><option value="30">Last 30 days</option><option value="this_month">This month</option><option value="last_month">Last month</option><option value="90">Last 90 days</option><option value="365">Last 365 days</option><option value="0">All time</option><option value="custom">Custom range…</option>
       </select>
       <span class="range-custom" id="range-custom" hidden><input type="date" id="range-from" aria-label="From date"><span class="hint">to</span><input type="date" id="range-to" aria-label="To date"><button class="btn primary" type="button" id="range-apply">Apply</button></span>
       <label class="btn">Import data<input type="file" id="file-top" accept=".csv,.tsv,.txt,.json"></label>
@@ -1266,6 +1266,7 @@ function maxDay(){return MENTIONS.reduce((a,m)=>m.day>a?m.day:a,"0000");}
 function periods(){
   if(S.range==="custom"&&S.rfrom&&S.rto&&S.rfrom<=S.rto){const n=Math.round((new Date(S.rto)-new Date(S.rfrom))/864e5)+1;
     return{start:S.rfrom,end:S.rto,pStart:addDays(S.rfrom,-n),pEnd:addDays(S.rfrom,-1),n};}
+  if(typeof S.range==="string"&&S.range!=="custom"&&presetDays(S.range)){const w=presetDays(S.range),n=w.length;return{start:w[0],end:w[n-1],pStart:addDays(w[0],-n),pEnd:addDays(w[0],-1),n};}
   const end=maxDay();const r=+S.range;
   if(!r||!MENTIONS.length){const min=MENTIONS.reduce((a,m)=>m.day<a?m.day:a,"9999");return{start:min,end,pStart:null,pEnd:null};}
   const start=addDays(end,-(r-1));return{start,end,pStart:addDays(start,-r),pEnd:addDays(start,-1),n:r};
@@ -2226,6 +2227,8 @@ function mrWeekLabel(from){const s=new Date(from+"T00:00:00"),e=new Date(s);e.se
   const o={day:"numeric",month:"short"};return s.getMonth()===e.getMonth()?`${s.getDate()} – ${e.toLocaleDateString("en-IN",{...o,year:"numeric"})}`:`${s.toLocaleDateString("en-IN",o)} – ${e.toLocaleDateString("en-IN",{...o,year:"numeric"})}`;}
 const mrOrd=n=>n+(n%100>=11&&n%100<=13?"th":["th","st","nd","rd"][n%10]||"th");
 function mrPeriod(b){
+  if(SMA.pkind==="range"){const all=rangeWindow(SMA),prev=all.map(k=>addDays(k,-all.length)),label=spanLabel(all[0],all[all.length-1]);
+    return {kind:"range",from:all[0],to:all[all.length-1],allDays:all,prevDays:prev,label,cover:["SOCIAL MEDIA REPORT",label.toUpperCase()],month:all[all.length-1].slice(0,7),word:"period"};}
   if(SMA.pkind==="quarter"){if(!SMA.quarter)SMA.quarter=mrQuarters()[1][0];const [Y,Q]=SMA.quarter.split("-Q").map(Number);
     const qd=(y,q)=>{const out=[];for(let d=new Date(y,(q-1)*3,1);d.getMonth()>=(q-1)*3&&d.getMonth()<q*3&&d.getFullYear()===y;d.setDate(d.getDate()+1))out.push(mrISO(d));return out;};
     const all=qd(Y,Q),prev=Q===1?qd(Y-1,4):qd(Y,Q-1);const m=s=>new Date(Y,(Q-1)*3+s,1).toLocaleDateString("en-IN",{month:"long"});
@@ -2474,8 +2477,8 @@ function slHTML(b,M,s){
 function smaMonthly(b){
   AP_REG.length=0;const M=mrModel(b);SMA.mrModel=M;
   const toolbar=`<div class="toolbar no-print" style="margin:4px 0 14px">
-    <select class="select" id="mr-kind" aria-label="Report type">${[["week","Weekly report"],["month","Monthly report"],["quarter","Quarterly report"]].map(([k,l])=>`<option value="${k}" ${M.P.kind===k?"selected":""}>${l}</option>`).join("")}</select>
-    ${M.P.kind==="quarter"?`<select class="select" id="mr-quarter" aria-label="Report quarter">${mrQuarters().map(([k,l])=>`<option value="${k}" ${k===SMA.quarter?"selected":""}>${l}</option>`).join("")}</select>`
+    <select class="select" id="mr-kind" aria-label="Report type">${[["week","Weekly report"],["month","Monthly report"],["quarter","Quarterly report"],["range","Date range report"]].map(([k,l])=>`<option value="${k}" ${M.P.kind===k?"selected":""}>${l}</option>`).join("")}</select>
+    ${M.P.kind==="range"?rangeCtl("mr",SMA):M.P.kind==="quarter"?`<select class="select" id="mr-quarter" aria-label="Report quarter">${mrQuarters().map(([k,l])=>`<option value="${k}" ${k===SMA.quarter?"selected":""}>${l}</option>`).join("")}</select>`
     :M.P.kind==="week"?`<select class="select" id="mr-week" aria-label="Report week">${mrWeeks().map(([k,l])=>`<option value="${k}" ${k===SMA.week?"selected":""}>${l}</option>`).join("")}</select>`
       :`<select class="select" id="mr-month" aria-label="Report month">${mrMonths().map(([k,l])=>`<option value="${k}" ${k===SMA.month?"selected":""}>${l}</option>`).join("")}</select>`}
     <select class="select" id="mr-sort" aria-label="Sort posts"><option value="date" ${SMA.mrSort==="date"?"selected":""}>Posts by date</option><option value="eng" ${SMA.mrSort==="eng"?"selected":""}>Posts by engagement</option><option value="reach" ${SMA.mrSort==="reach"?"selected":""}>Posts by reach</option></select>
@@ -2485,7 +2488,7 @@ function smaMonthly(b){
     <span class="spacer" style="flex:1"></span><button class="btn" type="button" id="mr-csv">Copy posts (CSV)</button><button class="btn" type="button" id="mr-ppt">Download PPT</button><button class="btn primary" type="button" id="mr-pdf">Download PDF</button></div>
     <textarea id="mr-out" class="no-print" hidden rows="4" style="width:100%;margin-bottom:12px" aria-label="CSV output"></textarea>`;
   if(!M.plats.length&&!M.R.posts.length)return toolbar+`<div class="card"><p class="empty">No platform is connected for ${esc(b.name)} yet. Connect Facebook, Instagram, LinkedIn or YouTube in <a href="#sma-${b.id}-settings">Settings</a>, sync, and the monthly report fills in automatically.</p></div>`;
-  return toolbar+`<p class="hint no-print" style="margin:-4px 0 12px">${M.slides.length} slides · ${esc(M.period)}${M.toDate?" (month to date)":""}. Statistics are as of the last sync.</p><div class="deck-wrap"><div class="deck" id="mr-deck">${M.slides.map(s=>slHTML(b,M,s)).join("")}</div></div>`;
+  return toolbar+`<p class="hint no-print" style="margin:-4px 0 12px">${M.slides.length} slides · ${esc(M.period)}${M.toDate?` (${M.P.word} to date)`:""}. Statistics are as of the last sync.</p><div class="deck-wrap"><div class="deck" id="mr-deck">${M.slides.map(s=>slHTML(b,M,s)).join("")}</div></div>`;
 }
 /* ---------- Custom Report Builder (loaded on first use from rb.js / rb.css) ---------- */
 let RB_LOAD=null;
@@ -2528,8 +2531,8 @@ function grpEditorHTML(){const E=GRP.edit;return `<div class="card no-print"><di
   <p class="hint" style="margin:0">The numbers show the order brands appear in the report (the order you tick them).</p>
   <div class="form-actions">${E.id?`<button class="btn danger" type="button" id="grp-del">Delete group</button>`:""}<span class="spacer"></span><button class="btn" type="button" id="grp-cancel">Cancel</button><button class="btn primary" type="button" id="grp-save">Save group</button></div></div></div>`;}
 function grpToolbar(){const k=SMA.pkind||"month";return `<div class="toolbar no-print" style="margin:0">
-  <select class="select" id="grp-kind" aria-label="Report type">${[["week","Weekly report"],["month","Monthly report"],["quarter","Quarterly report"]].map(([v,l])=>`<option value="${v}" ${k===v?"selected":""}>${l}</option>`).join("")}</select>
-  ${k==="quarter"?`<select class="select" id="grp-quarter" aria-label="Report quarter">${mrQuarters().map(([v,l])=>`<option value="${v}" ${v===SMA.quarter?"selected":""}>${l}</option>`).join("")}</select>`
+  <select class="select" id="grp-kind" aria-label="Report type">${[["week","Weekly report"],["month","Monthly report"],["quarter","Quarterly report"],["range","Date range report"]].map(([v,l])=>`<option value="${v}" ${k===v?"selected":""}>${l}</option>`).join("")}</select>
+  ${k==="range"?rangeCtl("grp",SMA):k==="quarter"?`<select class="select" id="grp-quarter" aria-label="Report quarter">${mrQuarters().map(([v,l])=>`<option value="${v}" ${v===SMA.quarter?"selected":""}>${l}</option>`).join("")}</select>`
    :k==="week"?`<select class="select" id="grp-week" aria-label="Report week">${mrWeeks().map(([v,l])=>`<option value="${v}" ${v===SMA.week?"selected":""}>${l}</option>`).join("")}</select>`
    :`<select class="select" id="grp-month" aria-label="Report month">${mrMonths().map(([v,l])=>`<option value="${v}" ${v===SMA.month?"selected":""}>${l}</option>`).join("")}</select>`}
   <select class="select" id="grp-sort" aria-label="Sort posts"><option value="date" ${SMA.mrSort==="date"?"selected":""}>Posts by date</option><option value="eng" ${SMA.mrSort==="eng"?"selected":""}>Posts by engagement</option><option value="reach" ${SMA.mrSort==="reach"?"selected":""}>Posts by reach</option></select>
@@ -2581,6 +2584,7 @@ function bindGroup(){const msg=t=>{const m=$("grp-msg");if(m){m.textContent=t;m.
   if($("grp-month"))$("grp-month").onchange=e=>{SMA.month=e.target.value;re();};
   if($("grp-week"))$("grp-week").onchange=e=>{SMA.week=e.target.value;re();};
   if($("grp-quarter"))$("grp-quarter").onchange=e=>{SMA.quarter=e.target.value;re();};
+  bindRangeCtl("grp",SMA,re);
   if($("grp-sort"))$("grp-sort").onchange=e=>{SMA.mrSort=e.target.value;re();};
   if($("grp-limit"))$("grp-limit").onchange=e=>{SMA.mrLimit=+e.target.value;re();};
   if($("grp-nopaid"))$("grp-nopaid").onchange=e=>{SMA.noPaid=e.target.checked;re();};
@@ -2709,6 +2713,21 @@ const RANGE_PRESETS=[["today","Today"],["yesterday","Yesterday"],[7,"Last 7 days
 function presetDays(r){const t=localDay(new Date()),span=(a,z)=>{const o=[];for(let d=a;d<=z&&o.length<800;d=addDays(d,1))o.push(d);return o;};
   if(r==="today")return [t];if(r==="yesterday")return [addDays(t,-1)];if(r==="this_month")return span(t.slice(0,8)+"01",t);
   if(r==="last_month"){const n=new Date();return span(localDay(new Date(n.getFullYear(),n.getMonth()-1,1)),localDay(new Date(n.getFullYear(),n.getMonth(),0)));}return null;}
+/* any preset (number = last N days up to today, or a named preset) -> list of days */
+function windowFor(key){if(typeof key==="number"){const t=localDay(new Date()),o=[];for(let i=key-1;i>=0;i--)o.push(addDays(t,-i));return o;}return presetDays(key)||windowFor(30);}
+function spanLabel(a,z){const s=new Date(a+"T00:00:00"),e=new Date(z+"T00:00:00"),o={day:"numeric",month:"short"};
+  if(a===z)return s.toLocaleDateString("en-IN",{...o,year:"numeric"});
+  if(s.getDate()===1&&addDays(z,1).slice(8)==="01"&&a.slice(0,7)===z.slice(0,7))return s.toLocaleDateString("en-IN",{month:"long",year:"numeric"});
+  return s.getFullYear()===e.getFullYear()?`${s.toLocaleDateString("en-IN",o)} – ${e.toLocaleDateString("en-IN",{...o,year:"numeric"})}`:`${s.toLocaleDateString("en-IN",{...o,year:"numeric"})} – ${e.toLocaleDateString("en-IN",{...o,year:"numeric"})}`;}
+/* the period picker used by the report decks: presets plus a custom range */
+function rangeCtl(pre,st){const key=st.rkey??30,isC=key==="custom";
+  return `<select class="select" id="${pre}-rkey" aria-label="Period">${RANGE_PRESETS.map(([v,l])=>`<option value="${v}" ${v===key?"selected":""}>${l}</option>`).join("")}<option value="custom" ${isC?"selected":""}>Custom range…</option></select>
+    ${isC?`<span class="toolbar" style="gap:6px"><input type="date" id="${pre}-rfrom" value="${st.rfrom||""}" aria-label="From"><span class="hint">to</span><input type="date" id="${pre}-rto" value="${st.rto||""}" aria-label="To"><button class="btn primary" type="button" id="${pre}-rapply" style="padding:7px 12px">Apply</button></span>`:""}`;}
+function bindRangeCtl(pre,st,re){const k=$(pre+"-rkey");if(!k)return;
+  k.onchange=e=>{const v=e.target.value;if(v==="custom"){const w=windowFor(st.rkey==="custom"||st.rkey==null?30:st.rkey);st.rfrom=st.rfrom||w[0];st.rto=st.rto||w[w.length-1];}st.rkey=v==="custom"?"custom":isNaN(+v)?v:+v;re();};
+  const ap=$(pre+"-rapply");if(ap)ap.onclick=()=>{const f=$(pre+"-rfrom").value,t=$(pre+"-rto").value;if(!f||!t||f>t){alert("Choose a start date on or before the end date.");return;}
+    if((new Date(t)-new Date(f))/864e5>730){alert("Choose a range of up to 2 years.");return;}st.rfrom=f;st.rto=t;re();};}
+function rangeWindow(st){const key=st.rkey??30;if(key==="custom"&&st.rfrom&&st.rto&&st.rfrom<=st.rto){const o=[];for(let d=st.rfrom;d<=st.rto&&o.length<800;d=addDays(d,1))o.push(d);return o;}return windowFor(key==="custom"?30:key);}
 function rangeDays(daily,range){const keys=Object.keys(daily||{}).sort();if(!keys.length)return[];
   if(typeof range==="string"&&range!=="custom"){const w=presetDays(range);if(w)return w;}
   if(range==="custom"&&SMA.custom){const out=[];for(let d=SMA.custom.from;d<=SMA.custom.to&&out.length<800;d=addDays(d,1))out.push(d);return out;}
@@ -3103,6 +3122,7 @@ function bindBrand(b,tab){
     if($("mr-week"))$("mr-week").onchange=e=>{SMA.week=e.target.value;renderSMA();};
     if($("mr-kind"))$("mr-kind").onchange=e=>{SMA.pkind=e.target.value;SMA.mrLimit=SMA.pkind==="quarter"?20:0;renderSMA();};
     if($("mr-quarter"))$("mr-quarter").onchange=e=>{SMA.quarter=e.target.value;renderSMA();};
+    bindRangeCtl("mr",SMA,renderSMA);
     $("mr-sort").onchange=e=>{SMA.mrSort=e.target.value;renderSMA();};
     $("mr-limit").onchange=e=>{SMA.mrLimit=+e.target.value;renderSMA();};
     if($("mr-nopaid"))$("mr-nopaid").onchange=e=>{SMA.noPaid=e.target.checked;renderSMA();};
@@ -3281,7 +3301,7 @@ async function renderOverview(){const root=$("ov-root");
   if(!SMA.brands){root.innerHTML=pageHeader(`${greeting()}${firstName()?", "+esc(firstName()):""} 👋`,"Loading your brands…");return;}
   if(!b){root.innerHTML=pageHeader(`${greeting()}${firstName()?", "+esc(firstName()):""} 👋`,"Add your first brand to get started.")+`<a class="btn primary" href="#sma">Add a brand</a>`;bindHeader();return;}
   if(!PUB.ovFor||PUB.ovFor!==b.id+extraKey(b)+(b.meta.last_sync||"")){root.innerHTML=pageHeader(`${greeting()}${firstName()?", "+esc(firstName()):""} 👋`,`Loading ${esc(b.name)}…`);await ensureBrandData(b);PUB.ovFor=b.id+extraKey(b)+(b.meta.last_sync||"");if(current()!=="overview")return;}
-  const N=PUB.range,today=localDay(new Date());const days=[],prev=[];for(let i=N-1;i>=0;i--)days.push(addDays(today,-i));for(let i=2*N-1;i>=N;i--)prev.push(addDays(today,-i));
+  const N=PUB.range,days=windowFor(N),prev=days.map(k=>addDays(k,-days.length));
   const A=dashAgg(b,days),P=dashAgg(b,prev);
   const al=dashAlert(b);const inR=(m,ds)=>ds.includes(m.day);const base=al?MENTIONS.filter(m=>!isHidden(m)&&matches(m,al)):[];
   const cur=base.filter(m=>inR(m,days)),pm=base.filter(m=>inR(m,prev));const sp=splits(cur),pp=splits(pm);
@@ -3302,7 +3322,7 @@ async function renderOverview(){const root=$("ov-root");
     return `<div class="donut-row"><svg viewBox="0 0 160 160" width="170" height="170">${s}<text x="80" y="80" text-anchor="middle" font-size="26" font-weight="800" fill="currentColor">${Math.round(sp.p*100)}%</text><text x="80" y="100" text-anchor="middle" font-size="12" fill="currentColor" opacity=".7">Positive</text></svg>
       <div class="dleg">${[["Positive","#22c55e",sp.p],["Neutral","#f5b72d",sp.u],["Negative","#ef4444",sp.n]].map(([l,c,v])=>`<div><i style="background:${c}"></i>${l}<b>${Math.round(v*100)}%</b></div>`).join("")}</div></div>`;})();
   const chart=A.tr!=null||A.te!=null?lineChart(days,[{label:"reach",color:"#7c4dff",values:A.reach},{label:"engagements",color:"#3b82f6",values:A.eng}],{area:true,H:170}):`<div class="hint" style="padding:30px 0">Connect a platform or turn on Apify in Brand settings to see reach and engagements.</div>`;
-  root.innerHTML=pageHeader(`${greeting()}${firstName()?", "+esc(firstName()):""} 👋`,"Here's what's happening with your brands today.",`<select class="select ph-range" id="ov-range" aria-label="Date range">${[[7,"Last 7 days"],[14,"Last 14 days"],[30,"Last 30 days"],[90,"Last 90 days"]].map(([v,l])=>`<option value="${v}" ${N===v?"selected":""}>${fmtDay(days[0])} – ${fmtDay(days[days.length-1])}, ${days[days.length-1].slice(0,4)} · ${l}</option>`).join("")}</select>`)+`
+  root.innerHTML=pageHeader(`${greeting()}${firstName()?", "+esc(firstName()):""} 👋`,"Here's what's happening with your brands today.",`<select class="select ph-range" id="ov-range" aria-label="Date range">${[...RANGE_PRESETS.slice(0,3),[14,"Last 14 days"],...RANGE_PRESETS.slice(3)].map(([v,l])=>{const w=windowFor(v);return `<option value="${v}" ${N===v?"selected":""}>${l} · ${spanLabel(w[0],w[w.length-1])}</option>`;}).join("")}</select>`)+`
   <div class="ov-grid">
     <div class="ov-main">
       <div class="card ov-top"><div class="ov-brandrow"><label class="ov-bsel">${brandLogo(b)}<select id="ov-brand" aria-label="Brand">${SMA.brands.map(x=>`<option value="${x.id}" ${x.id===b.id?"selected":""}>${esc(x.name)}</option>`).join("")}</select></label>
@@ -3323,7 +3343,7 @@ async function renderOverview(){const root=$("ov-root");
         :`<p class="hint" style="margin:0">${al?"No mentions in this period.":`No listening alerts for ${esc(b.name)} yet. <button class="btn" type="button" data-addsec="${esc(b.name)}" id="ov-addal">Add an alert</button>`}</p>`}</div></div>
   </div>`;
   bindHeader();
-  $("ov-range").onchange=e=>{PUB.range=+e.target.value;renderOverview();};
+  $("ov-range").onchange=e=>{const v=e.target.value;PUB.range=isNaN(+v)?v:+v;renderOverview();};
   $("ov-brand").onchange=e=>{setCurBrand(e.target.value);save();render();};
   document.querySelectorAll("#ov-root [data-dtab]").forEach(x=>x.onclick=()=>{PUB.dtab=x.dataset.dtab;renderOverview();});
   if($("ov-addal"))$("ov-addal").onclick=e=>$("alert-list").onclick(e);
@@ -3596,7 +3616,7 @@ $("new-alert").onclick=()=>{const id="a"+Date.now();S.alerts.push({id,name:"New 
 $("src-toggles").onclick=e=>{const b=e.target.closest(".src-toggle");if(!b)return;const p=b.dataset.src;S.srcOff=S.srcOff.includes(p)?S.srcOff.filter(x=>x!==p):S.srcOff.concat(p);save();render();};
 $("range").onchange=e=>{const v=e.target.value;
   if(v==="custom"){const p=periods();S.rfrom=S.rfrom||p.start;S.rto=S.rto||p.end;if(!S.rfrom||S.rfrom==="9999"){S.rto=maxDay();S.rfrom=addDays(S.rto,-6);}S.range="custom";save();render();setTimeout(()=>$("range-from").focus(),30);return;}
-  S.range=+v;save();render();};
+  S.range=isNaN(+v)?v:+v;save();render();};
 $("range-apply").onclick=()=>{const f=$("range-from").value,t=$("range-to").value;
   if(!f||!t){$("range-from").reportValidity();alert("Choose both dates.");return;}
   if(f>t){alert("The start date must be on or before the end date.");return;}

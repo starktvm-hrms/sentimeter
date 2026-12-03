@@ -172,8 +172,8 @@ function fillFields(html, vals) {
 }
 
 /* ===== Data binding: periods, metrics and lists from Sentimeter's analytics ===== */
-const PRESETS = [["last_7", "Last 7 days"], ["last_30", "Last 30 days"], ["this_month", "This month"], ["last_month", "Last month"],
-  ["this_quarter", "This quarter"], ["last_quarter", "Last quarter"], ["this_year", "This year"], ["custom", "Custom range"]];
+const PRESETS = [["today", "Today"], ["yesterday", "Yesterday"], ["last_7", "Last 7 days"], ["last_30", "Last 30 days"], ["this_month", "This month"], ["last_month", "Last month"],
+  ["last_90", "Last 90 days"], ["last_365", "Last 365 days"], ["this_quarter", "This quarter"], ["last_quarter", "Last quarter"], ["this_year", "This year"], ["custom", "Custom range"]];
 const iso = d => localDay(d);
 const addDays = (k, n) => { const d = new Date(k + "T00:00:00"); d.setDate(d.getDate() + n); return iso(d); };
 const daysBetween = (a, b) => { const out = []; for (let k = a; k <= b; k = addDays(k, 1)) { out.push(k); if (out.length > 800) break; } return out; };
@@ -183,6 +183,10 @@ function presetRange(preset, from, to) {
   const t = new Date(); t.setHours(0, 0, 0, 0); const today = iso(t);
   const q = Math.floor(t.getMonth() / 3);
   switch (preset) {
+    case "today": return [today, today];
+    case "yesterday": return [addDays(today, -1), addDays(today, -1)];
+    case "last_90": return [addDays(today, -89), today];
+    case "last_365": return [addDays(today, -364), today];
     case "last_7": return [addDays(today, -6), today];
     case "last_30": return [addDays(today, -29), today];
     case "this_month": return [iso(new Date(t.getFullYear(), t.getMonth(), 1)), today];
@@ -196,6 +200,7 @@ function presetRange(preset, from, to) {
 }
 function rangeLabel(a, b) {
   const s = new Date(a + "T00:00:00"), e = new Date(b + "T00:00:00");
+  if (a === b) return fmtD(a, true);
   const whole = s.getDate() === 1 && addDays(b, 1).slice(8) === "01";
   if (whole && s.getMonth() === e.getMonth() && s.getFullYear() === e.getFullYear()) return s.toLocaleDateString("en-IN", { month: "long", year: "numeric" });
   return s.getFullYear() === e.getFullYear() ? `${fmtD(a)} – ${fmtD(b, true)}` : `${fmtD(a, true)} – ${fmtD(b, true)}`;
