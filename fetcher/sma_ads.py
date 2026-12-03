@@ -181,12 +181,13 @@ def insights(bid, since, until, level="campaign", fresh=False):
             m, _ = _metrics(tot[0]) if tot else ({}, {})
             out["accounts"].append({"id": act, "name": info.get("name") or act, "currency": cur, "timezone": info.get("timezone_name") or "",
                                     "status": STATUS.get(info.get("account_status"), ""), "totals": _ratios(m) if tot else None})
-            fields = f"{idf},{namef},objective,{base}" + (",campaign_name,adset_name" if level == "ad" else ",campaign_name" if level == "adset" else "")
+            fields = f"{idf},{namef},objective,{base}" + (",campaign_id,campaign_name,adset_id,adset_name" if level == "ad" else ",campaign_id,campaign_name" if level == "adset" else "")
             for r in _get_all(bid, f"{act}/insights", {"level": level, "time_range": tr, "fields": fields, "limit": 500, "sort": "spend_descending"}, tok):
                 m, acts = _metrics(r)
                 res, rl = _result(r.get("objective"), acts, m["reach"])
                 row = {"account": act, "currency": cur, "id": r.get(idf), "name": r.get(namef) or r.get(idf), "objective": (r.get("objective") or "").replace("OUTCOME_", "").replace("_", " ").title(),
-                       "campaign": r.get("campaign_name", ""), "adset": r.get("adset_name", ""), "results": res, "result_type": rl}
+                       "campaign": r.get("campaign_name", ""), "adset": r.get("adset_name", ""), "campaign_id": r.get("campaign_id") or (r.get(idf) if level == "campaign" else ""),
+                       "adset_id": r.get("adset_id") or (r.get(idf) if level == "adset" else ""), "results": res, "result_type": rl}
                 row.update(_ratios(m))
                 row["cost_per_result"] = row["spend"] / res if res else None
                 out["rows"].append(row)

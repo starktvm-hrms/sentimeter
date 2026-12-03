@@ -531,6 +531,13 @@ textarea{width:100%;min-height:110px;resize:vertical;font:14px/1.55 var(--f-mono
 .sl-apt td{padding:.5cqw .6cqw;border-bottom:1px solid var(--ln);vertical-align:middle;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sl-apt td:nth-child(n+4){text-align:right}
 .sl-apt td .sl-chip{margin-right:.25cqw}
 .sl-pdt th:nth-child(1){width:auto}.sl-pdt th:nth-child(2){width:8cqw}.sl-pdt th:nth-child(n+3){width:7.6cqw;text-align:right}.sl-pdt td:nth-child(3){text-align:right}.sl-pdt td{padding:.55cqw .6cqw}
+.sl-adpv{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:1.6cqw;height:calc(100% - 1cqw)}
+.sl-adp{border:1px solid var(--ln);border-radius:.8cqw;overflow:hidden;display:flex;flex-direction:column;min-height:0;background:#fff}
+.sl-adi{position:relative;flex:1 1 auto;min-height:0;background:#f1f3f1}.sl-adi img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.sl-adi i{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:3.4cqw;height:3.4cqw;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-style:normal;display:grid;place-items:center;font-size:1.3cqw}
+.sl-adt{flex:none;padding:.9cqw 1cqw 0;font-size:.95cqw;color:#3d3856}.sl-adt b{display:block;font-size:1.05cqw;color:var(--ink);margin-bottom:.3cqw}
+.sl-adt p{margin:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;line-height:1.35}
+.sl-adp .sl-aps{flex:none;padding:.7cqw 1cqw .9cqw;flex-wrap:wrap;gap:.3cqw 1.2cqw}
 .sl-pads{grid-template-rows:minmax(0,1fr)}.sl-pads .sl-apc img,.sl-pads .sl-apn{height:60%}
 .sl-pubk{display:grid;grid-template-columns:repeat(4,1fr);gap:2cqw;margin-top:.4cqw}.sl-pubk .sl-kc b{font-size:2.4cqw;margin:.5cqw 0 0}
 .sl-pubby{display:flex;flex-wrap:wrap;gap:.6cqw 2.2cqw;margin:1.6cqw 0 .3cqw;font-size:1cqw;color:var(--mut)}.sl-pubby span{display:inline-flex;align-items:center;gap:.4cqw}
@@ -636,7 +643,16 @@ textarea{width:100%;min-height:110px;resize:vertical;font:14px/1.55 var(--f-mono
 }
 /* Reports */
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
-.tiles.t4{grid-template-columns:repeat(4,minmax(0,1fr))}@media (max-width:760px){.tiles.t4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tiles.t4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.ads-tbl th{position:relative;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ads-tbl td{overflow:hidden;text-overflow:ellipsis}
+.ads-sortb{font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit;background:none;border:0;padding:0;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ads-grip{position:absolute;top:0;right:0;bottom:0;width:8px;cursor:col-resize;touch-action:none}.ads-grip:hover,.ads-grip.on{background:var(--accent-soft);box-shadow:inset -2px 0 0 var(--accent)}
+.ads-tbl tfoot td{font-weight:700;border-top:2px solid var(--line);background:var(--sunk)}
+.ads-drill{font:inherit;color:var(--accent);background:none;border:0;padding:0;cursor:pointer;text-align:left;font-weight:600}.ads-drill:hover{text-decoration:underline}
+.ads-crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px;font-size:13.5px}.ads-crumbs button{font:inherit;color:var(--accent);background:none;border:0;padding:0;cursor:pointer}.ads-crumbs button:disabled{color:var(--ink);font-weight:600;cursor:default}.ads-crumbs span{color:var(--muted)}
+.ads-colpick{position:relative}.ads-colpick summary{list-style:none}.ads-colpick summary::-webkit-details-marker{display:none}
+.ads-colpop{position:absolute;right:0;top:calc(100% + 6px);z-index:20;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.18);padding:12px 14px;width:250px;display:grid;gap:6px;font-size:13.5px}
+.ads-colpop label{display:flex;gap:8px;align-items:center}.ads-colact{margin-top:6px}@media (max-width:760px){.tiles.t4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .tile{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:4px;min-width:0}
 .tile .big{font-family:var(--f-display);font-weight:700;font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .tbl-wrap{overflow-x:auto}
@@ -2184,7 +2200,7 @@ function appLine(k,id,hasSec,mismatch,connectLabel){const I=APPS_INFO[k];const o
   return `<div class="app-line ${ok?"":"neg-c"}">${ok?`Uses the workspace ${esc(I.name)} app (${esc(I.idl)} ${esc(String(id).slice(0,8))}…).`:`The workspace ${esc(I.name)} app isn't set up yet.`} <a href="#sma">${ok?"Change it in Workspace › Platform apps":"Set it up in Workspace › Platform apps"}</a></div>
     ${mismatch?`<p class="neg-c" style="margin:0">This brand was connected with a different app. Click <b>${connectLabel}</b> once to move it to the workspace app.</p>`:""}`;}
 /* ---------- Paid ads (Meta Marketing API, read-only) ---------- */
-const ADS={rkey:30,level:"campaign",sort:"spend",dir:-1,data:{},err:{},busy:{},pick:false,accts:{}};
+const ADS={rkey:30,level:"campaign",sort:"spend",dir:-1,drill:{},q:"",data:{},err:{},busy:{},pick:false,accts:{}};
 const ADS_LV=[["campaign","Campaigns"],["adset","Ad sets"],["ad","Ads"]];
 const ADS_PLAT={facebook:"Facebook",instagram:"Instagram",audience_network:"Audience Network",messenger:"Messenger",threads:"Threads",other:"Other"};
 function adsMoney(v,cur,short){if(v==null||!isFinite(v))return "–";if(!cur)return (short?compact(v):Number(v).toLocaleString("en-IN",{maximumFractionDigits:2}));
@@ -2217,7 +2233,8 @@ function paidSlides(b,P,on=SMA.mrPaid!=="off"){if(!on||!b.meta||!b.meta.can_read
   const rows=[...D.rows].sort((x,y)=>(y.spend||0)-(x.spend||0)),per=10,n=Math.ceil(rows.length/per);
   for(let i=0;i<n;i++)out.push({type:"paidcamp",S,rows:rows.slice(i*per,i*per+per),page:i+1,pages:n});
   const Da=ADS.data[paidKey(b.id,P.from,P.to,"ad")];
-  if(Da&&(Da.rows||[]).length)out.push({type:"paidads",S,ads:[...Da.rows].sort((x,y)=>(y.spend||0)-(x.spend||0)).slice(0,4)});
+  if(Da&&(Da.rows||[]).length){const top=[...Da.rows].sort((x,y)=>(y.spend||0)-(x.spend||0));out.push({type:"paidads",S,ads:top.slice(0,4)});
+    const pv=top.filter(r=>r.full_name||r.thumb_name).slice(0,3);if(pv.length)out.push({type:"paidprev",S,ads:pv});}
   return out;}
 function adsKey(b){const w=rangeWindow(ADS);return paidKey(b.id,w[0],w[w.length-1],ADS.level);}
 async function adsLoad(b,fresh){const k=adsKey(b),w=rangeWindow(ADS);if(ADS.busy[k])return;ADS.busy[k]=true;delete ADS.err[k];if(fresh)delete ADS.data[k];adsPaint(b);
@@ -2250,6 +2267,75 @@ function adsPicker(b,D){const A=ADS.accts[b.id];
     ${src.accounts.length?`<div style="display:grid;gap:8px">${src.accounts.map(a=>`<label class="check" style="display:flex;gap:10px;align-items:center"><input type="checkbox" data-adacct="${esc(a.id)}" ${sel.has(a.id)?"checked":""}><span><b>${esc(a.name)}</b> <span class="hint">${esc(a.id)} · ${esc(a.currency||"")}${a.business?" · "+esc(a.business):""}${a.status&&a.status!=="Active"?" · "+esc(a.status):""}</span></span></label>`).join("")}</div>
     <div class="toolbar" style="margin-top:14px"><button class="btn primary" type="button" id="ads-save">Save</button>${D?"":`<button class="btn" type="button" id="ads-cancel">Cancel</button>`}<span class="hint" id="ads-msg"></span></div>`
     :`<p class="empty" style="margin:0">No ad accounts are shared with this person. Ask the ad account's owner to add them in Meta Business Settings › Ad accounts, then reconnect Facebook &amp; Instagram.</p>`}</div></div>`;}
+/* Paid ads table: search, drill-down (campaign › ad sets › ads), column picker, resizable columns, total row */
+const ADS_COLS=[["name","Name",""],["objective","Objective",""],["results","Results","r"],["cost_per_result","Cost per result","r"],["spend","Amount spent","r"],["reach","Reach","r"],["impressions","Impressions","r"],
+  ["frequency","Frequency","r"],["engagements","Post engagements","r"],["link_clicks","Link clicks","r"],["clicks","Clicks (all)","r"],["ctr","CTR (link)","r"],["cpc","CPC (link)","r"],["cpm","CPM","r"],
+  ["landing_page_views","Landing page views","r"],["video_views","3-sec video plays","r"],["thruplays","ThruPlays","r"],["leads","Leads","r"],["conversations","Conversations","r"],["purchases","Purchases","r"]];
+const ADS_DEF_HIDE=["clicks","landing_page_views","video_views","thruplays","leads","conversations","purchases"];
+const ADS_DEF_W={name:300,objective:120,results:150};
+function adsPref(k,def){try{const v=JSON.parse(localStorage.getItem("sentimeter-ads-"+k)||"null");return v==null?def:v;}catch(e){return def;}}
+function adsSave(k,v){try{localStorage.setItem("sentimeter-ads-"+k,JSON.stringify(v));}catch(e){}}
+function adsRows(D){const dr=ADS.drill||{},q=(ADS.q||"").trim().toLowerCase();let rows=D.rows||[];
+  if(dr.campaign&&D.level!=="campaign")rows=rows.filter(r=>r.campaign_id===dr.campaign.id);
+  if(dr.adset&&D.level==="ad")rows=rows.filter(r=>r.adset_id===dr.adset.id);
+  if(q)rows=rows.filter(r=>[r.name,r.campaign,r.adset].some(x=>String(x||"").toLowerCase().includes(q)));
+  return [...rows].sort((a,c)=>{const x=a[ADS.sort],y=c[ADS.sort];if(typeof x==="string"||typeof y==="string")return ADS.dir*String(x||"").localeCompare(String(y||""));return ADS.dir*((x??-1)-(y??-1));});}
+function adsTotal(rows){const t={},S=f=>rows.reduce((a,r)=>a+(+r[f]||0),0);
+  ["spend","reach","impressions","clicks","link_clicks","engagements","landing_page_views","video_views","thruplays","leads","conversations","purchases"].forEach(f=>t[f]=S(f));
+  const curs=[...new Set(rows.map(r=>r.currency))];t.currency=curs.length===1?curs[0]:"";if(curs.length>1)t.spend=null;
+  const types=[...new Set(rows.filter(r=>r.results!=null).map(r=>r.result_type))];
+  t.results=types.length===1?rows.reduce((a,r)=>a+(r.results||0),0):null;t.result_type=types.length===1?types[0]:types.length?"Mixed result types":"";
+  t.cost_per_result=t.results&&t.spend!=null?t.spend/t.results:null;t.frequency=t.reach?t.impressions/t.reach:null;
+  t.ctr=t.impressions?t.link_clicks/t.impressions*100:null;t.cpc=t.link_clicks&&t.spend!=null?t.spend/t.link_clicks:null;t.cpm=t.impressions&&t.spend!=null?t.spend/t.impressions*1000:null;return t;}
+function adsTable(b,D,accts,multi){
+  const dr=ADS.drill||{},lvl=D.level,lvName={campaign:"Campaign",adset:"Ad set",ad:"Ad"}[lvl],plural={campaign:"campaigns",adset:"ad sets",ad:"ads"}[lvl];
+  const hide=new Set(adsPref("hide",ADS_DEF_HIDE)),W=Object.assign({},ADS_DEF_W,adsPref("w",{}));
+  ADS_COLS.forEach(([c,l])=>{if(!W[c])W[c]=Math.max(104,Math.round(l.length*9.2+40));});
+  const cols=ADS_COLS.filter(([c])=>c==="name"||!hide.has(c)),rows=adsRows(D),t=adsTotal(rows);
+  const next=lvl==="campaign"?"adset":lvl==="adset"?"ad":"";
+  const cell=(r,c,tot)=>{const v=r[c];switch(c){
+    case "name":if(tot)return `<b>Total</b> <span class="hint">· ${rows.length} ${rows.length===1?lvName.toLowerCase():plural}</span>`;
+      return `<div style="display:flex;gap:10px;align-items:center">${lvl==="ad"&&(r.thumb_name||r.thumb)?`<img src="${esc(r.thumb_name?thumbUrl(b.id,r.thumb_name):r.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" style="width:40px;height:40px;object-fit:cover;border-radius:8px;flex:none">`:""}<div style="min-width:0">
+        <div>${next?`<button type="button" class="ads-drill" data-drill="${esc(r.id)}" title="Show its ${next==="adset"?"ad sets":"ads"}">${esc(r.name||"")}<span aria-hidden="true"> ›</span></button>`:esc(r.name||"")}${r.link?` <a class="name-link" href="${esc(r.link)}" target="_blank" rel="noopener noreferrer" title="Open the promoted post">↗</a>`:""}</div>
+        ${lvl!=="campaign"&&r.campaign&&!dr.campaign?`<div class="hint" style="font-size:12px">${esc(r.campaign)}${lvl==="ad"&&r.adset?" › "+esc(r.adset):""}</div>`:lvl==="ad"&&r.adset&&!dr.adset?`<div class="hint" style="font-size:12px">${esc(r.adset)}</div>`:""}
+        ${multi?`<div class="hint" style="font-size:12px">${esc((accts.find(a=>a.id===r.account)||{}).name||r.account)}</div>`:""}</div></div>`;
+    case "objective":return tot?"":esc(v||"–");
+    case "results":return v==null?(tot&&r.result_type?`<span class="hint" style="font-size:12px">${esc(r.result_type)}</span>`:"–"):`${fmtInt(Math.round(v))}<div class="hint" style="font-size:12px">${esc(r.result_type)}</div>`;
+    case "cost_per_result":case "spend":case "cpc":case "cpm":return adsMoney(v,r.currency);
+    case "frequency":return v==null?"–":(+v).toFixed(2);case "ctr":return v==null?"–":(+v).toFixed(2)+"%";
+    default:return v==null?"–":fmtInt(v);}};
+  const crumbs=lvl!=="campaign"&&(dr.campaign||dr.adset)?`<div class="ads-crumbs"><button type="button" data-crumb="top">All campaigns</button>${dr.campaign?`<span>›</span><button type="button" data-crumb="campaign" ${lvl==="adset"?"disabled":""}>${esc(dr.campaign.name)}</button>`:""}${dr.adset&&lvl==="ad"?`<span>›</span><b>${esc(dr.adset.name)}</b>`:""}</div>`:"";
+  const tw=cols.reduce((a,[c])=>a+W[c],0);
+  return `<div class="card" id="ads-tcard"><div class="card-head" style="flex-wrap:wrap;gap:10px"><h2>${dr.adset&&lvl==="ad"?"Ads in this ad set":dr.campaign&&lvl==="adset"?"Ad sets in this campaign":dr.campaign&&lvl==="ad"?"Ads in this campaign":{campaign:"Campaigns",adset:"Ad sets",ad:"Ads"}[lvl]}</h2>
+      <div class="toolbar" style="margin-left:auto;gap:8px"><input type="search" class="input" id="ads-q" placeholder="Search ${esc(plural)}…" value="${esc(ADS.q||"")}" aria-label="Search by name" style="width:240px;padding:7px 10px">
+      <details class="ads-colpick" ${ADS.colOpen?"open":""}><summary class="btn">Columns</summary><div class="ads-colpop">${ADS_COLS.filter(([c])=>c!=="name").map(([c,l])=>`<label><input type="checkbox" data-adcol="${c}" ${hide.has(c)?"":"checked"}> ${esc(l)}</label>`).join("")}
+        <div class="ads-colact"><button type="button" class="btn" data-adcolreset>Reset columns</button></div><p class="hint" style="margin:6px 0 0;font-size:12px">Drag a column's right edge to resize it; double-click the edge to reset.</p></div></details></div></div>
+    <div class="card-body">${crumbs}<p class="hint" style="margin:0 0 8px">${rows.length} of ${(D.rows||[]).length} ${plural} with delivery${ADS.q?` match "${esc(ADS.q)}"`:""}${next?` · click a name to see its ${next==="adset"?"ad sets":"ads"}`:""} · click a heading to sort · results follow each campaign's objective</p>
+      <div class="tbl-wrap">${rows.length?`<table class="tbl ads-tbl" id="ads-tbl" style="table-layout:fixed;width:${tw}px;min-width:100%"><colgroup>${cols.map(([c])=>`<col data-colw="${c}" style="width:${W[c]}px">`).join("")}</colgroup>
+      <thead><tr>${cols.map(([c,l,cl])=>`<th class="${cl}"><button type="button" data-adsort="${c}" class="ads-sortb">${c==="name"?lvName:l}${ADS.sort===c?(ADS.dir<0?" ↓":" ↑"):""}</button><span class="ads-grip" data-grip="${c}" title="Drag to resize"></span></th>`).join("")}</tr></thead>
+      <tbody>${rows.map(r=>`<tr>${cols.map(([c,,cl])=>`<td class="${cl}">${cell(r,c)}</td>`).join("")}</tr>`).join("")}</tbody>
+      <tfoot><tr>${cols.map(([c,,cl])=>`<td class="${cl}">${cell({...t,currency:t.currency},c,true)}</td>`).join("")}</tr></tfoot></table>`
+      :`<p class="empty">No ${esc(plural)} ${ADS.q?`match "${esc(ADS.q)}"`:"with delivery in this period"}.</p>`}</div>
+      ${rows.length&&multi?`<p class="hint" style="margin:8px 0 0;font-size:12px">Reach in the total row is added up across rows, so people reached by more than one ${lvName.toLowerCase()} are counted more than once.</p>`:rows.length>1?`<p class="hint" style="margin:8px 0 0;font-size:12px">Reach in the total row is the sum of the rows; people reached by more than one ${lvName.toLowerCase()} are counted more than once.</p>`:""}</div></div>`;}
+function adsTableBind(b){
+  const D=ADS.data[adsKey(b)];
+  const q=$("ads-q");if(q){let tm;q.oninput=()=>{clearTimeout(tm);tm=setTimeout(()=>{ADS.q=q.value;ADS.qFocus=[q.selectionStart,q.selectionEnd];adsPaint(b);},180);};
+    if(ADS.qFocus){q.focus();try{q.setSelectionRange(...ADS.qFocus);}catch(e){}ADS.qFocus=null;}}
+  document.querySelectorAll("#ads-root [data-drill]").forEach(x=>x.onclick=()=>{const r=(D.rows||[]).find(y=>y.id===x.dataset.drill);if(!r)return;ADS.q="";
+    if(D.level==="campaign"){ADS.drill={campaign:{id:r.id,name:r.name}};ADS.level="adset";}else{ADS.drill={campaign:ADS.drill&&ADS.drill.campaign||{id:r.campaign_id,name:r.campaign},adset:{id:r.id,name:r.name}};ADS.level="ad";}
+    adsPaint(b);const c=$("ads-tcard");if(c)c.scrollIntoView({block:"start",behavior:"smooth"});});
+  document.querySelectorAll("#ads-root [data-crumb]").forEach(x=>x.onclick=()=>{if(x.dataset.crumb==="top"){ADS.drill={};ADS.level="campaign";}else{ADS.drill={campaign:ADS.drill.campaign};ADS.level="adset";}ADS.q="";adsPaint(b);});
+  const cp=document.querySelector("#ads-root .ads-colpick");if(cp)cp.ontoggle=()=>{ADS.colOpen=cp.open;};
+  document.querySelectorAll("#ads-root [data-adcol]").forEach(x=>x.onchange=()=>{const h=new Set(adsPref("hide",ADS_DEF_HIDE));if(x.checked)h.delete(x.dataset.adcol);else h.add(x.dataset.adcol);adsSave("hide",[...h]);adsPaint(b);});
+  const rs=document.querySelector("#ads-root [data-adcolreset]");if(rs)rs.onclick=()=>{adsSave("hide",ADS_DEF_HIDE);adsSave("w",{});adsPaint(b);};
+  document.querySelectorAll("#ads-root [data-grip]").forEach(g=>{
+    g.onclick=e=>e.stopPropagation();
+    g.ondblclick=e=>{e.stopPropagation();const w=adsPref("w",{});delete w[g.dataset.grip];adsSave("w",w);adsPaint(b);};
+    g.onpointerdown=e=>{e.preventDefault();e.stopPropagation();const c=g.dataset.grip,col=document.querySelector(`#ads-tbl col[data-colw="${c}"]`),tbl=$("ads-tbl");if(!col)return;
+      const x0=e.clientX,w0=col.getBoundingClientRect().width||parseFloat(col.style.width),t0=tbl.getBoundingClientRect().width;g.setPointerCapture(e.pointerId);g.classList.add("on");
+      g.onpointermove=ev=>{const w=Math.max(60,Math.min(900,w0+ev.clientX-x0));col.style.width=w+"px";tbl.style.width=(t0+w-w0)+"px";};
+      g.onpointerup=()=>{g.onpointermove=g.onpointerup=null;g.classList.remove("on");const ws=adsPref("w",{});ws[c]=Math.round(parseFloat(col.style.width));adsSave("w",ws);};};});
+}
 function adsReport(b,D){
   const accts=D.accounts||[],curs=[...new Set(accts.map(a=>a.currency).filter(Boolean))],one=curs.length<=1,cur=curs[0]||"";
   const errs=(D.errors||[]).length?`<p class="neg-c" style="font-size:13px">Couldn't read ${esc(D.errors.map(x=>x.replace(/: Meta: /,": ")).join("; "))}. The person who connected Facebook &amp; Instagram needs access to that ad account in Meta Business Settings.</p>`:"";
@@ -2265,16 +2351,6 @@ function adsReport(b,D){
   const dsum=f=>days.map(d=>Object.values(D.daily||{}).reduce((s,x)=>s+((x[d]||{})[f]||0),0));
   const P={};Object.values(D.platforms||{}).forEach(m=>Object.entries(m).forEach(([p,v])=>{const o=P[p]=P[p]||{spend:0,impressions:0,reach:0,link_clicks:0};for(const f in o)o[f]+=v[f]||0;}));
   const pl=Object.entries(P).sort((a,c)=>c[1].impressions-a[1].impressions),pTot=pl.reduce((s,[,v])=>s+v.impressions,0)||1;
-  const rows=[...(D.rows||[])].sort((a,c)=>{const x=a[ADS.sort],y=c[ADS.sort];if(typeof x==="string"||typeof y==="string")return ADS.dir*String(x||"").localeCompare(String(y||""));return ADS.dir*((x??-1)-(y??-1));});
-  const lvName={campaign:"Campaign",adset:"Ad set",ad:"Ad"}[D.level];
-  const cols=[["name",lvName,""],["objective","Objective",""],["results","Results","r"],["cost_per_result","Cost per result","r"],["spend","Amount spent","r"],["reach","Reach","r"],["impressions","Impressions","r"],["frequency","Frequency","r"],["link_clicks","Link clicks","r"],["ctr","CTR","r"],["cpc","CPC","r"],["cpm","CPM","r"]];
-  const cell=(r,c)=>{const v=r[c];switch(c){
-    case "name":return `<div style="display:flex;gap:10px;align-items:center;min-width:220px">${D.level==="ad"&&(r.thumb_name||r.thumb)?`<img src="${esc(r.thumb_name?thumbUrl(b.id,r.thumb_name):r.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" style="width:40px;height:40px;object-fit:cover;border-radius:8px;flex:none">`:""}<div style="min-width:0"><div>${r.link?`<a class="name-link" href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">${esc(r.name||"")}</a>`:esc(r.name||"")}</div>${D.level!=="campaign"&&r.campaign?`<div class="hint" style="font-size:12px">${esc(r.campaign)}${D.level==="ad"&&r.adset?" › "+esc(r.adset):""}</div>`:""}${withT.length>1?`<div class="hint" style="font-size:12px">${esc((accts.find(a=>a.id===r.account)||{}).name||r.account)}</div>`:""}</div></div>`;
-    case "objective":return esc(v||"–");
-    case "results":return v==null?"–":`${fmtInt(Math.round(v))}<div class="hint" style="font-size:12px">${esc(r.result_type)}</div>`;
-    case "cost_per_result":case "spend":case "cpc":case "cpm":return adsMoney(v,r.currency);
-    case "frequency":return v==null?"–":(+v).toFixed(2);case "ctr":return v==null?"–":(+v).toFixed(2)+"%";
-    default:return v==null?"–":fmtInt(v);}};
   return errs+`<div class="eyebrow">${esc(accts.map(a=>a.name).join(" · "))} · ${esc(spanLabel(D.since,D.until))}</div>
     <div class="tiles t4">${tiles.map(([k,v])=>`<div class="tile"><div class="eyebrow">${k}</div><div class="big">${v}</div><div></div></div>`).join("")}</div>
     <div class="grid2r">
@@ -2283,13 +2359,12 @@ function adsReport(b,D){
     </div>
     ${pl.length?`<div class="card"><div class="card-head"><h2>Where the ads ran</h2><span class="hint">share of impressions</span></div><div class="card-body"><div class="bars">${pl.map(([p,v])=>`<div class="lbl">${esc(ADS_PLAT[p]||p)}</div><div class="track"><div style="width:${v.impressions/pTot*100}%;background:var(--accent)"></div></div><div class="num">${(v.impressions/pTot*100).toFixed(1)}%</div>`).join("")}</div>
       <div class="tbl-wrap" style="margin-top:12px"><table class="tbl"><thead><tr><th>Placement</th><th class="r">Amount spent</th><th class="r">Reach</th><th class="r">Impressions</th><th class="r">Link clicks</th><th class="r">CTR</th></tr></thead><tbody>${pl.map(([p,v])=>`<tr><td>${esc(ADS_PLAT[p]||p)}</td><td class="r">${one?adsMoney(v.spend,cur):"–"}</td><td class="r">${fmtInt(v.reach)}</td><td class="r">${fmtInt(v.impressions)}</td><td class="r">${fmtInt(v.link_clicks)}</td><td class="r">${v.impressions?(v.link_clicks/v.impressions*100).toFixed(2)+"%":"–"}</td></tr>`).join("")}</tbody></table></div></div></div>`:""}
-    <div class="card"><div class="card-head"><h2>${{campaign:"Campaigns",adset:"Ad sets",ad:"Ads"}[D.level]}</h2><span class="hint">${rows.length} with delivery · click a heading to sort${res.length?" · results follow each campaign's objective":""}</span></div><div class="card-body"><div class="tbl-wrap">
-      ${rows.length?`<table class="tbl" id="ads-tbl"><thead><tr>${cols.map(([c,l,cl])=>`<th class="${cl}"><button type="button" data-adsort="${c}" style="font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit;background:none;border:0;padding:0;cursor:pointer;text-decoration:none">${l}${ADS.sort===c?(ADS.dir<0?" ↓":" ↑"):""}</button></th>`).join("")}</tr></thead>
-      <tbody>${rows.map(r=>`<tr>${cols.map(([c,,cl])=>`<td class="${cl}">${cell(r,c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`:`<p class="empty">No ${esc(lvName.toLowerCase())}s with delivery in this period.</p>`}</div></div></div>
+    ${adsTable(b,D,accts,withT.length>1)}
     <p class="hint">Figures come straight from Meta's Marketing API (the same numbers as Ads Manager, in each ad account's time zone) and are refreshed every 10 minutes at most. ${withT.length>1?"* Reach is added up across ad accounts, so people reached by more than one account are counted more than once. ":""}Today's figures are still coming in. Updated ${esc(relAgo(D.fetched_at))}.</p>`;}
 function adsBind(b){
   bindRangeCtl("ads",ADS,()=>adsPaint(b));
-  document.querySelectorAll("#ads-root [data-adlv]").forEach(x=>x.onclick=()=>{ADS.level=x.dataset.adlv;adsPaint(b);});
+  document.querySelectorAll("#ads-root [data-adlv]").forEach(x=>x.onclick=()=>{ADS.level=x.dataset.adlv;ADS.drill={};ADS.q="";adsPaint(b);});
+  adsTableBind(b);
   document.querySelectorAll("#ads-root [data-adsort]").forEach(x=>x.onclick=()=>{const c=x.dataset.adsort;if(ADS.sort===c)ADS.dir=-ADS.dir;else{ADS.sort=c;ADS.dir=["name","objective"].includes(c)?1:-1;}adsPaint(b);});
   if($("ads-refresh"))$("ads-refresh").onclick=()=>{ADS.pick=false;adsLoad(b,true);};
   if($("ads-pick"))$("ads-pick").onclick=()=>{ADS.pick=!ADS.pick;delete ADS.accts[b.id];adsPaint(b);};
@@ -2300,7 +2375,7 @@ function adsBind(b){
       Object.keys(ADS.data).filter(k=>k.startsWith(b.id+"|")).forEach(k=>delete ADS.data[k]);adsPaint(b);}catch(er){$("ads-msg").textContent=er.message;$("ads-msg").className="neg-c";e.currentTarget.disabled=false;}};
   if($("ads-csv"))$("ads-csv").onclick=e=>{const D=ADS.data[adsKey(b)];if(!D||!D.rows)return;const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;
     const F=["account","campaign","adset","name","objective","result_type","results","cost_per_result","currency","spend","reach","impressions","frequency","clicks","link_clicks","ctr","cpc","cpm","landing_page_views","engagements","video_views","thruplays","leads","purchases","conversations"];
-    copyOutTo([["level","since","until"].concat(F).join(",")].concat(D.rows.map(r=>[D.level,D.since,D.until].concat(F.map(f=>{const v=r[f];return typeof v==="number"&&!Number.isInteger(v)?v.toFixed(4):q(v);})).join(","))).join("\n"),e.currentTarget,"Copy table (CSV)",$("ads-out"));};
+    copyOutTo([["level","since","until"].concat(F).join(",")].concat(adsRows(D).map(r=>[D.level,D.since,D.until].concat(F.map(f=>{const v=r[f];return typeof v==="number"&&!Number.isInteger(v)?v.toFixed(4):q(v);})).join(","))).join("\n"),e.currentTarget,"Copy table (CSV)",$("ads-out"));};
 }
 function brandHead(b,tab){
   const T=[["platform","Platform"],["report","Report"],["ads","Paid ads"],["monthly","Report deck"],["source","Source"],["settings","Settings"]];
@@ -2686,6 +2761,11 @@ function slExtraHTML(b,M,s){
     <div class="sl-apb"><div class="sl-apm"><span class="d">${esc(r.objective||"")}</span></div><p class="sl-apt1">${esc((r.name||"").slice(0,70))}</p><p class="sl-apx">${esc((r.campaign||"").slice(0,90))}</p>
     <div class="sl-aps" style="flex-wrap:wrap;gap:.3cqw 1.2cqw"><span><b>${adsMoney(r.spend,r.currency,true)}</b> spent</span><span><b>${compact(r.reach||0)}</b> reach</span>${r.result_type&&r.result_type!=="Reach"?`<span><b>${r.results==null?"–":compact(r.results)}</b> ${esc(r.result_type.toLowerCase())}</span>`:""}</div></div></div>`).join("")}</div></div>
     <div class="sl-note">The four ads with the highest spend in this ${M.P.word}.</div></section>`;
+  if(s.type==="paidprev")return `<section class="sl">${slHead("06 / Paid media","Ad previews - "+b.name)}<div class="sl-body"><div class="sl-adpv" style="--n:${s.ads.length}">${s.ads.map(r=>`<div class="sl-adp">
+    <div class="sl-adi"><img src="${esc(thumbUrl(b.id,r.full_name||r.thumb_name))}" alt="">${r.format==="video"?`<i>▶</i>`:""}</div>
+    <div class="sl-adt"><b>${esc((r.title||r.name||"").slice(0,90))}</b>${r.body?`<p>${esc(r.body.slice(0,260))}</p>`:""}</div>
+    <div class="sl-aps"><span><b>${adsMoney(r.spend,r.currency,true)}</b> spent</span><span><b>${compact(r.reach||0)}</b> reach</span><span><b>${r.ctr==null?"–":r.ctr.toFixed(2)+"%"}</b> CTR</span>${r.result_type&&r.result_type!=="Reach"?`<span><b>${r.results==null?"–":compact(r.results)}</b> ${esc(r.result_type.toLowerCase())}</span>`:""}</div></div>`).join("")}</div></div>
+    <div class="sl-note">The ${s.ads.length===1?"ad":s.ads.length+" ads"} with the highest spend in this ${M.P.word}, shown whole. ${s.ads.map(r=>esc(r.name)).join(" · ")}</div></section>`;
   if(s.type==="compchart"){const C=s.C,G=s.G;return `<section class="sl">${slHead(`05 / Monthly competitor's analysis${C.mName?" · "+C.mName:""}`,`${CPLN[s.pl]} ${s.pl==="yt"?"Subscribers":"Followers"} Comparison`)}<div class="sl-body"><div class="sl-ch" style="height:100%;border:0;padding:0"><h4 style="justify-content:center">${String(G.rows.length).padStart(2,"0")} ${G.label}s · Growth Chart</h4>${slCompChart(G.rows,s.pl,1830,700)}</div></div>
     <div class="sl-note">Followers collected ${C.at?new Date(C.at).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"}):""} from public profiles. ${esc(b.name)} highlighted in green.</div></section>`;}
   return "";}
@@ -2798,6 +2878,16 @@ async function mrPPTExtra(pptx,s,sd,M,head,chip,imgs){
       s.addText(r.campaign||"",{x:x+.07,y:y+cw+.4,w:cw-.14,h:.2,fontFace:F,fontSize:6,color:C.mut,margin:0,fit:"shrink"});
       s.addText(`${adsMoney(r.spend,r.currency,true)} spent   ${compact(r.reach||0)} reach\n${r.results==null?"–":compact(r.results)} ${(r.result_type||"results").toLowerCase()}`,{x:x+.07,y:y+chh-.42,w:cw-.14,h:.36,fontFace:F,fontSize:6.5,color:C.mut,margin:0});}
     note(`The four ads with the highest spend in this ${M.P.word}.`);return true;}
+  if(sd.type==="paidprev"){head(s,"06 / Paid media","Ad previews - "+b.name);const n=sd.ads.length,gap=.2,cw=(9.14-(n-1)*gap)/n,ih=2.55;
+    for(let i=0;i<n;i++){const r=sd.ads[i],x=.43+i*(cw+gap),y=1.02;
+      s.addShape(pptx.shapes.ROUNDED_RECTANGLE,{x,y,w:cw,h:3.98,rectRadius:.05,fill:{color:"FFFFFF"},line:{color:C.ln,width:.75}});
+      s.addShape(pptx.shapes.RECTANGLE,{x:x+.02,y:y+.02,w:cw-.04,h:ih,fill:{color:"F1F3F1"},line:{color:"F1F3F1",width:0}});
+      const im=await mrImgData([thumbUrl(b.id,r.full_name||r.thumb_name)],cw-.04,ih,"contain");
+      if(im)s.addImage({data:im.data,x:x+.02+(cw-.04-im.w)/2,y:y+.02+(ih-im.h)/2,w:im.w,h:im.h});
+      s.addText((r.title||r.name||"").slice(0,90),{x:x+.1,y:y+ih+.1,w:cw-.2,h:.22,fontFace:F,fontSize:8,bold:true,color:C.ink,margin:0,fit:"shrink"});
+      if(r.body)s.addText(r.body.slice(0,200),{x:x+.1,y:y+ih+.34,w:cw-.2,h:.62,fontFace:F,fontSize:6.5,color:"3D3856",margin:0,valign:"top",fit:"shrink"});
+      s.addText(`${adsMoney(r.spend,r.currency,true)} spent   ${compact(r.reach||0)} reach   ${r.ctr==null?"–":r.ctr.toFixed(2)+"%"} CTR${r.result_type&&r.result_type!=="Reach"?`   ${r.results==null?"–":compact(r.results)} ${r.result_type.toLowerCase()}`:""}`,{x:x+.1,y:y+3.72,w:cw-.2,h:.2,fontFace:F,fontSize:6.5,color:C.mut,margin:0,fit:"shrink"});}
+    note(`The ads with the highest spend in this ${M.P.word}, shown whole.`);return true;}
   if(sd.type==="trend"){const L=sd.L;head(s,"04 / Digital monitoring","Digital Monitoring - Mentions and reach");const ev=Math.max(1,Math.ceil(L.trend.days.length/10));const lbs=L.trend.days.map((d,k)=>k%ev===0?fmtDay(d):"");
     [["Mentions per day",L.trend.mentions,C.line1,1.1],["Reach per day",L.trend.reach,C.line2,3.2]].forEach(([t,v,c,y])=>{s.addShape(pptx.shapes.ROUNDED_RECTANGLE,{x:.43,y,w:9.14,h:1.98,rectRadius:.07,fill:{color:"FFFFFF"},line:{color:C.ln,width:.75}});
       s.addText(t,{x:.55,y:y+.08,w:6,h:.18,fontFace:F,fontSize:7,bold:true,color:C.ink,margin:0});s.addChart(pptx.charts.LINE,[{name:t,labels:lbs,values:v}],{x:.5,y:y+.28,w:9,h:1.64,chartColors:[c],lineSize:1.5,lineDataSymbol:"none",showLegend:false,...axis});});return true;}
