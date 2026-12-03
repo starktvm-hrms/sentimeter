@@ -67,7 +67,7 @@ const libHead = () => isPaidList()
 function bindLibHead(root) { $qa("[data-usetpl]", root).forEach(a => a.addEventListener("click", () => NEWR.tpl = a.dataset.usetpl)); }
 
 /* ----- step 1: select data ----- */
-const NEWR = { tpl: "", brand: "", name: "", client: "", preset: "last_month", from: "", to: "", compare: "prev" };
+const NEWR = { tpl: "", brand: "", name: "", client: "", preset: "last_month", from: "", to: "", compare: "prev", orient: "landscape" };
 async function renderStep1(root) {
   root.className = "";
   if (!LIST.items) await loadList();
@@ -85,6 +85,7 @@ async function renderStep1(root) {
       ${F("Report name", inTxt('id="n-name"', NEWR.name, (b ? b.name + " – " : "") + (isPaidList() ? "Monthly Paid Media Report" : "Monthly Social Media Report")))}
       ${F("Reporting period", `<select id="n-preset">${PRESETS.map(([k, l]) => opt(k, l, NEWR.preset)).join("")}</select>`, rangeLabel(a, z))}
       ${NEWR.preset === "custom" ? `<div class="rb-2">${F("From", `<input type="date" id="n-from" value="${NEWR.from || a}">`)}${F("To", `<input type="date" id="n-to" value="${NEWR.to || z}">`)}</div>` : ""}
+      ${F("Page orientation", `<select id="n-orient">${[["landscape", "Landscape (A4)"], ["portrait", "Portrait (A4)"]].map(([k, l]) => opt(k, l, NEWR.orient)).join("")}</select>`, "Templates are laid out to fit; you can still change single pages.")}
       ${F("Compare with", `<select id="n-cmp">${[["prev", "Previous period"], ["year", "Same period last year"], ["none", "No comparison"]].map(([k, l]) => opt(k, l, NEWR.compare)).join("")}</select>`)}
     </div></div>
     <div class="card"><div class="card-head"><h2>Start from</h2></div><div class="card-body"><div class="rb-starts">
@@ -93,7 +94,7 @@ async function renderStep1(root) {
       ${saved.map(i => `<label class="rb-start ${NEWR.tpl === "s:" + i.id ? "on" : ""}"><input type="radio" name="n-tpl" value="s:${i.id}" ${NEWR.tpl === "s:" + i.id ? "checked" : ""}><b>${esc(i.name)}</b><span>Your template · ${i.pages} page${i.pages === 1 ? "" : "s"}${i.template_for ? " · " + esc(brandName(i.template_for)) : ""}</span></label>`).join("")}
     </div></div></div>
     <div class="rb-s1a"><a class="btn" href="${libHash()}">Cancel</a><span id="n-msg" class="hint"></span><button type="button" class="btn primary" id="n-go">Continue to Build Report →</button></div></div></div><div id="rb-toast" class="rb-toast"></div>`;
-  const keep = () => { NEWR.brand = $q("#n-brand").value; NEWR.client = $q("#n-client").value; NEWR.name = $q("#n-name").value; NEWR.compare = $q("#n-cmp").value; if ($q("#n-from")) { NEWR.from = $q("#n-from").value; NEWR.to = $q("#n-to").value; } const t = $q('input[name="n-tpl"]:checked'); NEWR.tpl = t ? t.value : ""; };
+  const keep = () => { NEWR.brand = $q("#n-brand").value; NEWR.client = $q("#n-client").value; NEWR.name = $q("#n-name").value; NEWR.compare = $q("#n-cmp").value; NEWR.orient = $q("#n-orient").value; if ($q("#n-from")) { NEWR.from = $q("#n-from").value; NEWR.to = $q("#n-to").value; } const t = $q('input[name="n-tpl"]:checked'); NEWR.tpl = t ? t.value : ""; };
   $q("#n-brand").onchange = () => { keep(); NEWR.client = ""; renderStep1(root); };
   $q("#n-preset").onchange = e => { keep(); NEWR.preset = e.target.value; renderStep1(root); };
   $qa('input[name="n-tpl"]').forEach(r => r.onchange = () => { keep(); $qa(".rb-start").forEach(l => l.classList.toggle("on", l.contains(r) && r.checked)); });
@@ -103,7 +104,7 @@ async function renderStep1(root) {
       const b2 = SMA.brands.find(x => x.id === NEWR.brand);
       let doc;
       if (NEWR.tpl.startsWith("s:")) { doc = await fetchDoc(NEWR.tpl.slice(2)); delete doc.id; doc.kind = "report"; doc.template_for = ""; doc.brand = NEWR.brand; doc.pages.forEach(p => p.elements.forEach(e => e.id = uid())); }
-      else { doc = newDoc({ brand: NEWR.brand }); if (isPaidList()) doc.type = "paid"; if (NEWR.tpl.startsWith("b:")) applyBuiltin(doc, NEWR.tpl.slice(2)); }
+      else { doc = newDoc({ brand: NEWR.brand, orientation: NEWR.orient }); if (isPaidList()) doc.type = "paid"; if (NEWR.tpl.startsWith("b:")) applyBuiltin(doc, NEWR.tpl.slice(2)); }
       if (isPaidList()) doc.type = "paid";
       doc.client = NEWR.client || (b2 ? b2.name : ""); doc.compare = NEWR.compare;
       doc.period = NEWR.preset === "custom" ? { preset: "custom", from: NEWR.from, to: NEWR.to } : { preset: NEWR.preset };

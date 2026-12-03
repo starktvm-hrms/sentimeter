@@ -78,6 +78,6 @@ function svgPie(o) {
   }).join("");
   const center = o.donut && o.center ? `<text x="${cx}" y="${cy + 2}" text-anchor="middle" font-size="${Math.max(12, r * .34)}" font-weight="700" fill="#17132B">${esc(o.center)}</text>${o.sub ? `<text x="${cx}" y="${cy + r * .3}" text-anchor="middle" font-size="${Math.max(9, r * .14)}" fill="#6B6585">${esc(o.sub)}</text>` : ""}` : "";
   const leg = o.legend === false ? "" : legendHTML(items.map(i => ({ ...i, extra: o.pct !== false ? (i.value / tot * 100).toFixed(i.value / tot < .1 ? 1 : 0) + "%" : cfmt(i.value) })));
-  return `<div class="rbc-pie${side ? " side" : ""}"><svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" class="rbc-svg">${arcs}${center}</svg>${leg}</div>`;
+  return `<div class="rbc-pie${side ? " rbc-side" : ""}"><svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" class="rbc-svg">${arcs}${center}</svg>${leg}</div>`;
 }
 function emptyChart(w, h) { return `<div class="rbc-empty" style="height:${Math.max(40, h)}px">No data for this period</div>`; }

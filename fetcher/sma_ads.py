@@ -210,23 +210,56 @@ def insights(bid, since, until, level="campaign", fresh=False):
     return out
 
 
+CREATIVE = "thumbnail_url,image_url,video_id,body,title,object_type,effective_object_story_id,effective_instagram_media_id,instagram_permalink_url"
+
+
 def _thumbs(bid, tok, rows):
-    """Ad thumbnails and the post each ad promotes (one request per 50 ads)."""
+    """Ad creatives: a small thumbnail, the full-size image (image ads: image_url; video ads: the video's largest frame),
+    the ad text and a link to the promoted post. One request per 50 ads, plus one per 50 videos."""
     by = {r["id"]: r for r in rows if r.get("id")}
     ids = list(by)[:300]
-    cached = 0
+    full, videos = {}, {}
     for i in range(0, len(ids), 50):
-        try:
-            j = sma_meta.graph(bid, "", {"ids": ",".join(ids[i:i + 50]), "fields": "creative{thumbnail_url,effective_object_story_id,effective_instagram_media_id,instagram_permalink_url}"}, token=tok)
-        except RuntimeError:
-            continue
+        part = ",".join(ids[i:i + 50])
+        j = None
+        for fields in (f"creative.thumbnail_width(480).thumbnail_height(480){{{CREATIVE}}}", f"creative{{{CREATIVE}}}"):
+            try:
+                j = sma_meta.graph(bid, "", {"ids": part, "fields": fields}, token=tok)
+                break
+            except RuntimeError:
+                continue   # older API versions reject the size modifiers: ask again without them
         for aid, ad in (j or {}).items():
             c = (ad or {}).get("creative") or {}
             r = by.get(aid)
-            if r is not None:
-                r["thumb"] = c.get("thumbnail_url") or ""
-                if r["thumb"] and cached < 60:   # keep a copy (Meta's image links expire, and reports need same-site images)
-                    cached += 1
-                    r["thumb_name"] = sma.cache_thumb(bid, "ad", aid, r["thumb"]) or ""
-                sid = c.get("effective_object_story_id") or ""
-                r["link"] = c.get("instagram_permalink_url") or (f"https://www.facebook.com/{sid}" if sid else "")
+            if r is None:
+                continue
+            r["thumb"] = c.get("thumbnail_url") or ""
+            r["title"] = str(c.get("title") or "")[:200]
+            r["body"] = str(c.get("body") or "")[:1200]
+            r["format"] = str(c.get("object_type") or "").lower()
+            if c.get("image_url"):
+                full[aid] = c["image_url"]
+            elif c.get("video_id"):
+                videos.setdefault(str(c["video_id"]), []).append(aid)
+            sid = c.get("effective_object_story_id") or ""
+            r["link"] = c.get("instagram_permalink_url") or (f"https://www.facebook.com/{sid}" if sid else "")
+    vids = list(videos)[:150]
+    for i in range(0, len(vids), 50):
+        try:
+            j = sma_meta.graph(bid, "", {"ids": ",".join(vids[i:i + 50]), "fields": "thumbnails{uri,width,height,is_preferred}"}, token=tok)
+        except RuntimeError:
+            continue
+        for vid, v in (j or {}).items():
+            ts = ((v or {}).get("thumbnails") or {}).get("data") or []
+            best = max(ts, key=lambda t: (bool(t.get("is_preferred")), (t.get("width") or 0) * (t.get("height") or 0)), default=None)
+            if best and best.get("uri"):
+                for aid in videos.get(vid, []):
+                    full.setdefault(aid, best["uri"])
+    # keep copies on the server (Meta's image links expire, and PDF/PPT exports need same-site images); highest spend first
+    for n, r in enumerate(sorted(by.values(), key=lambda r: -(r.get("spend") or 0))):
+        if n >= 60:
+            break
+        if r.get("thumb"):
+            r["thumb_name"] = sma.cache_thumb(bid, "ad", r["id"], r["thumb"]) or ""
+        if full.get(r["id"]):
+            r["full_name"] = sma.cache_thumb(bid, "adfull", r["id"], full[r["id"]]) or ""

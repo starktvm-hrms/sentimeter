@@ -43,7 +43,7 @@ function newDoc(opts = {}) {
     v: 1, kind: opts.kind || "report", name: opts.name || "Untitled report", brand: opts.brand || "", client: opts.client || (b ? b.name : ""),
     agency: "Stark Agency", website: "starkpeople.in", copyright: `© ${new Date().getFullYear()} Stark Agency. All rights reserved.`,
     period: { preset: "last_month" }, compare: "prev",
-    page: { size: "A4", orientation: "portrait", w: 210, h: 297 },
+    page: { size: "A4", orientation: opts.orientation || "landscape", w: 210, h: 297 },
     theme: { font: "Inter", accent: "#6739F5", ink: "#17132B" },
     header: { enabled: true, height: 64, bg: "#6739F5", color: "#FFFFFF", clientLogo: true, agencyLogo: true, title: true, brand: true, text: "", firstPage: "hide" },
     footer: { enabled: true, height: 36, bg: "#F4F2FB", color: "#5B5675", pageNumber: true, total: true, copyright: false, agency: true, website: true, text: "", firstPage: "hide" },
@@ -470,7 +470,7 @@ function svgPie(o) {
   }).join("");
   const center = o.donut && o.center ? `<text x="${cx}" y="${cy + 2}" text-anchor="middle" font-size="${Math.max(12, r * .34)}" font-weight="700" fill="#17132B">${esc(o.center)}</text>${o.sub ? `<text x="${cx}" y="${cy + r * .3}" text-anchor="middle" font-size="${Math.max(9, r * .14)}" fill="#6B6585">${esc(o.sub)}</text>` : ""}` : "";
   const leg = o.legend === false ? "" : legendHTML(items.map(i => ({ ...i, extra: o.pct !== false ? (i.value / tot * 100).toFixed(i.value / tot < .1 ? 1 : 0) + "%" : cfmt(i.value) })));
-  return `<div class="rbc-pie${side ? " side" : ""}"><svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" class="rbc-svg">${arcs}${center}</svg>${leg}</div>`;
+  return `<div class="rbc-pie${side ? " rbc-side" : ""}"><svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" class="rbc-svg">${arcs}${center}</svg>${leg}</div>`;
 }
 function emptyChart(w, h) { return `<div class="rbc-empty" style="height:${Math.max(40, h)}px">No data for this period</div>`; }
 
@@ -795,8 +795,63 @@ function applyBuiltin(doc, key) {
   const tpl = (paid ? paidTemplates(doc) : T(doc))[key]();
   ST.doc = prev;
   if (paid) doc.type = "paid";
+  if (isLand(doc)) tpl.pages = landscapeFlow(doc, tpl.pages);
   doc.pages = tpl.pages; doc.period = tpl.period; doc.name = doc.name && doc.name !== "Untitled report" ? doc.name : (paid ? PAID_TEMPLATE_LIST : TEMPLATE_LIST).find(x => x[0] === key)[1];
   return doc;
+}
+/* ----- landscape: templates are drawn for A4 portrait; re-flow them onto landscape pages ----- */
+const isLand = doc => (doc.page && doc.page.orientation) === "landscape";
+function landscapeCover(pg, W, H) {
+  pg.elements.forEach(e => {
+    if (e.type === "container" && e.w >= 790 && e.h >= 1100) { e.x = 0; e.y = 0; e.w = W; e.h = H; return; }      // page background
+    if (e.type === "container" && e.w >= 790 && e.h >= 500) { e.x = 0; e.y = 0; e.w = Math.round(W * .62); e.h = H; return; }   // accent panel
+    if (e.x >= 520 && e.y >= 360) { e.x += Math.round(W * .62) - 170 - 540; e.y += Math.round(H / 2) - 170 - 380; return; }   // circle with the logo
+    if (e.y >= 900) e.y = H - (1123 - e.y);                                              // "Prepared on" line
+  });
+  return pg;
+}
+function landscapeFlow(doc, pages) {
+  const [W, H] = pageDims(doc, null), L = 48, f = (W - 2 * L) / 698;
+  const bottom = H - ((doc.footer && doc.footer.enabled !== false) ? (doc.footer.height || 36) : 0) - 16;
+  const out = [];
+  pages.forEach(pg => {
+    if (pg.header === "hide" && /cover/i.test(pg.name)) { out.push(landscapeCover(pg, W, H)); return; }
+    const els = pg.elements.slice().sort((a, b) => a.y - b.y || a.x - b.x);
+    const head = els[0] && els[0].type === "text" && els[0].y < 140 && els[0].w >= 600 ? els.shift() : null;
+    const wide = e => { e.x = Math.round(L + (e.x - L) * f); e.w = Math.round(e.w * f); };
+    if (head) wide(head);
+    const rows = [];
+    els.forEach(e => { const r = rows[rows.length - 1]; if (r && e.y < r.bot - 4) { r.els.push(e); r.bot = Math.max(r.bot, e.y + e.h); } else rows.push({ top: e.y, bot: e.y + e.h, els: [e] }); });
+    const top0 = head ? head.y + head.h + 10 : 92;
+    /* charts may get shorter (to 65%) so a page still fits on one landscape page; text, KPI cards and post lists keep their size */
+    const fixedK = e => e.type !== "widget" || ["kpi", "paidkpi", "paidsummary", "postlist", "table", "paidtable", "paidresults", "topposts", "paidtopads", "paidpreview", "topmentions"].includes(e.props.kind);
+    rows.forEach((r, i) => r.gap = i ? Math.max(12, Math.min(24, r.top - rows[i - 1].bot)) : 0);
+    const gaps = rows.reduce((a, r) => a + r.gap, 0);
+    const fixedH = rows.filter(r => r.els.some(fixedK)).reduce((a, r) => a + r.bot - r.top, 0);
+    const flexH = rows.filter(r => !r.els.some(fixedK)).reduce((a, r) => a + r.bot - r.top, 0);
+    const avail = bottom - (rows.length ? Math.max(top0, rows[0].top) : top0);
+    const kFit = flexH && fixedH + flexH + gaps > avail ? (avail - fixedH - gaps) / flexH : 1;
+    if (kFit >= .65 && kFit < 1) rows.forEach(r => { if (r.els.some(fixedK)) return; const t = r.top; r.els.forEach(e => { e.y = Math.round(t + (e.y - t) * kFit); e.h = Math.round(e.h * kFit); }); r.bot = t + (r.bot - t) * kFit; });
+    let cur = Object.assign(clone(pg), { elements: head ? [head] : [] }), y = rows.length ? Math.max(top0, rows[0].top) : top0, n = 1;
+    out.push(cur);
+    rows.forEach((r, i) => {
+      const gap = r.gap;
+      let h = r.bot - r.top;
+      if (y + gap + h > bottom && cur.elements.length > (head ? 1 : 0)) {     // start a continuation page with the same heading
+        n++; cur = Object.assign(clone(pg), { id: uid("p"), name: pg.name + " (" + n + ")", elements: [] });
+        if (head) { const hh = clone(head); hh.id = uid(); cur.elements.push(hh); }
+        out.push(cur); y = top0;
+      } else y += gap;
+      const room = bottom - y, k = h > room ? room / h : 1;                    // a row taller than a page is shrunk to fit
+      r.els.forEach(e => {
+        wide(e); e.y = Math.round(y + (e.y - r.top) * k); e.h = Math.round(e.h * k);
+        if (e.type === "widget" && e.props.kind === "postlist") { e.y = y; e.h = Math.round(room); e.props.cfg.cols = 5; e.props.cfg.limit = 10; }
+        cur.elements.push(e);
+      });
+      y += Math.round(h * k);
+    });
+  });
+  return out;
 }
 
 /* ===== Paid ads widgets: Meta ad results (read-only Marketing API), shared with the Paid ads page and report decks ===== */
@@ -807,6 +862,7 @@ const PAID_WIDGETS = {
   paidplace: { label: "Ad placements", ic: "donut", w: 340, h: 260, cfg: { pmetric: "impressions", pstyle: "donut" } },
   paidtable: { label: "Campaign table", ic: "table", w: 698, h: 330, cfg: { plevel: "campaign", psort: "spend", limit: 10 } },
   paidtopads: { label: "Top ads", ic: "posts", w: 698, h: 330, cfg: { psort: "spend", limit: 3 } },
+  paidpreview: { label: "Ad preview", ic: "image", w: 698, h: 560, cfg: { adid: "", psort: "spend", count: 2, offset: 0, showText: true, showStats: true } },
   paidresults: { label: "Results by objective", ic: "table", w: 698, h: 200, cfg: {} }
 };
 Object.assign(WIDGETS, PAID_WIDGETS);
@@ -815,7 +871,7 @@ const PAID_METRICS = PAID_K.map(([k, l]) => [k, l]);
 const PAID_DAILY = [["spend", "Amount spent"], ["impressions", "Impressions"], ["reach", "Reach"], ["link_clicks", "Link clicks"]];
 const PAID_SORT = [["spend", "Amount spent"], ["results", "Results"], ["reach", "Reach"], ["impressions", "Impressions"], ["link_clicks", "Link clicks"], ["ctr", "CTR"]];
 const isPaidW = k => !!PAID_WIDGETS[k];
-const paidLevel = (k, c) => k === "paidtopads" ? "ad" : k === "paidtable" ? (c.plevel || "campaign") : "campaign";
+const paidLevel = (k, c) => k === "paidtopads" || k === "paidpreview" ? "ad" : k === "paidtable" ? (c.plevel || "campaign") : "campaign";
 const isPaidDoc = doc => doc && doc.type === "paid";
 
 let PAID_RR = null;
@@ -860,7 +916,7 @@ async function paidEnsure(doc) {
 }
 const paidChgHTML = ch => ch == null ? "" : `<span class="rbw-chg ${ch >= 0 ? "up" : "down"}">${ch >= 0 ? "↑" : "↓"} ${ch >= 0 ? "+" : ""}${(ch * 100).toFixed(1)}%</span>`;
 const paidLabel = k => (PAID_K.find(x => x[0] === k) || [k, k])[1];
-const paidImg = (b, r) => r.thumb_name ? thumbUrl(b.id, r.thumb_name) : "";
+const paidImg = (b, r) => r.full_name ? thumbUrl(b.id, r.full_name) : r.thumb_name ? thumbUrl(b.id, r.thumb_name) : "";
 
 function paidBody(el, doc, c, w, h) {
   const k = el.props.kind;
@@ -900,6 +956,15 @@ function paidBody(el, doc, c, w, h) {
     if (!rs.length) return `<div class="rbc-empty">No results reported for these campaigns' objectives</div>`;
     return `<table class="rbw-tbl rbw-ptbl"><thead><tr><th>Result</th><th>Campaigns</th><th>Results</th><th>Spent</th><th>Cost per result</th></tr></thead><tbody>${rs.map(([t, g]) => `<tr><td class="t">${esc(t)}</td><td>${g.n}</td><td>${fmtInt(Math.round(g.res))}</td><td>${g.mixed ? "–" : adsMoney(g.spend, g.cur)}</td><td>${g.mixed || !g.res ? "–" : adsMoney(g.spend / g.res, g.cur)}</td></tr>`).join("")}</tbody></table>`;
   }
+  if (k === "paidpreview") {
+    const all = [...(D.rows || [])].sort((x, y) => (y[c.psort || "spend"] ?? -1) - (x[c.psort || "spend"] ?? -1));
+    const ads = c.adid ? all.filter(r => r.id === c.adid) : all.slice(Math.max(0, +c.offset || 0), Math.max(0, +c.offset || 0) + clamp(+c.count || 1, 1, 4));
+    if (!ads.length) return `<div class="rbc-empty">${c.adid ? "That ad had no delivery in this period" : "No ads with delivery in this period"}</div>`;
+    return `<div class="rbw-adprev" style="--n:${ads.length}">${ads.map(r => { const im = paidImg(b, r); return `<div class="rbw-adp">
+      <div class="rbw-adimg">${im ? `<img src="${esc(im)}" alt="${esc(r.name || "")}" crossorigin="anonymous">` : `<span>No preview available</span>`}${r.format === "video" ? `<i class="rbw-adplay">▶</i>` : ""}</div>
+      ${c.showText !== false ? `<div class="rbw-adtx"><b>${esc(r.title || r.name || "")}</b>${r.body ? `<p>${esc(r.body)}</p>` : ""}</div>` : ""}
+      ${c.showStats !== false ? `<div class="rbw-ps"><span><b>${adsMoney(r.spend, r.currency, true)}</b> spent</span><span><b>${compact(r.reach || 0)}</b> reach</span><span><b>${r.ctr == null ? "–" : r.ctr.toFixed(2) + "%"}</b> CTR</span>${r.result_type && r.result_type !== "Reach" ? `<span><b>${r.results == null ? "–" : compact(r.results)}</b> ${esc(r.result_type.toLowerCase())}</span>` : ""}</div>` : ""}</div>`; }).join("")}</div>`;
+  }
   const sortK = c.psort || "spend";
   const rows = [...(D.rows || [])].sort((x, y) => (y[sortK] ?? -1) - (x[sortK] ?? -1)).slice(0, clamp(+c.limit || 10, 1, 40));
   if (!rows.length) return `<div class="rbc-empty">No ${k === "paidtopads" ? "ads" : "campaigns"} with delivery in this period</div>`;
@@ -913,7 +978,7 @@ function paidBody(el, doc, c, w, h) {
   }
   /* top ads */
   const n = rows.length, wide = w / n > 150 && n <= 4;
-  return `<div class="rbw-posts ${wide ? "cols" : "rows"}" style="--n:${n}">${rows.map(r => { const im = paidImg(b, r); return `<div class="rbw-post">${im ? `<img src="${esc(im)}" alt="" crossorigin="anonymous">` : `<div class="rbw-noimg">AD</div>`}
+  return `<div class="rbw-posts ${wide ? "cols" : "rows"}" style="--n:${n}">${rows.map(r => { const im = paidImg(b, r); return `<div class="rbw-post">${im ? `<img src="${esc(im)}" alt="" crossorigin="anonymous" style="object-fit:contain;background:#F4F2FB">` : `<div class="rbw-noimg">AD</div>`}
     <div class="rbw-pb"><div class="rbw-pm"><span class="rbw-chip" style="background:${doc.theme.accent}">AD</span>${esc(r.objective || "")}</div>
     <div class="rbw-pt"><b>${esc((r.name || "").slice(0, 90))}</b>${r.campaign ? ` · ${esc(r.campaign.slice(0, 80))}` : ""}</div>
     <div class="rbw-ps"><span><b>${adsMoney(r.spend, r.currency, true)}</b> spent</span><span><b>${compact(r.reach || 0)}</b> reach</span>${r.result_type && r.result_type !== "Reach" ? `<span><b>${r.results == null ? "–" : compact(r.results)}</b> ${esc(r.result_type.toLowerCase())}</span>` : ""}</div></div></div>`; }).join("")}</div>`;
@@ -923,7 +988,8 @@ function paidFields(k) {
   return ({
     paidkpi: [...brand, "pmetric", ...per, "label"], paidsummary: [...brand, "pmetrics", "pcols", ...per],
     paidtrend: [...brand, "pdaily", "pchart", ...per], paidplace: [...brand, "pplace", "pstyle", ...per],
-    paidtable: [...brand, "plevel", "psort", "limit", ...per], paidtopads: [...brand, "psort", "limit", ...per], paidresults: [...brand, ...per]
+    paidtable: [...brand, "plevel", "psort", "limit", ...per], paidtopads: [...brand, "psort", "limit", ...per], paidresults: [...brand, ...per],
+    paidpreview: [...brand, "padid", "psort", "pcount", "poffset", "ptext", "pstats", ...per]
   })[k] || brand;
 }
 function paidFieldHTML(c, ck) {
@@ -936,7 +1002,13 @@ function paidFieldHTML(c, ck) {
     pchart: F("Chart", inSel(ck("pchart"), [["bar", "Bars"], ["line", "Line"]], c.pchart)),
     pstyle: F("Show as", inSel(ck("pstyle"), [["donut", "Donut"], ["pie", "Pie"], ["bars", "Bars"]], c.pstyle)),
     plevel: F("Rows", inSel(ck("plevel"), [["campaign", "Campaigns"], ["adset", "Ad sets"], ["ad", "Ads"]], c.plevel)),
-    psort: F("Rank by", inSel(ck("psort"), PAID_SORT, c.psort))
+    psort: c.adid ? "" : F("Rank by", inSel(ck("psort"), PAID_SORT, c.psort)),
+    padid: (() => { const st = paidState(ST.doc, c, "paidpreview"); const ads = st.D ? [...st.D.rows].sort((x, y) => (y.spend || 0) - (x.spend || 0)) : [];
+      return F("Ad", inSel(ck("adid"), [["", "Top ads (ranked)"], ...ads.map(r => [r.id, (r.name || r.id).slice(0, 60) + " · " + adsMoney(r.spend, r.currency, true)])], c.adid), st.D ? "Pick one ad, or show the top ones." : esc(st.msg || "")); })(),
+    pcount: c.adid ? "" : F("How many", inSel(ck("count"), [[1, "1"], [2, "2"], [3, "3"], [4, "4"]], c.count)),
+    poffset: c.adid ? "" : F("Start from rank", inNum(ck("offset"), (+c.offset || 0) + 0, { min: 0, max: 200 }), "0 = the top ad."),
+    ptext: inChk(ck("showText"), c.showText !== false, "Show headline and ad text"),
+    pstats: inChk(ck("showStats"), c.showStats !== false, "Show results")
   };
 }
 
@@ -971,6 +1043,7 @@ function paidTemplates(doc) {
           w("paidresults", 48, 736, 698, 200, { title: "Results by objective", showTitle: true })]),
         page("Campaigns", [H("Campaign performance"), w("paidtable", 48, 146, 698, 420, { title: "Campaigns", showTitle: true, limit: 12 }),
           w("paidtable", 48, 584, 698, 420, { title: "Ad sets", showTitle: true, plevel: "adset", limit: 12 })]),
+        page("Ad previews", [H("Ad previews"), w("paidpreview", 48, 146, 698, 880, { showTitle: false, count: 2 })]),
         page("Creatives", [H("Top ads"), w("paidtopads", 48, 146, 698, 400, { title: "Highest spend", showTitle: true, limit: 3 }),
           w("paidtopads", 48, 566, 698, 400, { title: "Most link clicks", showTitle: true, limit: 3, psort: "link_clicks" }),
           t("text", 48, 990, 698, 60, "Creative learnings and next month's plan.", { color: "#5B5675" })])
@@ -2033,7 +2106,7 @@ const libHead = () => isPaidList()
 function bindLibHead(root) { $qa("[data-usetpl]", root).forEach(a => a.addEventListener("click", () => NEWR.tpl = a.dataset.usetpl)); }
 
 /* ----- step 1: select data ----- */
-const NEWR = { tpl: "", brand: "", name: "", client: "", preset: "last_month", from: "", to: "", compare: "prev" };
+const NEWR = { tpl: "", brand: "", name: "", client: "", preset: "last_month", from: "", to: "", compare: "prev", orient: "landscape" };
 async function renderStep1(root) {
   root.className = "";
   if (!LIST.items) await loadList();
@@ -2051,6 +2124,7 @@ async function renderStep1(root) {
       ${F("Report name", inTxt('id="n-name"', NEWR.name, (b ? b.name + " – " : "") + (isPaidList() ? "Monthly Paid Media Report" : "Monthly Social Media Report")))}
       ${F("Reporting period", `<select id="n-preset">${PRESETS.map(([k, l]) => opt(k, l, NEWR.preset)).join("")}</select>`, rangeLabel(a, z))}
       ${NEWR.preset === "custom" ? `<div class="rb-2">${F("From", `<input type="date" id="n-from" value="${NEWR.from || a}">`)}${F("To", `<input type="date" id="n-to" value="${NEWR.to || z}">`)}</div>` : ""}
+      ${F("Page orientation", `<select id="n-orient">${[["landscape", "Landscape (A4)"], ["portrait", "Portrait (A4)"]].map(([k, l]) => opt(k, l, NEWR.orient)).join("")}</select>`, "Templates are laid out to fit; you can still change single pages.")}
       ${F("Compare with", `<select id="n-cmp">${[["prev", "Previous period"], ["year", "Same period last year"], ["none", "No comparison"]].map(([k, l]) => opt(k, l, NEWR.compare)).join("")}</select>`)}
     </div></div>
     <div class="card"><div class="card-head"><h2>Start from</h2></div><div class="card-body"><div class="rb-starts">
@@ -2059,7 +2133,7 @@ async function renderStep1(root) {
       ${saved.map(i => `<label class="rb-start ${NEWR.tpl === "s:" + i.id ? "on" : ""}"><input type="radio" name="n-tpl" value="s:${i.id}" ${NEWR.tpl === "s:" + i.id ? "checked" : ""}><b>${esc(i.name)}</b><span>Your template · ${i.pages} page${i.pages === 1 ? "" : "s"}${i.template_for ? " · " + esc(brandName(i.template_for)) : ""}</span></label>`).join("")}
     </div></div></div>
     <div class="rb-s1a"><a class="btn" href="${libHash()}">Cancel</a><span id="n-msg" class="hint"></span><button type="button" class="btn primary" id="n-go">Continue to Build Report →</button></div></div></div><div id="rb-toast" class="rb-toast"></div>`;
-  const keep = () => { NEWR.brand = $q("#n-brand").value; NEWR.client = $q("#n-client").value; NEWR.name = $q("#n-name").value; NEWR.compare = $q("#n-cmp").value; if ($q("#n-from")) { NEWR.from = $q("#n-from").value; NEWR.to = $q("#n-to").value; } const t = $q('input[name="n-tpl"]:checked'); NEWR.tpl = t ? t.value : ""; };
+  const keep = () => { NEWR.brand = $q("#n-brand").value; NEWR.client = $q("#n-client").value; NEWR.name = $q("#n-name").value; NEWR.compare = $q("#n-cmp").value; NEWR.orient = $q("#n-orient").value; if ($q("#n-from")) { NEWR.from = $q("#n-from").value; NEWR.to = $q("#n-to").value; } const t = $q('input[name="n-tpl"]:checked'); NEWR.tpl = t ? t.value : ""; };
   $q("#n-brand").onchange = () => { keep(); NEWR.client = ""; renderStep1(root); };
   $q("#n-preset").onchange = e => { keep(); NEWR.preset = e.target.value; renderStep1(root); };
   $qa('input[name="n-tpl"]').forEach(r => r.onchange = () => { keep(); $qa(".rb-start").forEach(l => l.classList.toggle("on", l.contains(r) && r.checked)); });
@@ -2069,7 +2143,7 @@ async function renderStep1(root) {
       const b2 = SMA.brands.find(x => x.id === NEWR.brand);
       let doc;
       if (NEWR.tpl.startsWith("s:")) { doc = await fetchDoc(NEWR.tpl.slice(2)); delete doc.id; doc.kind = "report"; doc.template_for = ""; doc.brand = NEWR.brand; doc.pages.forEach(p => p.elements.forEach(e => e.id = uid())); }
-      else { doc = newDoc({ brand: NEWR.brand }); if (isPaidList()) doc.type = "paid"; if (NEWR.tpl.startsWith("b:")) applyBuiltin(doc, NEWR.tpl.slice(2)); }
+      else { doc = newDoc({ brand: NEWR.brand, orientation: NEWR.orient }); if (isPaidList()) doc.type = "paid"; if (NEWR.tpl.startsWith("b:")) applyBuiltin(doc, NEWR.tpl.slice(2)); }
       if (isPaidList()) doc.type = "paid";
       doc.client = NEWR.client || (b2 ? b2.name : ""); doc.compare = NEWR.compare;
       doc.period = NEWR.preset === "custom" ? { preset: "custom", from: NEWR.from, to: NEWR.to } : { preset: NEWR.preset };

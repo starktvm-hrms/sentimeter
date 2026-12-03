@@ -110,6 +110,61 @@ function applyBuiltin(doc, key) {
   const tpl = (paid ? paidTemplates(doc) : T(doc))[key]();
   ST.doc = prev;
   if (paid) doc.type = "paid";
+  if (isLand(doc)) tpl.pages = landscapeFlow(doc, tpl.pages);
   doc.pages = tpl.pages; doc.period = tpl.period; doc.name = doc.name && doc.name !== "Untitled report" ? doc.name : (paid ? PAID_TEMPLATE_LIST : TEMPLATE_LIST).find(x => x[0] === key)[1];
   return doc;
+}
+/* ----- landscape: templates are drawn for A4 portrait; re-flow them onto landscape pages ----- */
+const isLand = doc => (doc.page && doc.page.orientation) === "landscape";
+function landscapeCover(pg, W, H) {
+  pg.elements.forEach(e => {
+    if (e.type === "container" && e.w >= 790 && e.h >= 1100) { e.x = 0; e.y = 0; e.w = W; e.h = H; return; }      // page background
+    if (e.type === "container" && e.w >= 790 && e.h >= 500) { e.x = 0; e.y = 0; e.w = Math.round(W * .62); e.h = H; return; }   // accent panel
+    if (e.x >= 520 && e.y >= 360) { e.x += Math.round(W * .62) - 170 - 540; e.y += Math.round(H / 2) - 170 - 380; return; }   // circle with the logo
+    if (e.y >= 900) e.y = H - (1123 - e.y);                                              // "Prepared on" line
+  });
+  return pg;
+}
+function landscapeFlow(doc, pages) {
+  const [W, H] = pageDims(doc, null), L = 48, f = (W - 2 * L) / 698;
+  const bottom = H - ((doc.footer && doc.footer.enabled !== false) ? (doc.footer.height || 36) : 0) - 16;
+  const out = [];
+  pages.forEach(pg => {
+    if (pg.header === "hide" && /cover/i.test(pg.name)) { out.push(landscapeCover(pg, W, H)); return; }
+    const els = pg.elements.slice().sort((a, b) => a.y - b.y || a.x - b.x);
+    const head = els[0] && els[0].type === "text" && els[0].y < 140 && els[0].w >= 600 ? els.shift() : null;
+    const wide = e => { e.x = Math.round(L + (e.x - L) * f); e.w = Math.round(e.w * f); };
+    if (head) wide(head);
+    const rows = [];
+    els.forEach(e => { const r = rows[rows.length - 1]; if (r && e.y < r.bot - 4) { r.els.push(e); r.bot = Math.max(r.bot, e.y + e.h); } else rows.push({ top: e.y, bot: e.y + e.h, els: [e] }); });
+    const top0 = head ? head.y + head.h + 10 : 92;
+    /* charts may get shorter (to 65%) so a page still fits on one landscape page; text, KPI cards and post lists keep their size */
+    const fixedK = e => e.type !== "widget" || ["kpi", "paidkpi", "paidsummary", "postlist", "table", "paidtable", "paidresults", "topposts", "paidtopads", "paidpreview", "topmentions"].includes(e.props.kind);
+    rows.forEach((r, i) => r.gap = i ? Math.max(12, Math.min(24, r.top - rows[i - 1].bot)) : 0);
+    const gaps = rows.reduce((a, r) => a + r.gap, 0);
+    const fixedH = rows.filter(r => r.els.some(fixedK)).reduce((a, r) => a + r.bot - r.top, 0);
+    const flexH = rows.filter(r => !r.els.some(fixedK)).reduce((a, r) => a + r.bot - r.top, 0);
+    const avail = bottom - (rows.length ? Math.max(top0, rows[0].top) : top0);
+    const kFit = flexH && fixedH + flexH + gaps > avail ? (avail - fixedH - gaps) / flexH : 1;
+    if (kFit >= .65 && kFit < 1) rows.forEach(r => { if (r.els.some(fixedK)) return; const t = r.top; r.els.forEach(e => { e.y = Math.round(t + (e.y - t) * kFit); e.h = Math.round(e.h * kFit); }); r.bot = t + (r.bot - t) * kFit; });
+    let cur = Object.assign(clone(pg), { elements: head ? [head] : [] }), y = rows.length ? Math.max(top0, rows[0].top) : top0, n = 1;
+    out.push(cur);
+    rows.forEach((r, i) => {
+      const gap = r.gap;
+      let h = r.bot - r.top;
+      if (y + gap + h > bottom && cur.elements.length > (head ? 1 : 0)) {     // start a continuation page with the same heading
+        n++; cur = Object.assign(clone(pg), { id: uid("p"), name: pg.name + " (" + n + ")", elements: [] });
+        if (head) { const hh = clone(head); hh.id = uid(); cur.elements.push(hh); }
+        out.push(cur); y = top0;
+      } else y += gap;
+      const room = bottom - y, k = h > room ? room / h : 1;                    // a row taller than a page is shrunk to fit
+      r.els.forEach(e => {
+        wide(e); e.y = Math.round(y + (e.y - r.top) * k); e.h = Math.round(e.h * k);
+        if (e.type === "widget" && e.props.kind === "postlist") { e.y = y; e.h = Math.round(room); e.props.cfg.cols = 5; e.props.cfg.limit = 10; }
+        cur.elements.push(e);
+      });
+      y += Math.round(h * k);
+    });
+  });
+  return out;
 }

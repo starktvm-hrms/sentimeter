@@ -41,7 +41,7 @@ function newDoc(opts = {}) {
     v: 1, kind: opts.kind || "report", name: opts.name || "Untitled report", brand: opts.brand || "", client: opts.client || (b ? b.name : ""),
     agency: "Stark Agency", website: "starkpeople.in", copyright: `© ${new Date().getFullYear()} Stark Agency. All rights reserved.`,
     period: { preset: "last_month" }, compare: "prev",
-    page: { size: "A4", orientation: "portrait", w: 210, h: 297 },
+    page: { size: "A4", orientation: opts.orientation || "landscape", w: 210, h: 297 },
     theme: { font: "Inter", accent: "#6739F5", ink: "#17132B" },
     header: { enabled: true, height: 64, bg: "#6739F5", color: "#FFFFFF", clientLogo: true, agencyLogo: true, title: true, brand: true, text: "", firstPage: "hide" },
     footer: { enabled: true, height: 36, bg: "#F4F2FB", color: "#5B5675", pageNumber: true, total: true, copyright: false, agency: true, website: true, text: "", firstPage: "hide" },

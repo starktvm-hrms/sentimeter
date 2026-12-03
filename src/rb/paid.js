@@ -6,6 +6,7 @@ const PAID_WIDGETS = {
   paidplace: { label: "Ad placements", ic: "donut", w: 340, h: 260, cfg: { pmetric: "impressions", pstyle: "donut" } },
   paidtable: { label: "Campaign table", ic: "table", w: 698, h: 330, cfg: { plevel: "campaign", psort: "spend", limit: 10 } },
   paidtopads: { label: "Top ads", ic: "posts", w: 698, h: 330, cfg: { psort: "spend", limit: 3 } },
+  paidpreview: { label: "Ad preview", ic: "image", w: 698, h: 560, cfg: { adid: "", psort: "spend", count: 2, offset: 0, showText: true, showStats: true } },
   paidresults: { label: "Results by objective", ic: "table", w: 698, h: 200, cfg: {} }
 };
 Object.assign(WIDGETS, PAID_WIDGETS);
@@ -14,7 +15,7 @@ const PAID_METRICS = PAID_K.map(([k, l]) => [k, l]);
 const PAID_DAILY = [["spend", "Amount spent"], ["impressions", "Impressions"], ["reach", "Reach"], ["link_clicks", "Link clicks"]];
 const PAID_SORT = [["spend", "Amount spent"], ["results", "Results"], ["reach", "Reach"], ["impressions", "Impressions"], ["link_clicks", "Link clicks"], ["ctr", "CTR"]];
 const isPaidW = k => !!PAID_WIDGETS[k];
-const paidLevel = (k, c) => k === "paidtopads" ? "ad" : k === "paidtable" ? (c.plevel || "campaign") : "campaign";
+const paidLevel = (k, c) => k === "paidtopads" || k === "paidpreview" ? "ad" : k === "paidtable" ? (c.plevel || "campaign") : "campaign";
 const isPaidDoc = doc => doc && doc.type === "paid";
 
 let PAID_RR = null;
@@ -59,7 +60,7 @@ async function paidEnsure(doc) {
 }
 const paidChgHTML = ch => ch == null ? "" : `<span class="rbw-chg ${ch >= 0 ? "up" : "down"}">${ch >= 0 ? "↑" : "↓"} ${ch >= 0 ? "+" : ""}${(ch * 100).toFixed(1)}%</span>`;
 const paidLabel = k => (PAID_K.find(x => x[0] === k) || [k, k])[1];
-const paidImg = (b, r) => r.thumb_name ? thumbUrl(b.id, r.thumb_name) : "";
+const paidImg = (b, r) => r.full_name ? thumbUrl(b.id, r.full_name) : r.thumb_name ? thumbUrl(b.id, r.thumb_name) : "";
 
 function paidBody(el, doc, c, w, h) {
   const k = el.props.kind;
@@ -99,6 +100,15 @@ function paidBody(el, doc, c, w, h) {
     if (!rs.length) return `<div class="rbc-empty">No results reported for these campaigns' objectives</div>`;
     return `<table class="rbw-tbl rbw-ptbl"><thead><tr><th>Result</th><th>Campaigns</th><th>Results</th><th>Spent</th><th>Cost per result</th></tr></thead><tbody>${rs.map(([t, g]) => `<tr><td class="t">${esc(t)}</td><td>${g.n}</td><td>${fmtInt(Math.round(g.res))}</td><td>${g.mixed ? "–" : adsMoney(g.spend, g.cur)}</td><td>${g.mixed || !g.res ? "–" : adsMoney(g.spend / g.res, g.cur)}</td></tr>`).join("")}</tbody></table>`;
   }
+  if (k === "paidpreview") {
+    const all = [...(D.rows || [])].sort((x, y) => (y[c.psort || "spend"] ?? -1) - (x[c.psort || "spend"] ?? -1));
+    const ads = c.adid ? all.filter(r => r.id === c.adid) : all.slice(Math.max(0, +c.offset || 0), Math.max(0, +c.offset || 0) + clamp(+c.count || 1, 1, 4));
+    if (!ads.length) return `<div class="rbc-empty">${c.adid ? "That ad had no delivery in this period" : "No ads with delivery in this period"}</div>`;
+    return `<div class="rbw-adprev" style="--n:${ads.length}">${ads.map(r => { const im = paidImg(b, r); return `<div class="rbw-adp">
+      <div class="rbw-adimg">${im ? `<img src="${esc(im)}" alt="${esc(r.name || "")}" crossorigin="anonymous">` : `<span>No preview available</span>`}${r.format === "video" ? `<i class="rbw-adplay">▶</i>` : ""}</div>
+      ${c.showText !== false ? `<div class="rbw-adtx"><b>${esc(r.title || r.name || "")}</b>${r.body ? `<p>${esc(r.body)}</p>` : ""}</div>` : ""}
+      ${c.showStats !== false ? `<div class="rbw-ps"><span><b>${adsMoney(r.spend, r.currency, true)}</b> spent</span><span><b>${compact(r.reach || 0)}</b> reach</span><span><b>${r.ctr == null ? "–" : r.ctr.toFixed(2) + "%"}</b> CTR</span>${r.result_type && r.result_type !== "Reach" ? `<span><b>${r.results == null ? "–" : compact(r.results)}</b> ${esc(r.result_type.toLowerCase())}</span>` : ""}</div>` : ""}</div>`; }).join("")}</div>`;
+  }
   const sortK = c.psort || "spend";
   const rows = [...(D.rows || [])].sort((x, y) => (y[sortK] ?? -1) - (x[sortK] ?? -1)).slice(0, clamp(+c.limit || 10, 1, 40));
   if (!rows.length) return `<div class="rbc-empty">No ${k === "paidtopads" ? "ads" : "campaigns"} with delivery in this period</div>`;
@@ -112,7 +122,7 @@ function paidBody(el, doc, c, w, h) {
   }
   /* top ads */
   const n = rows.length, wide = w / n > 150 && n <= 4;
-  return `<div class="rbw-posts ${wide ? "cols" : "rows"}" style="--n:${n}">${rows.map(r => { const im = paidImg(b, r); return `<div class="rbw-post">${im ? `<img src="${esc(im)}" alt="" crossorigin="anonymous">` : `<div class="rbw-noimg">AD</div>`}
+  return `<div class="rbw-posts ${wide ? "cols" : "rows"}" style="--n:${n}">${rows.map(r => { const im = paidImg(b, r); return `<div class="rbw-post">${im ? `<img src="${esc(im)}" alt="" crossorigin="anonymous" style="object-fit:contain;background:#F4F2FB">` : `<div class="rbw-noimg">AD</div>`}
     <div class="rbw-pb"><div class="rbw-pm"><span class="rbw-chip" style="background:${doc.theme.accent}">AD</span>${esc(r.objective || "")}</div>
     <div class="rbw-pt"><b>${esc((r.name || "").slice(0, 90))}</b>${r.campaign ? ` · ${esc(r.campaign.slice(0, 80))}` : ""}</div>
     <div class="rbw-ps"><span><b>${adsMoney(r.spend, r.currency, true)}</b> spent</span><span><b>${compact(r.reach || 0)}</b> reach</span>${r.result_type && r.result_type !== "Reach" ? `<span><b>${r.results == null ? "–" : compact(r.results)}</b> ${esc(r.result_type.toLowerCase())}</span>` : ""}</div></div></div>`; }).join("")}</div>`;
@@ -122,7 +132,8 @@ function paidFields(k) {
   return ({
     paidkpi: [...brand, "pmetric", ...per, "label"], paidsummary: [...brand, "pmetrics", "pcols", ...per],
     paidtrend: [...brand, "pdaily", "pchart", ...per], paidplace: [...brand, "pplace", "pstyle", ...per],
-    paidtable: [...brand, "plevel", "psort", "limit", ...per], paidtopads: [...brand, "psort", "limit", ...per], paidresults: [...brand, ...per]
+    paidtable: [...brand, "plevel", "psort", "limit", ...per], paidtopads: [...brand, "psort", "limit", ...per], paidresults: [...brand, ...per],
+    paidpreview: [...brand, "padid", "psort", "pcount", "poffset", "ptext", "pstats", ...per]
   })[k] || brand;
 }
 function paidFieldHTML(c, ck) {
@@ -135,7 +146,13 @@ function paidFieldHTML(c, ck) {
     pchart: F("Chart", inSel(ck("pchart"), [["bar", "Bars"], ["line", "Line"]], c.pchart)),
     pstyle: F("Show as", inSel(ck("pstyle"), [["donut", "Donut"], ["pie", "Pie"], ["bars", "Bars"]], c.pstyle)),
     plevel: F("Rows", inSel(ck("plevel"), [["campaign", "Campaigns"], ["adset", "Ad sets"], ["ad", "Ads"]], c.plevel)),
-    psort: F("Rank by", inSel(ck("psort"), PAID_SORT, c.psort))
+    psort: c.adid ? "" : F("Rank by", inSel(ck("psort"), PAID_SORT, c.psort)),
+    padid: (() => { const st = paidState(ST.doc, c, "paidpreview"); const ads = st.D ? [...st.D.rows].sort((x, y) => (y.spend || 0) - (x.spend || 0)) : [];
+      return F("Ad", inSel(ck("adid"), [["", "Top ads (ranked)"], ...ads.map(r => [r.id, (r.name || r.id).slice(0, 60) + " · " + adsMoney(r.spend, r.currency, true)])], c.adid), st.D ? "Pick one ad, or show the top ones." : esc(st.msg || "")); })(),
+    pcount: c.adid ? "" : F("How many", inSel(ck("count"), [[1, "1"], [2, "2"], [3, "3"], [4, "4"]], c.count)),
+    poffset: c.adid ? "" : F("Start from rank", inNum(ck("offset"), (+c.offset || 0) + 0, { min: 0, max: 200 }), "0 = the top ad."),
+    ptext: inChk(ck("showText"), c.showText !== false, "Show headline and ad text"),
+    pstats: inChk(ck("showStats"), c.showStats !== false, "Show results")
   };
 }
 
@@ -170,6 +187,7 @@ function paidTemplates(doc) {
           w("paidresults", 48, 736, 698, 200, { title: "Results by objective", showTitle: true })]),
         page("Campaigns", [H("Campaign performance"), w("paidtable", 48, 146, 698, 420, { title: "Campaigns", showTitle: true, limit: 12 }),
           w("paidtable", 48, 584, 698, 420, { title: "Ad sets", showTitle: true, plevel: "adset", limit: 12 })]),
+        page("Ad previews", [H("Ad previews"), w("paidpreview", 48, 146, 698, 880, { showTitle: false, count: 2 })]),
         page("Creatives", [H("Top ads"), w("paidtopads", 48, 146, 698, 400, { title: "Highest spend", showTitle: true, limit: 3 }),
           w("paidtopads", 48, 566, 698, 400, { title: "Most link clicks", showTitle: true, limit: 3, psort: "link_clicks" }),
           t("text", 48, 990, 698, 60, "Creative learnings and next month's plan.", { color: "#5B5675" })])
