@@ -62,6 +62,7 @@ function renderWidget(el, doc) {
 }
 function widgetBody(el, doc, c, w, h) {
   const k = el.props.kind;
+  if (isPaidW(k)) return paidBody(el, doc, c, w, h);
   const b = brandOf(doc, c);
   if (!b && !(c.manual || c.override)) return `<div class="rbc-empty">Choose a brand for this report</div>`;
   const P = rbPeriod(doc, c.period);
@@ -191,6 +192,7 @@ function widgetBody(el, doc, c, w, h) {
 
 /* data settings shown in the right panel for each widget */
 function widgetFields(k) {
+  if (isPaidW(k)) return paidFields(k);
   const per = ["period"], brand = ["brand"];
   const F = {
     kpi: [...brand, "platform", "metric", "campaign", ...per, "label", "override", "overrideChg"],

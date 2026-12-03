@@ -59,6 +59,7 @@ function docBrands(doc) {
 async function ensureData(doc) {
   const bs = docBrands(doc);
   await Promise.all(bs.map(b => grpLoad(b, false)));
+  await paidEnsure(doc);
 }
 
 /* ----- one model per brand and period, reused by every widget ----- */

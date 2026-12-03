@@ -521,6 +521,8 @@ textarea{width:100%;min-height:110px;resize:vertical;font:14px/1.55 var(--f-mono
 .sl-apt th:nth-child(1){width:7cqw}.sl-apt th:nth-child(2){width:11cqw}.sl-apt th:nth-child(n+4){width:9cqw;text-align:right}
 .sl-apt td{padding:.5cqw .6cqw;border-bottom:1px solid var(--ln);vertical-align:middle;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sl-apt td:nth-child(n+4){text-align:right}
 .sl-apt td .sl-chip{margin-right:.25cqw}
+.sl-pdt th:nth-child(1){width:auto}.sl-pdt th:nth-child(2){width:8cqw}.sl-pdt th:nth-child(n+3){width:7.6cqw;text-align:right}.sl-pdt td:nth-child(3){text-align:right}.sl-pdt td{padding:.55cqw .6cqw}
+.sl-pads{grid-template-rows:minmax(0,1fr)}.sl-pads .sl-apc img,.sl-pads .sl-apn{height:60%}
 .sl-pubk{display:grid;grid-template-columns:repeat(4,1fr);gap:2cqw;margin-top:.4cqw}.sl-pubk .sl-kc b{font-size:2.4cqw;margin:.5cqw 0 0}
 .sl-pubby{display:flex;flex-wrap:wrap;gap:.6cqw 2.2cqw;margin:1.6cqw 0 .3cqw;font-size:1cqw;color:var(--mut)}.sl-pubby span{display:inline-flex;align-items:center;gap:.4cqw}
 .sl-pubt{width:100%;border-collapse:collapse;font-size:1cqw;margin-top:.9cqw}.sl-pubt th{background:#141414;color:#fff;font-size:.85cqw;text-transform:uppercase;padding:.7cqw .6cqw;text-align:left}
@@ -670,6 +672,7 @@ textarea{width:100%;min-height:110px;resize:vertical;font:14px/1.55 var(--f-mono
       <a href="#mentions" data-view="mentions" data-key="mentions"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="1.8"/><path d="M6.5 6.5a5 5 0 0 0 0 7M13.5 6.5a5 5 0 0 1 0 7M4 4a8.5 8.5 0 0 0 0 12M16 4a8.5 8.5 0 0 1 0 12"/></svg>Listening &amp; Mentions</a>
       <a href="#sma" data-view="sma" data-key="deck" data-bhref="sma-{b}-monthly"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2.5h7l3.5 3.5v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V3.5a1 1 0 0 1 1-1z"/><path d="M12 2.5V6h3.5M7 10h6M7 13h6"/></svg>Reports<svg class="chev" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 3l4 4-4 4"/></svg></a>
       <a href="#builder" data-view="builder" data-key="builder" class="nav-sub">Custom report</a>
+      <a href="#builder-paid" data-view="builder" data-key="paidbuilder" class="nav-sub">Paid ads report</a>
       <a href="#groupreport" data-view="groupreport" data-key="groupreport" class="nav-sub">Group report</a>
       <a href="#reports" data-view="reports" data-key="reports" class="nav-sub">Sentiment report</a>
       <a href="#sma" data-view="sma" data-key="allbrands"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="7" r="2.8"/><path d="M2.5 16.5c.6-2.6 2.6-4 5-4s4.4 1.4 5 4"/><path d="M13 4.6a2.6 2.6 0 0 1 0 5M14.5 12.7c1.5.5 2.6 1.8 3 3.8"/></svg>Workspace<svg class="chev" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 3l4 4-4 4"/></svg></a>
@@ -1938,6 +1941,8 @@ async function renderSMA(){
   const stale=SMA.dataFor[b.id]!==(b.linkedin.last_sync||"");const mstale=SMA.metaFor[b.id]!==(b.meta.last_sync||"");const ystale=SMA.ytFor[b.id]!==((b.youtube.channel_id||"")+"|"+(b.youtube.last_sync||""));
   if((r.tab==="report"||r.tab==="source")&&(!SMA.data[b.id]||stale||!SMA.meta[b.id]||mstale||!SMA.yt[b.id]||ystale)){if(!SMA.data[b.id])root.innerHTML=`<p class="hint">Loading ${esc(b.name)}…</p>`;await Promise.all([smaLoadData(b),smaLoadMeta(b),smaLoadYT(b)]);}
   if(r.tab==="monthly"&&(!SMA.data[b.id]||stale||!SMA.meta[b.id]||mstale||SMA.ytAllFor[b.id]!==ytAllKey(b)||SMA.extraFor[b.id]!==extraKey(b))){if(!SMA.data[b.id]||!SMA.ytAll[b.id])root.innerHTML=`<p class="hint">Loading ${esc(b.name)}…</p>`;await Promise.all([smaLoadData(b),smaLoadMeta(b),smaLoadYTAll(b),smaLoadExtra(b)]);}
+  if(r.tab==="monthly"&&SMA.mrPaid!=="off"&&b.meta.can_read_ads){const P=mrPeriod(b),pv=P.prevDays||[];
+    if(!ADS.data[paidKey(b.id,P.from,P.to,"campaign")]&&!ADS.err[paidKey(b.id,P.from,P.to,"campaign")])root.innerHTML=`<p class="hint">Loading ${esc(b.name)}'s paid results…</p>`;await paidPrefetch(b,P,true);}
   if(r.tab==="settings"&&(!SMA.extra[b.id]||SMA.extraFor[b.id]!==extraKey(b)))await smaLoadExtra(b);
   renderBrand(root,b,r.tab);
   clearTimeout(SMA.poll);SMA.poll=null;if(smaBusy(b))SMA.poll=setTimeout(smaRefresh,2000);
@@ -2010,9 +2015,39 @@ const ADS_LV=[["campaign","Campaigns"],["adset","Ad sets"],["ad","Ads"]];
 const ADS_PLAT={facebook:"Facebook",instagram:"Instagram",audience_network:"Audience Network",messenger:"Messenger",threads:"Threads",other:"Other"};
 function adsMoney(v,cur,short){if(v==null||!isFinite(v))return "–";if(!cur)return (short?compact(v):Number(v).toLocaleString("en-IN",{maximumFractionDigits:2}));
   try{return new Intl.NumberFormat("en-IN",{style:"currency",currency:cur,notation:short&&v>=1e5?"compact":"standard",maximumFractionDigits:short&&v>=100?0:2}).format(v);}catch(e){return cur+" "+Number(v).toFixed(2);}}
-function adsKey(b){const w=rangeWindow(ADS);return [b.id,w[0],w[w.length-1],ADS.level].join("|");}
+/* shared loader for paid results (Paid ads page, report decks, report builder) */
+function paidKey(bid,a,z,lv){return [bid,a,z,lv||"campaign"].join("|");}
+const PAID_PROM={};
+function paidFetch(b,a,z,lv,fresh){lv=lv||"campaign";const k=paidKey(b.id,a,z,lv);
+  if(!fresh&&ADS.data[k])return Promise.resolve(ADS.data[k]);if(PAID_PROM[k])return PAID_PROM[k];
+  return PAID_PROM[k]=smaApi(`/brands/${b.id}/ads?since=${a}&until=${z}&level=${lv}${fresh?"&fresh=1":""}`).then(j=>{ADS.data[k]=j;delete ADS.err[k];return j;})
+    .catch(e=>{ADS.err[k]=e.message;return null;}).finally(()=>{delete PAID_PROM[k];});}
+const paidOK=D=>!!(D&&!D.need_choice&&(D.accounts||[]).some(a=>a.totals));
+/* totals across the chosen ad accounts (money only when they share one currency) */
+function paidSum(D){if(!paidOK(D))return null;const A=D.accounts.filter(a=>a.totals),curs=[...new Set(A.map(a=>a.currency).filter(Boolean))],one=curs.length<=1;
+  const T=k=>A.reduce((s,a)=>s+(+a.totals[k]||0),0);const sp=T("spend"),im=T("impressions"),rc=T("reach"),lc=T("link_clicks"),cl=T("clicks");
+  const days=rangeWindow({rkey:"custom",rfrom:D.since,rto:D.until}),ds=f=>days.map(d=>Object.values(D.daily||{}).reduce((s,x)=>s+((x[d]||{})[f]||0),0));
+  const P={};Object.values(D.platforms||{}).forEach(m=>Object.entries(m).forEach(([p,v])=>{const o=P[p]=P[p]||{spend:0,impressions:0,reach:0,link_clicks:0};for(const f in o)o[f]+=v[f]||0;}));
+  const res={};(D.rows||[]).forEach(r=>{if(r.results!=null&&r.result_type)res[r.result_type]=(res[r.result_type]||0)+r.results;});
+  return {A,cur:curs[0]||"",curs,one,spend:one?sp:null,impressions:im,reach:rc,link_clicks:lc,clicks:cl,freq:rc?im/rc:null,ctr:im?lc/im:null,cpc:one&&lc?sp/lc:null,cpm:one&&im?sp/im*1000:null,
+    days,daily:{spend:ds("spend"),impressions:ds("impressions"),reach:ds("reach"),link_clicks:ds("link_clicks")},plats:Object.entries(P).sort((a,c)=>c[1].impressions-a[1].impressions),results:res,
+    campaigns:(D.rows||[]).length,since:D.since,until:D.until,names:A.map(a=>a.name)};}
+const PAID_K=[["spend","Amount spent","6739F5",1],["reach","Reach","2563EB"],["impressions","Impressions","0EA5E9"],["link_clicks","Link clicks","16A34A"],["ctr","CTR (link)","EEA143",0,1],["cpc","CPC (link)","DB2777",1,0,1],["cpm","CPM","7C3AED",1,0,1],["freq","Frequency","64748B",0,2]];
+function paidFmt(S,k,short){const v=S[k];if(v==null)return "–";const d=PAID_K.find(x=>x[0]===k)||[];if(d[3])return adsMoney(v,S.cur,short&&k==="spend");if(d[4]===1)return (v*100).toFixed(2)+"%";if(d[4]===2)return (+v).toFixed(2);return short?compact(v):fmtInt(v);}
+function paidChg(S,Sp,k){if(!Sp||S[k]==null||Sp[k]==null||!Sp[k])return null;return (S[k]-Sp[k])/Math.abs(Sp[k]);}
+async function paidPrefetch(b,P,withAds){if(!b.meta||!b.meta.can_read_ads)return;const pv=P.prevDays||[];
+  await Promise.all([paidFetch(b,P.from,P.to,"campaign"),pv.length?paidFetch(b,pv[0],pv[pv.length-1],"campaign"):null,withAds?paidFetch(b,P.from,P.to,"ad"):null]);}
+function paidSlides(b,P){if(SMA.mrPaid==="off"||!b.meta||!b.meta.can_read_ads)return [];const D=ADS.data[paidKey(b.id,P.from,P.to,"campaign")];if(!paidOK(D))return [];
+  const pv=P.prevDays||[],S=paidSum(D),Sp=pv.length?paidSum(ADS.data[paidKey(b.id,pv[0],pv[pv.length-1],"campaign")]):null;
+  const out=[{type:"paid",S,Sp,errors:D.errors||[]}];
+  const rows=[...D.rows].sort((x,y)=>(y.spend||0)-(x.spend||0)),per=10,n=Math.ceil(rows.length/per);
+  for(let i=0;i<n;i++)out.push({type:"paidcamp",S,rows:rows.slice(i*per,i*per+per),page:i+1,pages:n});
+  const Da=ADS.data[paidKey(b.id,P.from,P.to,"ad")];
+  if(Da&&(Da.rows||[]).length)out.push({type:"paidads",S,ads:[...Da.rows].sort((x,y)=>(y.spend||0)-(x.spend||0)).slice(0,4)});
+  return out;}
+function adsKey(b){const w=rangeWindow(ADS);return paidKey(b.id,w[0],w[w.length-1],ADS.level);}
 async function adsLoad(b,fresh){const k=adsKey(b),w=rangeWindow(ADS);if(ADS.busy[k])return;ADS.busy[k]=true;delete ADS.err[k];if(fresh)delete ADS.data[k];adsPaint(b);
-  try{ADS.data[k]=await smaApi(`/brands/${b.id}/ads?since=${w[0]}&until=${w[w.length-1]}&level=${ADS.level}${fresh?"&fresh=1":""}`);}catch(e){ADS.err[k]=e.message;}
+  await paidFetch(b,w[0],w[w.length-1],ADS.level,fresh);
   delete ADS.busy[k];if(current()==="sma"&&smaRoute().tab==="ads"&&smaRoute().bid===b.id)adsPaint(b);}
 function smaAds(b){return `<div id="ads-root"></div>`;}
 function adsSum(rows,f){return rows.reduce((a,r)=>a+(+r[f]||0),0);}
@@ -2060,7 +2095,7 @@ function adsReport(b,D){
   const lvName={campaign:"Campaign",adset:"Ad set",ad:"Ad"}[D.level];
   const cols=[["name",lvName,""],["objective","Objective",""],["results","Results","r"],["cost_per_result","Cost per result","r"],["spend","Amount spent","r"],["reach","Reach","r"],["impressions","Impressions","r"],["frequency","Frequency","r"],["link_clicks","Link clicks","r"],["ctr","CTR","r"],["cpc","CPC","r"],["cpm","CPM","r"]];
   const cell=(r,c)=>{const v=r[c];switch(c){
-    case "name":return `<div style="display:flex;gap:10px;align-items:center;min-width:220px">${D.level==="ad"&&r.thumb?`<img src="${esc(r.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" style="width:40px;height:40px;object-fit:cover;border-radius:8px;flex:none">`:""}<div style="min-width:0"><div>${r.link?`<a class="name-link" href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">${esc(r.name||"")}</a>`:esc(r.name||"")}</div>${D.level!=="campaign"&&r.campaign?`<div class="hint" style="font-size:12px">${esc(r.campaign)}${D.level==="ad"&&r.adset?" › "+esc(r.adset):""}</div>`:""}${withT.length>1?`<div class="hint" style="font-size:12px">${esc((accts.find(a=>a.id===r.account)||{}).name||r.account)}</div>`:""}</div></div>`;
+    case "name":return `<div style="display:flex;gap:10px;align-items:center;min-width:220px">${D.level==="ad"&&(r.thumb_name||r.thumb)?`<img src="${esc(r.thumb_name?thumbUrl(b.id,r.thumb_name):r.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" style="width:40px;height:40px;object-fit:cover;border-radius:8px;flex:none">`:""}<div style="min-width:0"><div>${r.link?`<a class="name-link" href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">${esc(r.name||"")}</a>`:esc(r.name||"")}</div>${D.level!=="campaign"&&r.campaign?`<div class="hint" style="font-size:12px">${esc(r.campaign)}${D.level==="ad"&&r.adset?" › "+esc(r.adset):""}</div>`:""}${withT.length>1?`<div class="hint" style="font-size:12px">${esc((accts.find(a=>a.id===r.account)||{}).name||r.account)}</div>`:""}</div></div>`;
     case "objective":return esc(v||"–");
     case "results":return v==null?"–":`${fmtInt(Math.round(v))}<div class="hint" style="font-size:12px">${esc(r.result_type)}</div>`;
     case "cost_per_result":case "spend":case "cpc":case "cpm":return adsMoney(v,r.currency);
@@ -2288,6 +2323,7 @@ function mrModel(b,Pin){
   if(plats.some(p=>p.key==="tiktok"))postSlides("Post-wise performance - TikTok",tts,"x");
   let L=null,Cm=null;
   slides.push(...mrAllSlides(b,{R},SMA.grpAll||"cards"));   // every post of the period (cards or table), after the platform pages
+  slides.push(...paidSlides(b,P));   // paid performance from the brand's Meta ad accounts (loaded before the deck is drawn)
   if(rc.sections.listening){L=mrListening(b,P,days);
     if(L){slides.push({type:"ugc",L,cards:L.top},{type:"sent",L});if(L.secs)slides.push({type:"secs",L});const kn=Math.ceil(L.kw.length/48);for(let i=0;i<kn;i++)slides.push({type:"kw",L,items:L.kw.slice(i*48,i*48+48),page:i+1,pages:kn});
       slides.push({type:"trend",L},{type:"geo",L},{type:"tags",L},{type:"neg",L,cards:L.neg});}}
@@ -2462,6 +2498,20 @@ function slExtraHTML(b,M,s){
     <div class="sl-note">Top performing hashtags within the tracked posts (size = number of mentions). Source: Sentimeter listening alert "${esc(L.al.name)}".</div></section>`;}
   if(s.type==="complist"){const C=s.C;return `<section class="sl">${slHead("05 / Competitors","Competitor's List")}<div class="sl-body" style="display:grid;grid-template-columns:repeat(${C.groups.length},1fr);gap:3cqw;padding:0 6cqw;align-items:start">
     ${C.groups.map(G=>`<table class="sl-tb" style="margin:0;font-size:1cqw;border-spacing:0"><thead><tr><th style="padding:.8cqw">${G.g==="national"?"National Tourism Depts":"International Tourism Depts"}</th></tr></thead><tbody>${G.rows.map(r=>`<tr><td style="padding:.42cqw;border:1px solid #cfd6cf;background:${r.self?"#dcfce7":"#fff"};${r.self?"font-weight:700":""}">${esc(r.name)}</td></tr>`).join("")}</tbody></table>`).join("")}</div></section>`;}
+  if(s.type==="paid"){const S=s.S,Sp=s.Sp;const card=([k,l,c])=>{const ch=paidChg(S,Sp,k),[cl,t]=mrChg(ch);return `<div class="sl-kc" style="--a:#${c}"><i>${l}</i><b>${paidFmt(S,k,true)}</b><span>${ch==null?"&nbsp;":`<em class="sl-chg ${cl}" style="font-style:normal">${t}</em> vs previous ${M.P.word}`}</span></div>`;};
+    const pt=S.plats.reduce((a,[,v])=>a+v.impressions,0)||1;
+    return `<section class="sl">${slHead("06 / Paid media","Paid performance - "+b.name)}<div class="sl-body"><div class="sl-pubk">${PAID_K.map(card).join("")}</div>
+      <div style="display:grid;grid-template-columns:1.7fr 1fr;gap:1.6cqw;margin-top:1.6cqw;height:19cqw">
+        <div class="sl-ch"><h4>${S.one?"Amount spent per day":"Impressions per day"}<span>${S.one?esc(S.cur):""}</span></h4>${slChart({title:"Paid per day",kind:"bar",series:[{name:S.one?"Spend":"Impressions",color:"6739F5",values:(S.one?S.daily.spend:S.daily.impressions).map(v=>Math.round(v))}]},S.days,1100,330)}</div>
+        <div class="sl-ch"><h4>Where the ads ran<span>share of impressions</span></h4><div style="display:flex;flex-direction:column;gap:1cqw;justify-content:center;flex:1">${S.plats.map(([p,v])=>`<div style="display:grid;grid-template-columns:9cqw 1fr 4.5cqw;gap:.8cqw;align-items:center;font-size:1cqw"><span>${esc(ADS_PLAT[p]||p)}</span><span style="height:1.3cqw;background:#eef0f6;border-radius:.4cqw;overflow:hidden"><i style="display:block;height:100%;width:${(v.impressions/pt*100).toFixed(1)}%;background:#6739F5"></i></span><b style="text-align:right">${(v.impressions/pt*100).toFixed(1)}%</b></div>`).join("")}</div></div>
+      </div></div><div class="sl-note">Source: Meta ad account${S.A.length>1?"s":""} ${esc(S.names.join(", "))} (Marketing API, same figures as Ads Manager).${Object.keys(S.results).length?" Results: "+esc(Object.entries(S.results).map(([k,v])=>fmtInt(Math.round(v))+" "+k.toLowerCase()).join(", "))+".":""}${s.errors.length?" Not readable: "+esc(s.errors.map(e=>e.split(":")[0]).join(", "))+".":""}</div></section>`;}
+  if(s.type==="paidcamp"){const S=s.S;return `<section class="sl">${slHead("06 / Paid media","Paid campaigns - "+b.name,s.pages>1?`${s.page} / ${s.pages}`:"")}<div class="sl-body"><table class="sl-apt sl-pdt"><thead><tr><th>Campaign</th><th>Objective</th><th>Results</th><th>Cost / result</th><th>Spent</th><th>Reach</th><th>Impressions</th><th>Link clicks</th><th>CTR</th><th>CPM</th></tr></thead><tbody>
+    ${s.rows.map(r=>`<tr><td class="t">${esc(r.name||"")}${S.A.length>1?`<div style="color:var(--mut);font-size:.8cqw">${esc((S.A.find(a=>a.id===r.account)||{}).name||"")}</div>`:""}</td><td>${esc(r.objective||"–")}</td><td>${r.results==null?"–":fmtInt(Math.round(r.results))+`<div style="color:var(--mut);font-size:.75cqw">${esc(r.result_type)}</div>`}</td><td>${adsMoney(r.cost_per_result,r.currency)}</td><td>${adsMoney(r.spend,r.currency)}</td><td>${fmtInt(r.reach)}</td><td>${fmtInt(r.impressions)}</td><td>${fmtInt(r.link_clicks)}</td><td>${r.ctr==null?"–":r.ctr.toFixed(2)+"%"}</td><td>${adsMoney(r.cpm,r.currency)}</td></tr>`).join("")}</tbody></table></div>
+    <div class="sl-note">Campaigns with delivery in this ${M.P.word}, by amount spent. Results follow each campaign's objective.</div></section>`;}
+  if(s.type==="paidads")return `<section class="sl">${slHead("06 / Paid media","Top ads - "+b.name)}<div class="sl-body"><div class="sl-apg sl-pads">${s.ads.map(r=>`<div class="sl-apc">${r.thumb_name?`<img src="${esc(thumbUrl(b.id,r.thumb_name))}" alt="">`:`<div class="sl-apn">AD</div>`}
+    <div class="sl-apb"><div class="sl-apm"><span class="d">${esc(r.objective||"")}</span></div><p class="sl-apt1">${esc((r.name||"").slice(0,70))}</p><p class="sl-apx">${esc((r.campaign||"").slice(0,90))}</p>
+    <div class="sl-aps" style="flex-wrap:wrap;gap:.3cqw 1.2cqw"><span><b>${adsMoney(r.spend,r.currency,true)}</b> spent</span><span><b>${compact(r.reach||0)}</b> reach</span>${r.result_type&&r.result_type!=="Reach"?`<span><b>${r.results==null?"–":compact(r.results)}</b> ${esc(r.result_type.toLowerCase())}</span>`:""}</div></div></div>`).join("")}</div></div>
+    <div class="sl-note">The four ads with the highest spend in this ${M.P.word}.</div></section>`;
   if(s.type==="compchart"){const C=s.C,G=s.G;return `<section class="sl">${slHead(`05 / Monthly competitor's analysis${C.mName?" · "+C.mName:""}`,`${CPLN[s.pl]} ${s.pl==="yt"?"Subscribers":"Followers"} Comparison`)}<div class="sl-body"><div class="sl-ch" style="height:100%;border:0;padding:0"><h4 style="justify-content:center">${String(G.rows.length).padStart(2,"0")} ${G.label}s · Growth Chart</h4>${slCompChart(G.rows,s.pl,1830,700)}</div></div>
     <div class="sl-note">Followers collected ${C.at?new Date(C.at).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"}):""} from public profiles. ${esc(b.name)} highlighted in green.</div></section>`;}
   return "";}
@@ -2538,6 +2588,42 @@ async function mrPPTExtra(pptx,s,sd,M,head,chip,imgs){
     if(rows.length)s.addTable(rows,{x:.43,y:1.1,w:9.14,colW:[2.285,2.285,2.285,2.285],rowH:.3,fontFace:F,margin:.05});
     note(`Keywords and hashtags tracked by the alert "${sd.L.al.name}", with the number of mentions in this ${M.P.word}.`);return true;}
   const axis={catAxisLabelFontSize:6.5,valAxisLabelFontSize:6.5,catAxisLabelColor:C.mut,valAxisLabelColor:C.mut,valGridLine:{color:C.ln,size:.5},catGridLine:{style:"none"},catAxisLineShow:false,valAxisLineShow:false,valAxisLabelFormatCode:"#,##0",catAxisLabelFontFace:F,valAxisLabelFontFace:F};
+  if(sd.type==="paid"){const S=sd.S,Sp=sd.Sp;head(s,"06 / Paid media","Paid performance - "+b.name);const cw=(9.14-3*.22)/4;
+    PAID_K.forEach(([k,l,c],i)=>{const x=.43+(i%4)*(cw+.22),y=1.0+Math.floor(i/4)*.86,ch=paidChg(S,Sp,k);
+      s.addShape(pptx.shapes.ROUNDED_RECTANGLE,{x,y,w:cw,h:.74,rectRadius:.06,fill:{color:C.card},line:{color:C.card,width:0}});
+      s.addShape(pptx.shapes.RECTANGLE,{x,y:y+.03,w:.045,h:.68,fill:{color:c},line:{color:c,width:0}});
+      s.addText(l.toUpperCase(),{x:x+.17,y:y+.07,w:cw-.25,h:.16,fontFace:F,fontSize:6.5,bold:true,color:"5F6661",margin:0});
+      s.addText(paidFmt(S,k,true),{x:x+.17,y:y+.25,w:cw-.25,h:.3,fontFace:F,fontSize:15,bold:true,color:C.ink,margin:0});
+      if(ch!=null)s.addText(`${mrChg(ch)[1]} vs previous ${M.P.word}`,{x:x+.17,y:y+.55,w:cw-.25,h:.14,fontFace:F,fontSize:6,color:ch<0?"DC2626":"16A34A",margin:0});});
+    const lbs=S.days.map((d,k)=>k%Math.max(1,Math.ceil(S.days.length/10))===0?fmtDay(d):"");
+    s.addShape(pptx.shapes.ROUNDED_RECTANGLE,{x:.43,y:2.78,w:5.6,h:2.25,rectRadius:.07,fill:{color:"FFFFFF"},line:{color:C.ln,width:.75}});
+    s.addText(S.one?`Amount spent per day (${S.cur})`:"Impressions per day",{x:.55,y:2.84,w:5,h:.18,fontFace:F,fontSize:7,bold:true,color:C.ink,margin:0});
+    s.addChart(pptx.charts.BAR,[{name:"Per day",labels:lbs,values:(S.one?S.daily.spend:S.daily.impressions).map(v=>Math.round(v))}],{x:.5,y:3.04,w:5.45,h:1.95,chartColors:["6739F5"],barGapWidthPct:40,showLegend:false,...axis});
+    s.addShape(pptx.shapes.ROUNDED_RECTANGLE,{x:6.17,y:2.78,w:3.4,h:2.25,rectRadius:.07,fill:{color:"FFFFFF"},line:{color:C.ln,width:.75}});
+    s.addText("Where the ads ran (share of impressions)",{x:6.29,y:2.84,w:3.2,h:.18,fontFace:F,fontSize:7,bold:true,color:C.ink,margin:0});
+    const pt=S.plats.reduce((a,[,v])=>a+v.impressions,0)||1;
+    S.plats.slice(0,5).forEach(([p,v],i)=>{const y=3.2+i*.34,pc=v.impressions/pt;s.addText(ADS_PLAT[p]||p,{x:6.29,y,w:1.15,h:.22,fontFace:F,fontSize:7,color:C.ink,margin:0});
+      s.addShape(pptx.shapes.RECTANGLE,{x:7.45,y:y+.05,w:1.45,h:.13,fill:{color:"EEF0F6"},line:{color:"EEF0F6",width:0}});
+      if(pc>0)s.addShape(pptx.shapes.RECTANGLE,{x:7.45,y:y+.05,w:Math.max(.02,1.45*pc),h:.13,fill:{color:"6739F5"},line:{color:"6739F5",width:0}});
+      s.addText((pc*100).toFixed(1)+"%",{x:8.95,y,w:.55,h:.22,fontFace:F,fontSize:7,bold:true,color:C.ink,align:"right",margin:0});});
+    note(`Source: Meta ad account${S.A.length>1?"s":""} ${S.names.join(", ")} (Marketing API).${Object.keys(S.results).length?" Results: "+Object.entries(S.results).map(([k,v])=>fmtInt(Math.round(v))+" "+k.toLowerCase()).join(", ")+".":""}`);return true;}
+  if(sd.type==="paidcamp"){const S=sd.S;head(s,"06 / Paid media","Paid campaigns - "+b.name,sd.pages>1?`${sd.page} / ${sd.pages}`:"");
+    const cell=(t,o={})=>({text:String(t),options:{fontSize:7,color:C.ink,valign:"middle",border:[{type:"none"},{type:"none"},{type:"solid",pt:.5,color:C.ln},{type:"none"}],...o}});
+    const H=["Campaign","Objective","Results","Cost / result","Spent","Reach","Impressions","Link clicks","CTR","CPM"];
+    const rows=[H.map((t,i)=>cell(t.toUpperCase(),{bold:true,color:"FFFFFF",fill:{color:"141414"},fontSize:6,align:i>1?"right":"left"})),
+      ...sd.rows.map(r=>[cell(r.name||""),cell(r.objective||"–"),cell(r.results==null?"–":`${fmtInt(Math.round(r.results))}\n${r.result_type}`,{align:"right",fontSize:6.5}),cell(adsMoney(r.cost_per_result,r.currency),{align:"right"}),cell(adsMoney(r.spend,r.currency),{align:"right"}),
+        cell(fmtInt(r.reach),{align:"right"}),cell(fmtInt(r.impressions),{align:"right"}),cell(fmtInt(r.link_clicks),{align:"right"}),cell(r.ctr==null?"–":r.ctr.toFixed(2)+"%",{align:"right"}),cell(adsMoney(r.cpm,r.currency),{align:"right"})])];
+    s.addTable(rows,{x:.43,y:1.05,w:9.14,colW:[2.3,.85,.95,.8,.9,.75,.85,.7,.5,.54],rowH:.34,fontFace:F,margin:.04});
+    note(`Campaigns with delivery in this ${M.P.word}, by amount spent. Results follow each campaign's objective.`);return true;}
+  if(sd.type==="paidads"){head(s,"06 / Paid media","Top ads - "+b.name);const cw=(9.14-3*.14)/4,chh=3.4;
+    for(let i=0;i<sd.ads.length;i++){const r=sd.ads[i],x=.43+i*(cw+.14),y=1.1;
+      s.addShape(pptx.shapes.ROUNDED_RECTANGLE,{x,y,w:cw,h:chh,rectRadius:.05,fill:{color:"FFFFFF"},line:{color:C.ln,width:.75}});
+      const im=r.thumb_name?await mrImgData([thumbUrl(b.id,r.thumb_name)],cw,cw,"cover"):null;
+      if(im)s.addImage({data:im.data,x,y,w:cw,h:cw});else s.addShape(pptx.shapes.RECTANGLE,{x,y,w:cw,h:cw,fill:{color:"F1F3F1"},line:{color:"F1F3F1",width:0}});
+      s.addText(r.name||"",{x:x+.07,y:y+cw+.06,w:cw-.14,h:.34,fontFace:F,fontSize:7.5,bold:true,color:C.ink,margin:0,valign:"top",fit:"shrink"});
+      s.addText(r.campaign||"",{x:x+.07,y:y+cw+.4,w:cw-.14,h:.2,fontFace:F,fontSize:6,color:C.mut,margin:0,fit:"shrink"});
+      s.addText(`${adsMoney(r.spend,r.currency,true)} spent   ${compact(r.reach||0)} reach\n${r.results==null?"–":compact(r.results)} ${(r.result_type||"results").toLowerCase()}`,{x:x+.07,y:y+chh-.42,w:cw-.14,h:.36,fontFace:F,fontSize:6.5,color:C.mut,margin:0});}
+    note(`The four ads with the highest spend in this ${M.P.word}.`);return true;}
   if(sd.type==="trend"){const L=sd.L;head(s,"04 / Digital monitoring","Digital Monitoring - Mentions and reach");const ev=Math.max(1,Math.ceil(L.trend.days.length/10));const lbs=L.trend.days.map((d,k)=>k%ev===0?fmtDay(d):"");
     [["Mentions per day",L.trend.mentions,C.line1,1.1],["Reach per day",L.trend.reach,C.line2,3.2]].forEach(([t,v,c,y])=>{s.addShape(pptx.shapes.ROUNDED_RECTANGLE,{x:.43,y,w:9.14,h:1.98,rectRadius:.07,fill:{color:"FFFFFF"},line:{color:C.ln,width:.75}});
       s.addText(t,{x:.55,y:y+.08,w:6,h:.18,fontFace:F,fontSize:7,bold:true,color:C.ink,margin:0});s.addChart(pptx.charts.LINE,[{name:t,labels:lbs,values:v}],{x:.5,y:y+.28,w:9,h:1.64,chartColors:[c],lineSize:1.5,lineDataSymbol:"none",showLegend:false,...axis});});return true;}
@@ -2589,13 +2675,15 @@ function smaMonthly(b){
     <select class="select" id="mr-limit" aria-label="Posts shown">${[[0,"All posts"],[10,"Top 10"],[20,"Top 20"]].map(([v,l])=>`<option value="${v}" ${SMA.mrLimit===v?"selected":""}>${l}</option>`).join("")}</select>
     <label class="nopaid"><input type="checkbox" id="mr-nopaid" ${SMA.noPaid?"checked":""}> Leave out promoted posts</label>
     <select class="select" id="mr-all" aria-label="All posts pages">${[["cards","All posts: cards"],["table","All posts: table"],["off","No all-posts pages"]].map(([v,l])=>`<option value="${v}" ${(SMA.grpAll||"cards")===v?"selected":""}>${l}</option>`).join("")}</select>
+    ${b.meta&&b.meta.can_read_ads?`<select class="select" id="mr-paid" aria-label="Paid performance pages"><option value="on" ${SMA.mrPaid!=="off"?"selected":""}>Paid performance: on</option><option value="off" ${SMA.mrPaid==="off"?"selected":""}>No paid pages</option></select>`:""}
     <span class="spacer" style="flex:1"></span><button class="btn" type="button" id="mr-csv">Copy posts (CSV)</button><button class="btn" type="button" id="mr-ppt">Download PPT</button><button class="btn primary" type="button" id="mr-pdf">Download PDF</button></div>
     <textarea id="mr-out" class="no-print" hidden rows="4" style="width:100%;margin-bottom:12px" aria-label="CSV output"></textarea>`;
   if(!M.plats.length&&!M.R.posts.length)return toolbar+`<div class="card"><p class="empty">No platform is connected for ${esc(b.name)} yet. Connect Facebook, Instagram, LinkedIn or YouTube in <a href="#sma-${b.id}-settings">Settings</a>, sync, and the monthly report fills in automatically.</p></div>`;
-  return toolbar+`<p class="hint no-print" style="margin:-4px 0 12px">${M.slides.length} slides · ${esc(M.period)}${M.toDate?` (${M.P.word} to date)`:""}. Statistics are as of the last sync.</p><div class="deck-wrap"><div class="deck" id="mr-deck">${M.slides.map(s=>slHTML(b,M,s)).join("")}</div></div>`;
+  return toolbar+`<p class="hint no-print" style="margin:-4px 0 12px">${M.slides.length} slides · ${esc(M.period)}${M.toDate?` (${M.P.word} to date)`:""}. Statistics are as of the last sync.${(()=>{if(SMA.mrPaid==="off"||!b.meta||!b.meta.can_read_ads)return "";const D=ADS.data[paidKey(b.id,M.P.from,M.P.to,"campaign")],e=ADS.err[paidKey(b.id,M.P.from,M.P.to,"campaign")];
+    return D&&D.need_choice?` Paid pages: choose ${esc(b.name)}'s ad accounts on the <a href="#sma-${b.id}-ads">Paid ads</a> tab first.`:e?` Paid pages unavailable: ${esc(e)}`:D&&!paidOK(D)?` No paid ad delivery in this ${M.P.word}.`:"";})()}</p><div class="deck-wrap"><div class="deck" id="mr-deck">${M.slides.map(s=>slHTML(b,M,s)).join("")}</div></div>`;
 }
 /* ---------- Custom Report Builder (loaded on first use from rb.js / rb.css) ---------- */
-let RB_LOAD=null;
+let RB_LOAD=null,RB_PAID=false;
 function renderBuilder(){const root=$("rb-root");
   if(AUTH_MODE!=="server"){root.innerHTML=`<div class="page-head"><div><h1>Custom Report Builder</h1><p class="sub">This needs the Sentimeter server and a login.</p></div></div>`;return;}
   if(window.RBX){window.RBX.render(root);return;}
@@ -3232,6 +3320,7 @@ function bindBrand(b,tab){
     $("mr-limit").onchange=e=>{SMA.mrLimit=+e.target.value;renderSMA();};
     if($("mr-nopaid"))$("mr-nopaid").onchange=e=>{SMA.noPaid=e.target.checked;renderSMA();};
     if($("mr-all"))$("mr-all").onchange=e=>{SMA.grpAll=e.target.value;renderSMA();};
+    if($("mr-paid"))$("mr-paid").onchange=e=>{SMA.mrPaid=e.target.value;renderSMA();};
     const exp=(id,fn,label)=>{const btn=$(id);if(!btn)return;btn.onclick=async()=>{if(btn.disabled)return;btn.disabled=true;
       try{await fn(SMA.mrModel,btn);smaMsg("Downloaded.");}catch(err){smaMsg(err.message||String(err),true);}finally{btn.disabled=false;btn.textContent=label;}};};
     exp("mr-pdf",mrPDF,"Download PDF");exp("mr-ppt",mrPPT,"Download PPT");
@@ -3657,7 +3746,7 @@ function setCurBrand(id){CURB=id;try{localStorage.setItem("sentimeter-brand",id)
 function syncBrandFromHash(){const m=location.hash.match(/^#sma-(b[0-9a-f]{8})/);if(m&&m[1]!==CURB&&(SMA.brands||[]).some(b=>b.id===m[1]))setCurBrand(m[1]);}
 function ensureBrands(){if(AUTH_MODE!=="server"||!AUTH||SMA.brands||BRLOAD)return;BRLOAD=true;
   smaApi("/brands").then(j=>{SMA.brands=j.brands;BRLOAD=false;if(!CURB||!SMA.brands.some(b=>b.id===CURB)){if(SMA.brands[0])setCurBrand(SMA.brands[0].id);}else setCurBrand(CURB);render();}).catch(()=>{BRLOAD=false;});}
-function navKey(v){const h=location.hash.slice(1);if(v!=="sma")return v;if(h==="sma")return "allbrands";const m=h.match(/^sma-b[0-9a-f]{8}-(\w+)$/);
+function navKey(v){const h=location.hash.slice(1);if(v==="builder")return h==="builder-paid"||h==="builder-newpaid"||(RB_PAID&&/^builder-r/.test(h))?"paidbuilder":"builder";if(v!=="sma")return v;if(h==="sma")return "allbrands";const m=h.match(/^sma-b[0-9a-f]{8}-(\w+)$/);
   return !m?"analytics":m[1]==="monthly"?"deck":m[1]==="settings"?"brandset":m[1]==="report"?"platreport":m[1]==="ads"?"paidads":"analytics";}
 function renderBrandNav(v){ensureBrands();const b=curBrand(),sel=$("brand-switch");const bs=SMA.brands||[];
   sel.innerHTML=bs.length?bs.map(x=>`<option value="${x.id}" ${b&&x.id===b.id?"selected":""}>${esc(x.name)}</option>`).join(""):`<option value="">${AUTH_MODE==="server"?(BRLOAD?"Loading…":"No brands yet"):"Needs the server"}</option>`;

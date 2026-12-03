@@ -232,6 +232,7 @@ function docBrands(doc) {
 async function ensureData(doc) {
   const bs = docBrands(doc);
   await Promise.all(bs.map(b => grpLoad(b, false)));
+  await paidEnsure(doc);
 }
 
 /* ----- one model per brand and period, reused by every widget ----- */
@@ -537,6 +538,7 @@ function renderWidget(el, doc) {
 }
 function widgetBody(el, doc, c, w, h) {
   const k = el.props.kind;
+  if (isPaidW(k)) return paidBody(el, doc, c, w, h);
   const b = brandOf(doc, c);
   if (!b && !(c.manual || c.override)) return `<div class="rbc-empty">Choose a brand for this report</div>`;
   const P = rbPeriod(doc, c.period);
@@ -666,6 +668,7 @@ function widgetBody(el, doc, c, w, h) {
 
 /* data settings shown in the right panel for each widget */
 function widgetFields(k) {
+  if (isPaidW(k)) return paidFields(k);
   const per = ["period"], brand = ["brand"];
   const F = {
     kpi: [...brand, "platform", "metric", "campaign", ...per, "label", "override", "overrideChg"],
@@ -718,6 +721,9 @@ function T(doc) {
         page("Top content", [H("Top performing posts"), w("topposts", 48, 146, 698, 380, { title: "Top posts by engagement", limit: 3 }),
           w("bar", 48, 542, 698, 270, { title: "Posts published per day", metric: "posts", mode: "daily", split: true })]),
         page("All posts", [H("All posts this month"), w("postlist", 48, 146, 698, 900, { showTitle: false, limit: 9, cols: 3 })]),
+        ...(b && b.meta && b.meta.can_read_ads ? [page("Paid performance", [H("Paid performance"), w("paidsummary", 48, 146, 698, 210, { showTitle: false }),
+          w("paidtrend", 48, 372, 430, 270, { title: "Amount spent per day", showTitle: true }), w("paidplace", 492, 372, 254, 270, { title: "Where the ads ran", showTitle: true, pstyle: "bars" }),
+          w("paidtable", 48, 658, 698, 330, { title: "Campaigns", showTitle: true, limit: 8 })])] : []),
         page("Listening", [H("Social listening"), ...kpis(146, ["mentions", "mention_reach", "positive", "net_sentiment"]),
           w("topmentions", 48, 282, 698, 360, { title: "Top mentions", limit: 4 }), w("hashtags", 48, 658, 340, 290, { title: "Top hashtags" }), w("geo", 402, 658, 344, 290, { title: "Where mentions came from" })])
       ]
@@ -785,11 +791,213 @@ const TEMPLATE_LIST = [["monthly", "Monthly Social Media Report", "Cover, execut
 function applyBuiltin(doc, key) {
   ST = ST || { doc, page: 0, sel: [] };
   const prev = ST.doc; ST.doc = doc; ST.page = 0;
-  const tpl = T(doc)[key]();
+  const paid = key.startsWith("paid_");
+  const tpl = (paid ? paidTemplates(doc) : T(doc))[key]();
   ST.doc = prev;
-  doc.pages = tpl.pages; doc.period = tpl.period; doc.name = doc.name && doc.name !== "Untitled report" ? doc.name : TEMPLATE_LIST.find(x => x[0] === key)[1];
+  if (paid) doc.type = "paid";
+  doc.pages = tpl.pages; doc.period = tpl.period; doc.name = doc.name && doc.name !== "Untitled report" ? doc.name : (paid ? PAID_TEMPLATE_LIST : TEMPLATE_LIST).find(x => x[0] === key)[1];
   return doc;
 }
+
+/* ===== Paid ads widgets: Meta ad results (read-only Marketing API), shared with the Paid ads page and report decks ===== */
+const PAID_WIDGETS = {
+  paidkpi: { label: "Paid KPI card", ic: "kpi", w: 200, h: 118, cfg: { pmetric: "spend", label: "" } },
+  paidsummary: { label: "Paid summary", ic: "table", w: 698, h: 210, cfg: { pmetrics: ["spend", "reach", "impressions", "link_clicks", "ctr", "cpc", "cpm", "freq"], cols: 4 } },
+  paidtrend: { label: "Paid per day", ic: "bar", w: 460, h: 260, cfg: { pmetric: "spend", pchart: "bar" } },
+  paidplace: { label: "Ad placements", ic: "donut", w: 340, h: 260, cfg: { pmetric: "impressions", pstyle: "donut" } },
+  paidtable: { label: "Campaign table", ic: "table", w: 698, h: 330, cfg: { plevel: "campaign", psort: "spend", limit: 10 } },
+  paidtopads: { label: "Top ads", ic: "posts", w: 698, h: 330, cfg: { psort: "spend", limit: 3 } },
+  paidresults: { label: "Results by objective", ic: "table", w: 698, h: 200, cfg: {} }
+};
+Object.assign(WIDGETS, PAID_WIDGETS);
+const PAID_GROUP = ["Paid ads", Object.keys(PAID_WIDGETS)];
+const PAID_METRICS = PAID_K.map(([k, l]) => [k, l]);
+const PAID_DAILY = [["spend", "Amount spent"], ["impressions", "Impressions"], ["reach", "Reach"], ["link_clicks", "Link clicks"]];
+const PAID_SORT = [["spend", "Amount spent"], ["results", "Results"], ["reach", "Reach"], ["impressions", "Impressions"], ["link_clicks", "Link clicks"], ["ctr", "CTR"]];
+const isPaidW = k => !!PAID_WIDGETS[k];
+const paidLevel = (k, c) => k === "paidtopads" ? "ad" : k === "paidtable" ? (c.plevel || "campaign") : "campaign";
+const isPaidDoc = doc => doc && doc.type === "paid";
+
+let PAID_RR = null;
+function paidRerender() {
+  clearTimeout(PAID_RR);
+  PAID_RR = setTimeout(() => {
+    if (!ST || current() !== "builder") return;
+    if (ST.step === 3 && $q("#rb-prev")) renderPreview($q("#rb-prev"));
+    else if ($q("#rb-stage-host")) { renderStage(); renderNavSoon(); }
+  }, 80);
+}
+/* data for one widget: { msg } while loading / unavailable, otherwise { b, D, S, P } */
+function paidState(doc, c, kind, P) {
+  const b = brandOf(doc, c);
+  if (!b) return { msg: "Choose a brand for this report" };
+  if (!b.meta || !b.meta.can_read_ads) return { msg: `Paid ads aren't connected for ${b.name}. Reconnect Facebook & Instagram with ads access in the brand's Settings.` };
+  P = P || rbPeriod(doc, c.period);
+  const lv = paidLevel(kind, c), k = paidKey(b.id, P.from, P.to, lv);
+  if (ADS.err[k]) return { msg: ADS.err[k] };
+  const D = ADS.data[k];
+  if (!D) { paidFetch(b, P.from, P.to, lv).then(paidRerender); return { msg: "Loading paid results…", loading: true }; }
+  if (D.need_choice) return { msg: `Choose ${b.name}'s ad accounts on Analytics › Paid ads first` };
+  if (!paidOK(D)) return { msg: `No ad delivery in ${rangeLabel(P.from, P.to)}` };
+  return { b, D, S: paidSum(D), P };
+}
+function paidPrevSum(doc, c, P) {
+  const Q = prevP(doc, P); if (!Q) return null;
+  const st = paidState(doc, c, "paidkpi", Q);
+  return st.S || null;
+}
+async function paidEnsure(doc) {
+  const jobs = [];
+  doc.pages.forEach(p => p.elements.forEach(e => {
+    if (e.type !== "widget" || !isPaidW(e.props.kind)) return;
+    const c = e.props.cfg, b = brandOf(doc, c);
+    if (!b || !b.meta || !b.meta.can_read_ads) return;
+    const P = rbPeriod(doc, c.period);
+    jobs.push(paidFetch(b, P.from, P.to, paidLevel(e.props.kind, c)));
+    if (e.props.kind === "paidkpi" || e.props.kind === "paidsummary") { const Q = prevP(doc, P); if (Q) jobs.push(paidFetch(b, Q.from, Q.to, "campaign")); }
+  }));
+  await Promise.all(jobs);
+}
+const paidChgHTML = ch => ch == null ? "" : `<span class="rbw-chg ${ch >= 0 ? "up" : "down"}">${ch >= 0 ? "↑" : "↓"} ${ch >= 0 ? "+" : ""}${(ch * 100).toFixed(1)}%</span>`;
+const paidLabel = k => (PAID_K.find(x => x[0] === k) || [k, k])[1];
+const paidImg = (b, r) => r.thumb_name ? thumbUrl(b.id, r.thumb_name) : "";
+
+function paidBody(el, doc, c, w, h) {
+  const k = el.props.kind;
+  const st = paidState(doc, c, k);
+  if (!st.S) return `<div class="rbc-empty">${st.loading ? `<span class="rb-spin" style="width:14px;height:14px;margin-right:6px"></span>` : ""}${esc(st.msg)}</div>`;
+  const { S, D, b, P } = st;
+  if (k === "paidkpi") {
+    const m = c.pmetric || "spend", Sp = paidPrevSum(doc, c, P), ch = paidChg(S, Sp, m);
+    return `<div class="rbw-kpi"><div class="rbw-kl">${esc(c.label || paidLabel(m))}</div><div class="rbw-kv" style="color:${doc.theme.ink}">${paidFmt(S, m, true)}</div>${paidChgHTML(ch)}${Sp && Sp[m] != null ? `<div class="rbw-kp">vs ${paidFmt(Sp, m, true)} previous ${doc.compare === "year" ? "year" : "period"}</div>` : ""}</div>`;
+  }
+  if (k === "paidsummary") {
+    const ms = (c.pmetrics || []).filter(m => PAID_K.some(x => x[0] === m)), Sp = paidPrevSum(doc, c, P);
+    if (!ms.length) return `<div class="rbc-empty">Tick at least one metric</div>`;
+    return `<div class="rbw-pgrid" style="--c:${clamp(+c.cols || 4, 1, 6)}">${ms.map(m => { const d = PAID_K.find(x => x[0] === m); return `<div class="rbw-pcard" style="--a:#${d[2]}"><i>${esc(d[1])}</i><b>${paidFmt(S, m, true)}</b>${paidChgHTML(paidChg(S, Sp, m))}</div>`; }).join("")}</div>`;
+  }
+  if (k === "paidtrend") {
+    const m = PAID_DAILY.some(x => x[0] === c.pmetric) ? c.pmetric : "spend";
+    if (m === "spend" && !S.one) return `<div class="rbc-empty">The ad accounts use different currencies (${esc(S.curs.join(", "))})</div>`;
+    const days = S.days.filter(x => x <= iso(new Date()));
+    const vals = S.daily[m].slice(0, days.length).map(v => Math.round(v * 100) / 100);
+    const ser = [{ name: paidLabel(m) || m, values: vals, color: doc.theme.accent }];
+    return (c.pchart === "line" ? svgLine : svgBars)({ w, h, labels: days.map(x => fmtD(x)), series: ser, area: c.pchart === "line" });
+  }
+  if (k === "paidplace") {
+    const m = ["spend", "impressions", "reach", "link_clicks"].includes(c.pmetric) ? c.pmetric : "impressions";
+    if (m === "spend" && !S.one) return `<div class="rbc-empty">The ad accounts use different currencies</div>`;
+    const items = S.plats.filter(([, v]) => v[m] > 0).map(([p, v], i) => ({ name: ADS_PLAT[p] || p, value: Math.round(v[m] * 100) / 100, color: PALETTE[i % PALETTE.length] }));
+    if (!items.length) return emptyChart(w, h);
+    if (c.pstyle === "bars") return svgBars({ w, h, labels: items.map(x => x.name), series: [{ name: paidLabel(m), values: items.map(x => x.value), colors: items.map(x => x.color), color: doc.theme.accent }], horizontal: true, values: true, legend: false });
+    return svgPie({ w, h, items, donut: c.pstyle !== "pie", center: m === "spend" ? adsMoney(S.spend, S.cur, true) : compact(items.reduce((a, x) => a + x.value, 0)), sub: paidLabel(m), legend: true });
+  }
+  if (k === "paidresults") {
+    const G = {};
+    (D.rows || []).forEach(r => { if (r.results == null || !r.result_type) return; const g = G[r.result_type] = G[r.result_type] || { n: 0, res: 0, spend: 0, cur: r.currency, mixed: false };
+      g.n++; g.res += r.results; g.spend += r.spend || 0; if (g.cur !== r.currency) g.mixed = true; });
+    const rs = Object.entries(G).sort((x, y) => y[1].spend - x[1].spend);
+    if (!rs.length) return `<div class="rbc-empty">No results reported for these campaigns' objectives</div>`;
+    return `<table class="rbw-tbl rbw-ptbl"><thead><tr><th>Result</th><th>Campaigns</th><th>Results</th><th>Spent</th><th>Cost per result</th></tr></thead><tbody>${rs.map(([t, g]) => `<tr><td class="t">${esc(t)}</td><td>${g.n}</td><td>${fmtInt(Math.round(g.res))}</td><td>${g.mixed ? "–" : adsMoney(g.spend, g.cur)}</td><td>${g.mixed || !g.res ? "–" : adsMoney(g.spend / g.res, g.cur)}</td></tr>`).join("")}</tbody></table>`;
+  }
+  const sortK = c.psort || "spend";
+  const rows = [...(D.rows || [])].sort((x, y) => (y[sortK] ?? -1) - (x[sortK] ?? -1)).slice(0, clamp(+c.limit || 10, 1, 40));
+  if (!rows.length) return `<div class="rbc-empty">No ${k === "paidtopads" ? "ads" : "campaigns"} with delivery in this period</div>`;
+  const multi = S.A.length > 1, acct = r => multi ? `<div class="rbw-sub">${esc((S.A.find(a => a.id === r.account) || {}).name || "")}</div>` : "";
+  if (k === "paidtable") {
+    const lvN = { campaign: "Campaign", adset: "Ad set", ad: "Ad" }[c.plevel || "campaign"];
+    return `<table class="rbw-tbl rbw-ptbl"><thead><tr><th>${lvN}</th><th>Results</th><th>Cost / result</th><th>Spent</th><th>Reach</th><th>Impr.</th><th>Link clicks</th><th>CTR</th><th>CPM</th></tr></thead><tbody>${rows.map(r => `<tr>
+      <td class="t">${esc(r.name || "")}${c.plevel && c.plevel !== "campaign" && r.campaign ? `<div class="rbw-sub">${esc(r.campaign)}</div>` : ""}${acct(r)}</td>
+      <td>${r.results == null ? "–" : fmtInt(Math.round(r.results))}<div class="rbw-sub">${esc(r.result_type || "")}</div></td><td>${adsMoney(r.cost_per_result, r.currency)}</td><td>${adsMoney(r.spend, r.currency)}</td>
+      <td>${compact(r.reach || 0)}</td><td>${compact(r.impressions || 0)}</td><td>${compact(r.link_clicks || 0)}</td><td>${r.ctr == null ? "–" : r.ctr.toFixed(2) + "%"}</td><td>${adsMoney(r.cpm, r.currency)}</td></tr>`).join("")}</tbody></table>`;
+  }
+  /* top ads */
+  const n = rows.length, wide = w / n > 150 && n <= 4;
+  return `<div class="rbw-posts ${wide ? "cols" : "rows"}" style="--n:${n}">${rows.map(r => { const im = paidImg(b, r); return `<div class="rbw-post">${im ? `<img src="${esc(im)}" alt="" crossorigin="anonymous">` : `<div class="rbw-noimg">AD</div>`}
+    <div class="rbw-pb"><div class="rbw-pm"><span class="rbw-chip" style="background:${doc.theme.accent}">AD</span>${esc(r.objective || "")}</div>
+    <div class="rbw-pt"><b>${esc((r.name || "").slice(0, 90))}</b>${r.campaign ? ` · ${esc(r.campaign.slice(0, 80))}` : ""}</div>
+    <div class="rbw-ps"><span><b>${adsMoney(r.spend, r.currency, true)}</b> spent</span><span><b>${compact(r.reach || 0)}</b> reach</span>${r.result_type && r.result_type !== "Reach" ? `<span><b>${r.results == null ? "–" : compact(r.results)}</b> ${esc(r.result_type.toLowerCase())}</span>` : ""}</div></div></div>`; }).join("")}</div>`;
+}
+function paidFields(k) {
+  const per = ["period"], brand = ["brand"];
+  return ({
+    paidkpi: [...brand, "pmetric", ...per, "label"], paidsummary: [...brand, "pmetrics", "pcols", ...per],
+    paidtrend: [...brand, "pdaily", "pchart", ...per], paidplace: [...brand, "pplace", "pstyle", ...per],
+    paidtable: [...brand, "plevel", "psort", "limit", ...per], paidtopads: [...brand, "psort", "limit", ...per], paidresults: [...brand, ...per]
+  })[k] || brand;
+}
+function paidFieldHTML(c, ck) {
+  return {
+    pmetric: F("Metric", inSel(ck("pmetric"), PAID_METRICS, c.pmetric)),
+    pdaily: F("Metric", inSel(ck("pmetric"), PAID_DAILY, c.pmetric)),
+    pplace: F("Split by", inSel(ck("pmetric"), [["impressions", "Impressions"], ["reach", "Reach"], ["spend", "Amount spent"], ["link_clicks", "Link clicks"]], c.pmetric)),
+    pmetrics: `<div class="rb-f"><span>Metrics</span><div class="rb-chks">${PAID_METRICS.map(([m, l]) => `<label class="rb-chk"><input type="checkbox" data-act="pmetric" value="${m}" ${(c.pmetrics || []).includes(m) ? "checked" : ""}> ${esc(l)}</label>`).join("")}</div></div>`,
+    pcols: F("Cards per row", inSel(ck("cols"), [[2, "2"], [3, "3"], [4, "4"], [5, "5"], [6, "6"]], c.cols)),
+    pchart: F("Chart", inSel(ck("pchart"), [["bar", "Bars"], ["line", "Line"]], c.pchart)),
+    pstyle: F("Show as", inSel(ck("pstyle"), [["donut", "Donut"], ["pie", "Pie"], ["bars", "Bars"]], c.pstyle)),
+    plevel: F("Rows", inSel(ck("plevel"), [["campaign", "Campaigns"], ["adset", "Ad sets"], ["ad", "Ads"]], c.plevel)),
+    psort: F("Rank by", inSel(ck("psort"), PAID_SORT, c.psort))
+  };
+}
+
+/* ----- paid ads report templates ----- */
+function paidTemplates(doc) {
+  const A = doc.theme.accent;
+  const w = (kind, x, y, ww, hh, cfg, extra) => { const e = makeEl(kind, doc, [x, y]); e.w = ww; e.h = hh; Object.assign(e.props.cfg, cfg || {}); if (extra) Object.assign(e, extra); return e; };
+  const t = (kind, x, y, ww, hh, html, p) => { const e = makeEl(kind, doc, [x, y]); e.w = ww; e.h = hh; e.props.html = html; Object.assign(e.props, p || {}); return e; };
+  const box = (x, y, ww, hh, st) => { const e = makeEl("container", doc, [x, y]); e.w = ww; e.h = hh; Object.assign(e.style, st || {}); return e; };
+  const img = (x, y, ww, hh, src, p) => { const e = makeEl("image", doc, [x, y]); e.w = ww; e.h = hh; e.props.src = src; Object.assign(e.props, p || {}); e.style.radius = 0; return e; };
+  const page = (name, els, opt) => Object.assign(newPage(name), { elements: els }, opt || {});
+  const b = SMA.brands.find(x => x.id === doc.brand), logo = b && b.logo ? logoUrl(b) : "";
+  const cover = (title, sub) => page("Cover", [
+    box(0, 0, 794, 1123, { bg: "#17123A", radius: 0, borderW: 0 }), box(0, 0, 794, 560, { bg: A, radius: 0, borderW: 0 }),
+    box(540, 380, 340, 340, { bg: "#FFFFFF", radius: 999, borderW: 0 }),
+    ...(logo ? [img(578, 470, 200, 160, logo, { fit: "contain" })] : [t("heading", 566, 500, 212, 100, "{{brand_name}}", { color: "#17123A", align: "center", size: 24, valign: "middle", lh: 1.15 })]),
+    t("text", 64, 150, 480, 30, "{{agency_name}} · {{client_name}}", { color: "#E9E3FF", size: 15, weight: 600 }),
+    t("heading", 64, 196, 460, 170, title, { color: "#FFFFFF", size: 38, lh: 1.12 }),
+    t("subheading", 64, 380, 460, 36, sub || "{{reporting_period}}", { color: "#FFFFFF", size: 22, weight: 500 }),
+    t("text", 64, 1020, 500, 28, "Prepared on {{generated_date}}", { color: "#A9A3C9", size: 13 })
+  ], { header: "hide", footer: "hide", bg: "#17123A" });
+  const H = (txt, y) => t("heading", 48, y || 92, 698, 44, txt, { size: 26 });
+  const kpis = (y, list) => list.map((m, i) => w("paidkpi", 48 + i * 178, y, 164, 118, { pmetric: m }));
+  return {
+    paid_monthly: () => ({
+      period: { preset: "last_month" }, pages: [
+        cover("Paid Media Report"),
+        page("Summary", [H("Paid performance summary"),
+          t("text", 48, 142, 698, 60, "{{brand_name}}'s Facebook and Instagram advertising for {{reporting_period}}. Add the highlights here: what the budget achieved and what changed from the previous period.", { color: "#5B5675" }),
+          w("paidsummary", 48, 214, 698, 210, { showTitle: false }),
+          w("paidtrend", 48, 440, 430, 280, { title: "Amount spent per day", showTitle: true }), w("paidplace", 492, 440, 254, 280, { title: "Where the ads ran", showTitle: true, pstyle: "bars" }),
+          w("paidresults", 48, 736, 698, 200, { title: "Results by objective", showTitle: true })]),
+        page("Campaigns", [H("Campaign performance"), w("paidtable", 48, 146, 698, 420, { title: "Campaigns", showTitle: true, limit: 12 }),
+          w("paidtable", 48, 584, 698, 420, { title: "Ad sets", showTitle: true, plevel: "adset", limit: 12 })]),
+        page("Creatives", [H("Top ads"), w("paidtopads", 48, 146, 698, 400, { title: "Highest spend", showTitle: true, limit: 3 }),
+          w("paidtopads", 48, 566, 698, 400, { title: "Most link clicks", showTitle: true, limit: 3, psort: "link_clicks" }),
+          t("text", 48, 990, 698, 60, "Creative learnings and next month's plan.", { color: "#5B5675" })])
+      ]
+    }),
+    paid_campaign: () => ({
+      period: { preset: "last_30" }, pages: [
+        cover("Campaign Performance", "Paid campaigns · {{reporting_period}}"),
+        page("Results", [H("Campaign results · {{reporting_period}}"), ...kpis(146, ["spend", "reach", "link_clicks", "cpm"]),
+          w("paidtable", 48, 282, 698, 380, { title: "Campaigns", showTitle: true, limit: 10 }),
+          w("paidtrend", 48, 680, 698, 260, { title: "Link clicks per day", showTitle: true, pmetric: "link_clicks", pchart: "line" })]),
+        page("Ads", [H("Ads"), w("paidtable", 48, 146, 698, 480, { title: "All ads", showTitle: true, plevel: "ad", limit: 15 }), w("paidtopads", 48, 646, 698, 380, { title: "Top ads", showTitle: true, limit: 3 })])
+      ]
+    }),
+    paid_onepage: () => ({
+      period: { preset: "last_7" }, pages: [
+        page("Paid snapshot", [H("Paid ads snapshot · {{reporting_period}}"), ...kpis(146, ["spend", "reach", "ctr", "cpc"]),
+          w("paidtrend", 48, 282, 430, 260, { title: "Amount spent per day", showTitle: true }), w("paidplace", 492, 282, 254, 260, { title: "Placements", showTitle: true, pstyle: "bars" }),
+          w("paidtable", 48, 560, 698, 300, { title: "Campaigns", showTitle: true, limit: 6 }),
+          t("text", 48, 880, 698, 100, "Notes for the client.", { color: "#5B5675" })])
+      ]
+    })
+  };
+}
+const PAID_TEMPLATE_LIST = [["paid_monthly", "Monthly Paid Media Report", "Cover, summary with spend and placements, campaigns, ad sets and top ads."],
+  ["paid_campaign", "Paid Campaign Report", "Campaign results, daily link clicks, every ad and the best creatives."],
+  ["paid_onepage", "Paid Ads Snapshot", "One page: key numbers, daily spend, placements and campaigns."]];
 
 /* ===== Editor: rendering of pages, selection, drag/resize/snap, text editing, page navigator ===== */
 const $q = (s, r) => (r || document).querySelector(s), $qa = (s, r) => [...(r || document).querySelectorAll(s)];
@@ -1303,14 +1511,14 @@ function renderLeft() {
   if (tab === "el") {
     const sec = (id, title, items) => items.length ? `<details class="rb-sec" ${ST.closed && ST.closed[id] ? "" : "open"} data-sec="${id}"><summary>${title}</summary><div class="rb-tiles">${items.join("")}</div></details>` : "";
     body = `<input type="search" class="rb-search" id="rb-lq" placeholder="Search elements…" value="${esc(ST.lq || "")}">` +
-      WIDGET_GROUPS.map(([g, ks]) => sec("w-" + g, "Analytics · " + g, ks.filter(k => m(WIDGETS[k].label)).map(k => tile(k, WIDGETS[k].label, WIDGETS[k].ic)))).join("") +
+      (isPaidDoc(ST.doc) ? [PAID_GROUP] : [...WIDGET_GROUPS, PAID_GROUP]).map(([g, ks]) => sec("w-" + g, "Analytics · " + g, ks.filter(k => m(WIDGETS[k].label)).map(k => tile(k, WIDGETS[k].label, WIDGETS[k].ic)))).join("") +
       sec("content", "Custom content", CONTENT_ITEMS.filter(([, l]) => m(l)).map(([k, l]) => tile(k, l))) +
       sec("page", "Page elements", PAGE_ITEMS.filter(([, l]) => m(l)).map(([k, l]) => tile(k, l))) +
       sec("fields", "Custom fields", FIELDS.filter(([, l]) => m(l)).map(([k, l]) => `<button type="button" class="rb-tile wide" draggable="true" data-kind="field:${k}" title="Insert {{${k}}}">${icon("field", 18)}<span>${esc(l)}</span></button>`));
   } else if (tab === "tpl") {
     body = `<p class="rb-note">Applying a template replaces this report's pages (undo with Ctrl+Z), or adds its pages at the end.</p>` +
-      TEMPLATE_LIST.map(([k, n, d]) => `<div class="rb-tplrow"><b>${esc(n)}</b><span>${esc(d)}</span><div><button type="button" class="rb-mini" data-tpl="b:${k}" data-how="replace">Replace pages</button><button type="button" class="rb-mini" data-tpl="b:${k}" data-how="add">Add pages</button></div></div>`).join("") +
-      `<div class="rb-subh">Saved templates</div>` + ((LIST.items || []).filter(i => i.kind === "template").map(i => `<div class="rb-tplrow"><b>${esc(i.name)}</b><span>${i.pages} page${i.pages === 1 ? "" : "s"}${i.template_for ? " · " + esc(brandName(i.template_for)) : ""}</span><div><button type="button" class="rb-mini" data-tpl="s:${i.id}" data-how="replace">Replace pages</button><button type="button" class="rb-mini" data-tpl="s:${i.id}" data-how="add">Add pages</button></div></div>`).join("") || `<p class="rb-note">None yet. Use <b>Save as Template</b> in the toolbar.</p>`);
+      (isPaidDoc(ST.doc) ? PAID_TEMPLATE_LIST : TEMPLATE_LIST).map(([k, n, d]) => `<div class="rb-tplrow"><b>${esc(n)}</b><span>${esc(d)}</span><div><button type="button" class="rb-mini" data-tpl="b:${k}" data-how="replace">Replace pages</button><button type="button" class="rb-mini" data-tpl="b:${k}" data-how="add">Add pages</button></div></div>`).join("") +
+      `<div class="rb-subh">Saved templates</div>` + ((LIST.items || []).filter(i => i.kind === "template" && (i.type === "paid") === isPaidDoc(ST.doc)).map(i => `<div class="rb-tplrow"><b>${esc(i.name)}</b><span>${i.pages} page${i.pages === 1 ? "" : "s"}${i.template_for ? " · " + esc(brandName(i.template_for)) : ""}</span><div><button type="button" class="rb-mini" data-tpl="s:${i.id}" data-how="replace">Replace pages</button><button type="button" class="rb-mini" data-tpl="s:${i.id}" data-how="add">Add pages</button></div></div>`).join("") || `<p class="rb-note">None yet. Use <b>Save as Template</b> in the toolbar.</p>`);
   } else {
     const b = SMA.brands.find(x => x.id === ST.doc.brand);
     const assets = (ST.doc.assets || []).slice().reverse();
@@ -1414,6 +1622,7 @@ function widgetPanel(e) {
     offset: F("Start from post no.", inNum(ck("offset"), (+c.offset || 0) + 0, { min: 0, max: 2000 }), "0 = the first post. Follow-on pages set this for you."),
     combine: inChk(ck("combine"), c.combine, "Combine the same post shared on several platforms")
   };
+  Object.assign(fld, paidFieldHTML(c, ck));
   const more = k === "postlist" ? (() => { const n = postList(ST.doc, c).length, from = (+c.offset || 0) + (+c.limit || 9); return n > from ? `<div class="rb-box"><b>${n - from} more post${n - from === 1 ? "" : "s"}</b> in this period don't fit here.<button type="button" class="btn primary" data-act="postpages">Add pages for the rest</button><span class="rb-note">Adds pages after this one with the same layout, continuing the list.</span></div>` : `<p class="rb-note">All ${n} post${n === 1 ? "" : "s"} in this period are shown${(+c.offset || 0) ? " (with the earlier pages)" : ""}.</p>`; })() : "";
   return `${more}<div class="rb-grp">${F("Title", inTxt(ck("title"), c.title, W.label))}${k !== "kpi" ? inChk(ck("showTitle"), c.showTitle, "Show title") : ""}</div>
     <div class="rb-subh">Data</div>${widgetFields(k).filter(f => !(f === "platform" && k === "hashtags" && c.source !== "posts")).map(f => fld[f] || "").join("")}
@@ -1494,7 +1703,7 @@ function renderDocPanel(R) {
 function renderTop() {
   const T0 = $q("#rb-top"); if (!T0) return;
   const doc = ST.doc, P = rbPeriod(doc), pr = doc.period || {};
-  T0.innerHTML = `<a class="rb-back" href="#builder" title="All reports">←</a>
+  T0.innerHTML = `<a class="rb-back" href="${isPaidDoc(ST.doc) ? "#builder-paid" : "#builder"}" title="All reports">←</a>
     <input class="rb-name" id="rb-name" value="${esc(doc.name)}" aria-label="Report name">${doc.kind === "template" ? `<span class="rb-badge">Template</span>` : ""}
     <select id="rb-brand" aria-label="Brand / client"><option value="">Choose brand…</option>${SMA.brands.map(b => opt(b.id, b.name, doc.brand)).join("")}</select>
     <span class="rb-range"><select id="rb-preset" aria-label="Reporting period">${PRESETS.map(([k, l]) => opt(k, l, pr.preset || "last_month")).join("")}</select>
@@ -1756,7 +1965,11 @@ function renderPreview(root) {
 }
 
 /* ===== Routing, reports library, step 1 (select data) and editor wiring ===== */
-const LIST = { items: null, tab: "reports", brand: "", err: "" };
+const LIST = { items: null, tab: "reports", brand: "", err: "", type: "social" };
+const isPaidList = () => LIST.type === "paid";
+const libHash = () => isPaidList() ? "#builder-paid" : "#builder", newHash = () => isPaidList() ? "#builder-newpaid" : "#builder-new";
+const tplList = () => isPaidList() ? PAID_TEMPLATE_LIST : TEMPLATE_LIST;
+const ofType = i => (i.type === "paid") === isPaidList();
 async function loadList() {
   try { LIST.items = (await smaApi("/rb/reports")).items || []; LIST.err = ""; } catch (e) { LIST.err = e.message; LIST.items = LIST.items || []; }
 }
@@ -1766,11 +1979,12 @@ const stepsHTML = n => `<div class="rb-steps">${[["Select Data", 1], ["Build Rep
 let RSEQ = 0;
 async function rbRender(root) {
   const seq = ++RSEQ;
-  const h = location.hash.slice(1), m = h.match(/^builder-(new|r[0-9a-f]{10})(?:-(preview))?$/);
+  const h = location.hash.slice(1), m = h.match(/^builder-(new|newpaid|r[0-9a-f]{10})(?:-(preview))?$/);
+  if (!m || m[1].startsWith("new")) { LIST.type = h === "builder-paid" || h === "builder-newpaid" ? "paid" : "social"; RB_PAID = isPaidList(); try { renderBrandNav("builder"); } catch (e) {} }
   if (!SMA.brands) { root.innerHTML = `<p class="hint" style="padding:24px">Loading brands…</p>`; try { SMA.brands = (await smaApi("/brands")).brands; } catch (e) { root.innerHTML = `<p class="neg-c" style="padding:24px">${esc(e.message)}</p>`; return; } }
   if (ST && ST.rid && ST.dirty && (!m || m[1] !== ST.rid)) saveDoc();
   if (!m) return renderLibrary(root);
-  if (m[1] === "new") return renderStep1(root);
+  if (m[1].startsWith("new")) return renderStep1(root);
   if (!ST || ST.rid !== m[1]) {
     root.innerHTML = `<div class="rb-loading"><span class="rb-spin"></span>Opening report…</div>`;
     try { const d = await fetchDoc(m[1]); if (seq !== RSEQ) return; openDoc(d, m[1]); } catch (e) { root.innerHTML = `<div class="card" style="margin:24px"><p class="empty">${esc(e.message)}. <a href="#builder">Back to reports</a></p></div>`; return; }
@@ -1782,25 +1996,26 @@ function openDoc(d, rid) {
   ST = { doc: d, rid, page: 0, sel: [], zoom: 1, fit: true, grid: 8, snap: true, showGrid: false, hist: [], fut: [], dirty: false, editing: null, etab: "content", rtab: "page", ltab: "el", savedAt: d.updated ? Date.parse(d.updated) : null };
   d.assets = d.assets || []; d.theme = d.theme || { font: "Inter", accent: "#6739F5", ink: "#17132B" };
   ST.hist = [snapshot()]; fontsInDoc(d);
+  RB_PAID = isPaidDoc(d); LIST.type = RB_PAID ? "paid" : "social"; try { renderBrandNav("builder"); } catch (e) {}
   if (d.brand && typeof setCurBrand === "function" && SMA.brands.some(b => b.id === d.brand)) { try { setCurBrand(d.brand); renderBrandNav("builder"); } catch (e) {} }
 }
 
 /* ----- library: reports and templates ----- */
 async function renderLibrary(root) {
   root.className = "";
-  if (!LIST.items) { root.innerHTML = libHead() + `<div class="rb-loading"><span class="rb-spin"></span>Loading reports…</div>`; bindLibHead(root); await loadList(); if (current() !== "builder" || location.hash !== "#builder") return; }
-  const bf = LIST.brand, items = (LIST.items || []).filter(i => !bf || i.brand === bf || i.template_for === bf);
+  if (!LIST.items) { root.innerHTML = libHead() + `<div class="rb-loading"><span class="rb-spin"></span>Loading reports…</div>`; bindLibHead(root); await loadList(); if (current() !== "builder" || location.hash !== libHash()) return; }
+  const bf = LIST.brand, items = (LIST.items || []).filter(i => ofType(i) && (!bf || i.brand === bf || i.template_for === bf));
   const reports = items.filter(i => i.kind === "report"), tpls = items.filter(i => i.kind === "template");
   const row = i => `<tr><td><a href="#builder-${i.id}" class="rb-ln">${esc(i.name)}</a></td><td>${esc(brandName(i.brand) || "–")}</td><td>${esc(i.period || "–")}</td><td>${i.pages}</td><td>${relAgo(i.updated)}<div class="hint">${esc(i.updated_by || "")}</div></td>
     <td class="r" style="white-space:nowrap"><a class="btn" href="#builder-${i.id}">Open</a> <a class="btn" href="#builder-${i.id}-preview">Preview</a> <button type="button" class="btn" data-dupr="${i.id}">Duplicate</button> <button type="button" class="btn danger" data-delr="${i.id}">Delete</button></td></tr>`;
   root.innerHTML = libHead() + (LIST.err ? `<p class="neg-c">${esc(LIST.err)}</p>` : "") + `
-    <div class="rb-libtabs"><button type="button" data-ltabl="reports" class="${LIST.tab === "reports" ? "on" : ""}">Reports (${reports.length})</button><button type="button" data-ltabl="templates" class="${LIST.tab === "templates" ? "on" : ""}">Templates (${TEMPLATE_LIST.length + tpls.length})</button>
+    <div class="rb-libtabs"><button type="button" data-ltabl="reports" class="${LIST.tab === "reports" ? "on" : ""}">Reports (${reports.length})</button><button type="button" data-ltabl="templates" class="${LIST.tab === "templates" ? "on" : ""}">Templates (${tplList().length + tpls.length})</button>
       <span class="spacer"></span><select id="rb-lbrand" aria-label="Filter by brand"><option value="">All brands</option>${SMA.brands.map(b => opt(b.id, b.name, bf)).join("")}</select></div>
     ${LIST.tab === "reports" ? (reports.length ? `<div class="card"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Report</th><th>Brand</th><th>Period</th><th>Pages</th><th>Updated</th><th></th></tr></thead><tbody>${reports.map(row).join("")}</tbody></table></div></div>`
-      : `<div class="card"><div class="rb-empty-state">${icon("table", 40)}<h3>No custom reports${bf ? " for this brand" : ""} yet</h3><p>Pick a brand and period, start from a template or a blank page, and drag in analytics and your own content.</p><a class="btn primary" href="#builder-new">Create your first report</a></div></div>`)
-    : `<div class="rb-subh2">Sentimeter templates</div><div class="rb-tplgrid">${TEMPLATE_LIST.map(([k, n, d]) => `<div class="rb-tplcard"><div class="rb-tplic">${icon(k === "competitor" ? "competitor" : k === "sentiment" ? "sentiment" : k === "listening" ? "mentions" : k === "campaign" ? "tags" : "line", 26)}</div><b>${esc(n)}</b><span>${esc(d)}</span><a class="btn primary" href="#builder-new" data-usetpl="b:${k}">Use template</a></div>`).join("")}</div>
+      : `<div class="card"><div class="rb-empty-state">${icon("table", 40)}<h3>No ${isPaidList() ? "paid ads" : "custom"} reports${bf ? " for this brand" : ""} yet</h3><p>${isPaidList() ? "Pick a brand and period, start from a paid media template or a blank page, and drag in spend, results, campaigns and top ads from the brand's Meta ad accounts." : "Pick a brand and period, start from a template or a blank page, and drag in analytics and your own content."}</p><a class="btn primary" href="${newHash()}">Create your first report</a></div></div>`)
+    : `<div class="rb-subh2">Sentimeter templates</div><div class="rb-tplgrid">${tplList().map(([k, n, d]) => `<div class="rb-tplcard"><div class="rb-tplic">${icon(k.startsWith("paid_") ? (k === "paid_campaign" ? "table" : k === "paid_onepage" ? "kpi" : "bar") : k === "competitor" ? "competitor" : k === "sentiment" ? "sentiment" : k === "listening" ? "mentions" : k === "campaign" ? "tags" : "line", 26)}</div><b>${esc(n)}</b><span>${esc(d)}</span><a class="btn primary" href="${newHash()}" data-usetpl="b:${k}">Use template</a></div>`).join("")}</div>
       <div class="rb-subh2">Your templates</div>${tpls.length ? `<div class="card"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Template</th><th>For</th><th>Pages</th><th>Updated</th><th></th></tr></thead><tbody>${tpls.map(i => `<tr><td><b>${esc(i.name)}</b></td><td>${esc(brandName(i.template_for) || "All brands")}</td><td>${i.pages}</td><td>${relAgo(i.updated)}</td>
-        <td class="r" style="white-space:nowrap"><a class="btn primary" href="#builder-new" data-usetpl="s:${i.id}">Use</a> <a class="btn" href="#builder-${i.id}">Edit</a> <button type="button" class="btn" data-dupr="${i.id}">Duplicate</button> <button type="button" class="btn danger" data-delr="${i.id}">Delete</button></td></tr>`).join("")}</tbody></table></div></div>`
+        <td class="r" style="white-space:nowrap"><a class="btn primary" href="${newHash()}" data-usetpl="s:${i.id}">Use</a> <a class="btn" href="#builder-${i.id}">Edit</a> <button type="button" class="btn" data-dupr="${i.id}">Duplicate</button> <button type="button" class="btn danger" data-delr="${i.id}">Delete</button></td></tr>`).join("")}</tbody></table></div></div>`
       : `<p class="hint">Open any report and click <b>Save as Template</b> to reuse its layout, for every brand or for one client.</p>`}`}`;
   bindLibHead(root);
   root.onclick = async ev => {
@@ -1812,7 +2027,9 @@ async function renderLibrary(root) {
   };
   const lb = $q("#rb-lbrand"); if (lb) lb.onchange = e => { LIST.brand = e.target.value; renderLibrary(root); };
 }
-const libHead = () => `<div class="page-head"><div><h1>Custom Report Builder</h1><p class="sub">Build fully branded, multi-page reports with live analytics, your own text, images and videos, and export them as PDF, PPTX or images.</p></div><a class="btn primary" href="#builder-new" data-usetpl="">+ New report</a></div>`;
+const libHead = () => isPaidList()
+  ? `<div class="page-head"><div><h1>Paid Ads Report Builder</h1><p class="sub">Build branded paid media reports from each brand's Facebook and Instagram ad accounts: spend, reach, results, campaigns, placements and top ads, with your own commentary. Export as PDF, PPTX or images.</p></div><a class="btn primary" href="#builder-newpaid" data-usetpl="">+ New paid ads report</a></div>`
+  : `<div class="page-head"><div><h1>Custom Report Builder</h1><p class="sub">Build fully branded, multi-page reports with live analytics, your own text, images and videos, and export them as PDF, PPTX or images.</p></div><a class="btn primary" href="#builder-new" data-usetpl="">+ New report</a></div>`;
 function bindLibHead(root) { $qa("[data-usetpl]", root).forEach(a => a.addEventListener("click", () => NEWR.tpl = a.dataset.usetpl)); }
 
 /* ----- step 1: select data ----- */
@@ -1822,23 +2039,26 @@ async function renderStep1(root) {
   if (!LIST.items) await loadList();
   if (!NEWR.brand) NEWR.brand = (typeof curBrand === "function" && curBrand() ? curBrand().id : "") || (SMA.brands[0] || {}).id || "";
   const b = SMA.brands.find(x => x.id === NEWR.brand);
-  const saved = (LIST.items || []).filter(i => i.kind === "template" && (!i.template_for || i.template_for === NEWR.brand));
+  if (NEWR.tpl.startsWith("b:") && !tplList().some(x => "b:" + x[0] === NEWR.tpl)) NEWR.tpl = "";
+  const saved = (LIST.items || []).filter(i => i.kind === "template" && ofType(i) && (!i.template_for || i.template_for === NEWR.brand));
+  const pb = b && b.meta && !b.meta.can_read_ads && isPaidList();
   const [a, z] = presetRange(NEWR.preset, NEWR.from, NEWR.to);
   root.innerHTML = `<div class="rb-shell">${stepsHTML(1)}<div class="rb-s1">
     <div class="card"><div class="card-head"><h2>Client, brand and period</h2></div><div class="card-body rb-s1f">
       ${F("Brand", `<select id="n-brand">${SMA.brands.map(x => opt(x.id, x.name, NEWR.brand)).join("")}</select>`)}
       ${F("Client name", inTxt('id="n-client"', NEWR.client || (b ? b.name : ""), "Shown as {{client_name}}"))}
-      ${F("Report name", inTxt('id="n-name"', NEWR.name, (b ? b.name + " – " : "") + "Monthly Social Media Report"))}
+      ${pb ? `<p class="neg-c" style="margin:0;font-size:13px">${esc(b.name)} can't read ads yet: reconnect Facebook &amp; Instagram with ads access in <a href="#sma-${b.id}-settings">its Settings</a>. You can still build the report; the paid widgets fill in once it's connected.</p>` : ""}
+      ${F("Report name", inTxt('id="n-name"', NEWR.name, (b ? b.name + " – " : "") + (isPaidList() ? "Monthly Paid Media Report" : "Monthly Social Media Report")))}
       ${F("Reporting period", `<select id="n-preset">${PRESETS.map(([k, l]) => opt(k, l, NEWR.preset)).join("")}</select>`, rangeLabel(a, z))}
       ${NEWR.preset === "custom" ? `<div class="rb-2">${F("From", `<input type="date" id="n-from" value="${NEWR.from || a}">`)}${F("To", `<input type="date" id="n-to" value="${NEWR.to || z}">`)}</div>` : ""}
       ${F("Compare with", `<select id="n-cmp">${[["prev", "Previous period"], ["year", "Same period last year"], ["none", "No comparison"]].map(([k, l]) => opt(k, l, NEWR.compare)).join("")}</select>`)}
     </div></div>
     <div class="card"><div class="card-head"><h2>Start from</h2></div><div class="card-body"><div class="rb-starts">
       <label class="rb-start ${!NEWR.tpl ? "on" : ""}"><input type="radio" name="n-tpl" value="" ${!NEWR.tpl ? "checked" : ""}><b>Blank report</b><span>An empty A4 page with your header and footer.</span></label>
-      ${TEMPLATE_LIST.map(([k, n, d]) => `<label class="rb-start ${NEWR.tpl === "b:" + k ? "on" : ""}"><input type="radio" name="n-tpl" value="b:${k}" ${NEWR.tpl === "b:" + k ? "checked" : ""}><b>${esc(n)}</b><span>${esc(d)}</span></label>`).join("")}
+      ${tplList().map(([k, n, d]) => `<label class="rb-start ${NEWR.tpl === "b:" + k ? "on" : ""}"><input type="radio" name="n-tpl" value="b:${k}" ${NEWR.tpl === "b:" + k ? "checked" : ""}><b>${esc(n)}</b><span>${esc(d)}</span></label>`).join("")}
       ${saved.map(i => `<label class="rb-start ${NEWR.tpl === "s:" + i.id ? "on" : ""}"><input type="radio" name="n-tpl" value="s:${i.id}" ${NEWR.tpl === "s:" + i.id ? "checked" : ""}><b>${esc(i.name)}</b><span>Your template · ${i.pages} page${i.pages === 1 ? "" : "s"}${i.template_for ? " · " + esc(brandName(i.template_for)) : ""}</span></label>`).join("")}
     </div></div></div>
-    <div class="rb-s1a"><a class="btn" href="#builder">Cancel</a><span id="n-msg" class="hint"></span><button type="button" class="btn primary" id="n-go">Continue to Build Report →</button></div></div></div><div id="rb-toast" class="rb-toast"></div>`;
+    <div class="rb-s1a"><a class="btn" href="${libHash()}">Cancel</a><span id="n-msg" class="hint"></span><button type="button" class="btn primary" id="n-go">Continue to Build Report →</button></div></div></div><div id="rb-toast" class="rb-toast"></div>`;
   const keep = () => { NEWR.brand = $q("#n-brand").value; NEWR.client = $q("#n-client").value; NEWR.name = $q("#n-name").value; NEWR.compare = $q("#n-cmp").value; if ($q("#n-from")) { NEWR.from = $q("#n-from").value; NEWR.to = $q("#n-to").value; } const t = $q('input[name="n-tpl"]:checked'); NEWR.tpl = t ? t.value : ""; };
   $q("#n-brand").onchange = () => { keep(); NEWR.client = ""; renderStep1(root); };
   $q("#n-preset").onchange = e => { keep(); NEWR.preset = e.target.value; renderStep1(root); };
@@ -1849,10 +2069,11 @@ async function renderStep1(root) {
       const b2 = SMA.brands.find(x => x.id === NEWR.brand);
       let doc;
       if (NEWR.tpl.startsWith("s:")) { doc = await fetchDoc(NEWR.tpl.slice(2)); delete doc.id; doc.kind = "report"; doc.template_for = ""; doc.brand = NEWR.brand; doc.pages.forEach(p => p.elements.forEach(e => e.id = uid())); }
-      else { doc = newDoc({ brand: NEWR.brand }); if (NEWR.tpl.startsWith("b:")) applyBuiltin(doc, NEWR.tpl.slice(2)); }
+      else { doc = newDoc({ brand: NEWR.brand }); if (isPaidList()) doc.type = "paid"; if (NEWR.tpl.startsWith("b:")) applyBuiltin(doc, NEWR.tpl.slice(2)); }
+      if (isPaidList()) doc.type = "paid";
       doc.client = NEWR.client || (b2 ? b2.name : ""); doc.compare = NEWR.compare;
       doc.period = NEWR.preset === "custom" ? { preset: "custom", from: NEWR.from, to: NEWR.to } : { preset: NEWR.preset };
-      doc.name = NEWR.name.trim() || `${b2 ? b2.name + " – " : ""}${NEWR.tpl.startsWith("b:") ? TEMPLATE_LIST.find(x => "b:" + x[0] === NEWR.tpl)[1] : NEWR.tpl.startsWith("s:") ? doc.name : "Social Media Report"}`;
+      doc.name = NEWR.name.trim() || `${b2 ? b2.name + " – " : ""}${NEWR.tpl.startsWith("b:") ? tplList().find(x => "b:" + x[0] === NEWR.tpl)[1] : NEWR.tpl.startsWith("s:") ? doc.name : isPaidList() ? "Paid Media Report" : "Social Media Report"}`;
       const j = await putDoc("new", doc); doc.id = j.id; LIST.items = null;
       openDoc(doc, j.id); ST.savedAt = Date.now();
       Object.assign(NEWR, { tpl: "", name: "", client: "" });
@@ -2035,6 +2256,7 @@ function onField(ev, final) {
   if (act === "fieldsel" && final && v) { insertFieldAtCaret(v); t.value = ""; }
   if (act === "ratio" && final) { const e = selEls()[0]; e.props.ratio = v; if (v !== "free") { const [a, b] = v.split(":").map(Number); e.h = Math.round(e.w * b / a); } commit("ratio"); renderStage(); renderRight(); }
   if (act === "ytpick" && final && v) { const e = selEls()[0]; e.props.url = "https://www.youtube.com/watch?v=" + v; e.props.thumb = ""; e.props.title = t.options[t.selectedIndex].text; commit("video"); renderStage(); renderRight(); }
+  if (act === "pmetric" && final) { const e = selEls()[0]; e.props.cfg.pmetrics = $qa('[data-act="pmetric"]:checked', $q("#rb-right")).map(x => x.value); commit("metrics"); renderStage(); }
   if (act === "tmetric" && final) { const e = selEls()[0]; e.props.cfg.metrics = $qa('[data-act="tmetric"]:checked', $q("#rb-right")).map(x => x.value); commit("columns"); renderStage(); }
   if (act === "wperiod" && final) { const e = selEls()[0]; e.props.cfg.period = v === "report" ? null : v === "custom" ? { preset: "custom", from: rbPeriod(doc).from, to: rbPeriod(doc).to } : { preset: v }; commit("period"); renderStage(); renderRight(); }
   if ((act === "wfrom" || act === "wto") && final) { const e = selEls()[0], p = e.props.cfg.period; p[act === "wfrom" ? "from" : "to"] = v; commit("period"); renderStage(); }

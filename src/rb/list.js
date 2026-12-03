@@ -1,5 +1,9 @@
 /* ===== Routing, reports library, step 1 (select data) and editor wiring ===== */
-const LIST = { items: null, tab: "reports", brand: "", err: "" };
+const LIST = { items: null, tab: "reports", brand: "", err: "", type: "social" };
+const isPaidList = () => LIST.type === "paid";
+const libHash = () => isPaidList() ? "#builder-paid" : "#builder", newHash = () => isPaidList() ? "#builder-newpaid" : "#builder-new";
+const tplList = () => isPaidList() ? PAID_TEMPLATE_LIST : TEMPLATE_LIST;
+const ofType = i => (i.type === "paid") === isPaidList();
 async function loadList() {
   try { LIST.items = (await smaApi("/rb/reports")).items || []; LIST.err = ""; } catch (e) { LIST.err = e.message; LIST.items = LIST.items || []; }
 }
@@ -9,11 +13,12 @@ const stepsHTML = n => `<div class="rb-steps">${[["Select Data", 1], ["Build Rep
 let RSEQ = 0;
 async function rbRender(root) {
   const seq = ++RSEQ;
-  const h = location.hash.slice(1), m = h.match(/^builder-(new|r[0-9a-f]{10})(?:-(preview))?$/);
+  const h = location.hash.slice(1), m = h.match(/^builder-(new|newpaid|r[0-9a-f]{10})(?:-(preview))?$/);
+  if (!m || m[1].startsWith("new")) { LIST.type = h === "builder-paid" || h === "builder-newpaid" ? "paid" : "social"; RB_PAID = isPaidList(); try { renderBrandNav("builder"); } catch (e) {} }
   if (!SMA.brands) { root.innerHTML = `<p class="hint" style="padding:24px">Loading brands…</p>`; try { SMA.brands = (await smaApi("/brands")).brands; } catch (e) { root.innerHTML = `<p class="neg-c" style="padding:24px">${esc(e.message)}</p>`; return; } }
   if (ST && ST.rid && ST.dirty && (!m || m[1] !== ST.rid)) saveDoc();
   if (!m) return renderLibrary(root);
-  if (m[1] === "new") return renderStep1(root);
+  if (m[1].startsWith("new")) return renderStep1(root);
   if (!ST || ST.rid !== m[1]) {
     root.innerHTML = `<div class="rb-loading"><span class="rb-spin"></span>Opening report…</div>`;
     try { const d = await fetchDoc(m[1]); if (seq !== RSEQ) return; openDoc(d, m[1]); } catch (e) { root.innerHTML = `<div class="card" style="margin:24px"><p class="empty">${esc(e.message)}. <a href="#builder">Back to reports</a></p></div>`; return; }
@@ -25,25 +30,26 @@ function openDoc(d, rid) {
   ST = { doc: d, rid, page: 0, sel: [], zoom: 1, fit: true, grid: 8, snap: true, showGrid: false, hist: [], fut: [], dirty: false, editing: null, etab: "content", rtab: "page", ltab: "el", savedAt: d.updated ? Date.parse(d.updated) : null };
   d.assets = d.assets || []; d.theme = d.theme || { font: "Inter", accent: "#6739F5", ink: "#17132B" };
   ST.hist = [snapshot()]; fontsInDoc(d);
+  RB_PAID = isPaidDoc(d); LIST.type = RB_PAID ? "paid" : "social"; try { renderBrandNav("builder"); } catch (e) {}
   if (d.brand && typeof setCurBrand === "function" && SMA.brands.some(b => b.id === d.brand)) { try { setCurBrand(d.brand); renderBrandNav("builder"); } catch (e) {} }
 }
 
 /* ----- library: reports and templates ----- */
 async function renderLibrary(root) {
   root.className = "";
-  if (!LIST.items) { root.innerHTML = libHead() + `<div class="rb-loading"><span class="rb-spin"></span>Loading reports…</div>`; bindLibHead(root); await loadList(); if (current() !== "builder" || location.hash !== "#builder") return; }
-  const bf = LIST.brand, items = (LIST.items || []).filter(i => !bf || i.brand === bf || i.template_for === bf);
+  if (!LIST.items) { root.innerHTML = libHead() + `<div class="rb-loading"><span class="rb-spin"></span>Loading reports…</div>`; bindLibHead(root); await loadList(); if (current() !== "builder" || location.hash !== libHash()) return; }
+  const bf = LIST.brand, items = (LIST.items || []).filter(i => ofType(i) && (!bf || i.brand === bf || i.template_for === bf));
   const reports = items.filter(i => i.kind === "report"), tpls = items.filter(i => i.kind === "template");
   const row = i => `<tr><td><a href="#builder-${i.id}" class="rb-ln">${esc(i.name)}</a></td><td>${esc(brandName(i.brand) || "–")}</td><td>${esc(i.period || "–")}</td><td>${i.pages}</td><td>${relAgo(i.updated)}<div class="hint">${esc(i.updated_by || "")}</div></td>
     <td class="r" style="white-space:nowrap"><a class="btn" href="#builder-${i.id}">Open</a> <a class="btn" href="#builder-${i.id}-preview">Preview</a> <button type="button" class="btn" data-dupr="${i.id}">Duplicate</button> <button type="button" class="btn danger" data-delr="${i.id}">Delete</button></td></tr>`;
   root.innerHTML = libHead() + (LIST.err ? `<p class="neg-c">${esc(LIST.err)}</p>` : "") + `
-    <div class="rb-libtabs"><button type="button" data-ltabl="reports" class="${LIST.tab === "reports" ? "on" : ""}">Reports (${reports.length})</button><button type="button" data-ltabl="templates" class="${LIST.tab === "templates" ? "on" : ""}">Templates (${TEMPLATE_LIST.length + tpls.length})</button>
+    <div class="rb-libtabs"><button type="button" data-ltabl="reports" class="${LIST.tab === "reports" ? "on" : ""}">Reports (${reports.length})</button><button type="button" data-ltabl="templates" class="${LIST.tab === "templates" ? "on" : ""}">Templates (${tplList().length + tpls.length})</button>
       <span class="spacer"></span><select id="rb-lbrand" aria-label="Filter by brand"><option value="">All brands</option>${SMA.brands.map(b => opt(b.id, b.name, bf)).join("")}</select></div>
     ${LIST.tab === "reports" ? (reports.length ? `<div class="card"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Report</th><th>Brand</th><th>Period</th><th>Pages</th><th>Updated</th><th></th></tr></thead><tbody>${reports.map(row).join("")}</tbody></table></div></div>`
-      : `<div class="card"><div class="rb-empty-state">${icon("table", 40)}<h3>No custom reports${bf ? " for this brand" : ""} yet</h3><p>Pick a brand and period, start from a template or a blank page, and drag in analytics and your own content.</p><a class="btn primary" href="#builder-new">Create your first report</a></div></div>`)
-    : `<div class="rb-subh2">Sentimeter templates</div><div class="rb-tplgrid">${TEMPLATE_LIST.map(([k, n, d]) => `<div class="rb-tplcard"><div class="rb-tplic">${icon(k === "competitor" ? "competitor" : k === "sentiment" ? "sentiment" : k === "listening" ? "mentions" : k === "campaign" ? "tags" : "line", 26)}</div><b>${esc(n)}</b><span>${esc(d)}</span><a class="btn primary" href="#builder-new" data-usetpl="b:${k}">Use template</a></div>`).join("")}</div>
+      : `<div class="card"><div class="rb-empty-state">${icon("table", 40)}<h3>No ${isPaidList() ? "paid ads" : "custom"} reports${bf ? " for this brand" : ""} yet</h3><p>${isPaidList() ? "Pick a brand and period, start from a paid media template or a blank page, and drag in spend, results, campaigns and top ads from the brand's Meta ad accounts." : "Pick a brand and period, start from a template or a blank page, and drag in analytics and your own content."}</p><a class="btn primary" href="${newHash()}">Create your first report</a></div></div>`)
+    : `<div class="rb-subh2">Sentimeter templates</div><div class="rb-tplgrid">${tplList().map(([k, n, d]) => `<div class="rb-tplcard"><div class="rb-tplic">${icon(k.startsWith("paid_") ? (k === "paid_campaign" ? "table" : k === "paid_onepage" ? "kpi" : "bar") : k === "competitor" ? "competitor" : k === "sentiment" ? "sentiment" : k === "listening" ? "mentions" : k === "campaign" ? "tags" : "line", 26)}</div><b>${esc(n)}</b><span>${esc(d)}</span><a class="btn primary" href="${newHash()}" data-usetpl="b:${k}">Use template</a></div>`).join("")}</div>
       <div class="rb-subh2">Your templates</div>${tpls.length ? `<div class="card"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Template</th><th>For</th><th>Pages</th><th>Updated</th><th></th></tr></thead><tbody>${tpls.map(i => `<tr><td><b>${esc(i.name)}</b></td><td>${esc(brandName(i.template_for) || "All brands")}</td><td>${i.pages}</td><td>${relAgo(i.updated)}</td>
-        <td class="r" style="white-space:nowrap"><a class="btn primary" href="#builder-new" data-usetpl="s:${i.id}">Use</a> <a class="btn" href="#builder-${i.id}">Edit</a> <button type="button" class="btn" data-dupr="${i.id}">Duplicate</button> <button type="button" class="btn danger" data-delr="${i.id}">Delete</button></td></tr>`).join("")}</tbody></table></div></div>`
+        <td class="r" style="white-space:nowrap"><a class="btn primary" href="${newHash()}" data-usetpl="s:${i.id}">Use</a> <a class="btn" href="#builder-${i.id}">Edit</a> <button type="button" class="btn" data-dupr="${i.id}">Duplicate</button> <button type="button" class="btn danger" data-delr="${i.id}">Delete</button></td></tr>`).join("")}</tbody></table></div></div>`
       : `<p class="hint">Open any report and click <b>Save as Template</b> to reuse its layout, for every brand or for one client.</p>`}`}`;
   bindLibHead(root);
   root.onclick = async ev => {
@@ -55,7 +61,9 @@ async function renderLibrary(root) {
   };
   const lb = $q("#rb-lbrand"); if (lb) lb.onchange = e => { LIST.brand = e.target.value; renderLibrary(root); };
 }
-const libHead = () => `<div class="page-head"><div><h1>Custom Report Builder</h1><p class="sub">Build fully branded, multi-page reports with live analytics, your own text, images and videos, and export them as PDF, PPTX or images.</p></div><a class="btn primary" href="#builder-new" data-usetpl="">+ New report</a></div>`;
+const libHead = () => isPaidList()
+  ? `<div class="page-head"><div><h1>Paid Ads Report Builder</h1><p class="sub">Build branded paid media reports from each brand's Facebook and Instagram ad accounts: spend, reach, results, campaigns, placements and top ads, with your own commentary. Export as PDF, PPTX or images.</p></div><a class="btn primary" href="#builder-newpaid" data-usetpl="">+ New paid ads report</a></div>`
+  : `<div class="page-head"><div><h1>Custom Report Builder</h1><p class="sub">Build fully branded, multi-page reports with live analytics, your own text, images and videos, and export them as PDF, PPTX or images.</p></div><a class="btn primary" href="#builder-new" data-usetpl="">+ New report</a></div>`;
 function bindLibHead(root) { $qa("[data-usetpl]", root).forEach(a => a.addEventListener("click", () => NEWR.tpl = a.dataset.usetpl)); }
 
 /* ----- step 1: select data ----- */
@@ -65,23 +73,26 @@ async function renderStep1(root) {
   if (!LIST.items) await loadList();
   if (!NEWR.brand) NEWR.brand = (typeof curBrand === "function" && curBrand() ? curBrand().id : "") || (SMA.brands[0] || {}).id || "";
   const b = SMA.brands.find(x => x.id === NEWR.brand);
-  const saved = (LIST.items || []).filter(i => i.kind === "template" && (!i.template_for || i.template_for === NEWR.brand));
+  if (NEWR.tpl.startsWith("b:") && !tplList().some(x => "b:" + x[0] === NEWR.tpl)) NEWR.tpl = "";
+  const saved = (LIST.items || []).filter(i => i.kind === "template" && ofType(i) && (!i.template_for || i.template_for === NEWR.brand));
+  const pb = b && b.meta && !b.meta.can_read_ads && isPaidList();
   const [a, z] = presetRange(NEWR.preset, NEWR.from, NEWR.to);
   root.innerHTML = `<div class="rb-shell">${stepsHTML(1)}<div class="rb-s1">
     <div class="card"><div class="card-head"><h2>Client, brand and period</h2></div><div class="card-body rb-s1f">
       ${F("Brand", `<select id="n-brand">${SMA.brands.map(x => opt(x.id, x.name, NEWR.brand)).join("")}</select>`)}
       ${F("Client name", inTxt('id="n-client"', NEWR.client || (b ? b.name : ""), "Shown as {{client_name}}"))}
-      ${F("Report name", inTxt('id="n-name"', NEWR.name, (b ? b.name + " – " : "") + "Monthly Social Media Report"))}
+      ${pb ? `<p class="neg-c" style="margin:0;font-size:13px">${esc(b.name)} can't read ads yet: reconnect Facebook &amp; Instagram with ads access in <a href="#sma-${b.id}-settings">its Settings</a>. You can still build the report; the paid widgets fill in once it's connected.</p>` : ""}
+      ${F("Report name", inTxt('id="n-name"', NEWR.name, (b ? b.name + " – " : "") + (isPaidList() ? "Monthly Paid Media Report" : "Monthly Social Media Report")))}
       ${F("Reporting period", `<select id="n-preset">${PRESETS.map(([k, l]) => opt(k, l, NEWR.preset)).join("")}</select>`, rangeLabel(a, z))}
       ${NEWR.preset === "custom" ? `<div class="rb-2">${F("From", `<input type="date" id="n-from" value="${NEWR.from || a}">`)}${F("To", `<input type="date" id="n-to" value="${NEWR.to || z}">`)}</div>` : ""}
       ${F("Compare with", `<select id="n-cmp">${[["prev", "Previous period"], ["year", "Same period last year"], ["none", "No comparison"]].map(([k, l]) => opt(k, l, NEWR.compare)).join("")}</select>`)}
     </div></div>
     <div class="card"><div class="card-head"><h2>Start from</h2></div><div class="card-body"><div class="rb-starts">
       <label class="rb-start ${!NEWR.tpl ? "on" : ""}"><input type="radio" name="n-tpl" value="" ${!NEWR.tpl ? "checked" : ""}><b>Blank report</b><span>An empty A4 page with your header and footer.</span></label>
-      ${TEMPLATE_LIST.map(([k, n, d]) => `<label class="rb-start ${NEWR.tpl === "b:" + k ? "on" : ""}"><input type="radio" name="n-tpl" value="b:${k}" ${NEWR.tpl === "b:" + k ? "checked" : ""}><b>${esc(n)}</b><span>${esc(d)}</span></label>`).join("")}
+      ${tplList().map(([k, n, d]) => `<label class="rb-start ${NEWR.tpl === "b:" + k ? "on" : ""}"><input type="radio" name="n-tpl" value="b:${k}" ${NEWR.tpl === "b:" + k ? "checked" : ""}><b>${esc(n)}</b><span>${esc(d)}</span></label>`).join("")}
       ${saved.map(i => `<label class="rb-start ${NEWR.tpl === "s:" + i.id ? "on" : ""}"><input type="radio" name="n-tpl" value="s:${i.id}" ${NEWR.tpl === "s:" + i.id ? "checked" : ""}><b>${esc(i.name)}</b><span>Your template · ${i.pages} page${i.pages === 1 ? "" : "s"}${i.template_for ? " · " + esc(brandName(i.template_for)) : ""}</span></label>`).join("")}
     </div></div></div>
-    <div class="rb-s1a"><a class="btn" href="#builder">Cancel</a><span id="n-msg" class="hint"></span><button type="button" class="btn primary" id="n-go">Continue to Build Report →</button></div></div></div><div id="rb-toast" class="rb-toast"></div>`;
+    <div class="rb-s1a"><a class="btn" href="${libHash()}">Cancel</a><span id="n-msg" class="hint"></span><button type="button" class="btn primary" id="n-go">Continue to Build Report →</button></div></div></div><div id="rb-toast" class="rb-toast"></div>`;
   const keep = () => { NEWR.brand = $q("#n-brand").value; NEWR.client = $q("#n-client").value; NEWR.name = $q("#n-name").value; NEWR.compare = $q("#n-cmp").value; if ($q("#n-from")) { NEWR.from = $q("#n-from").value; NEWR.to = $q("#n-to").value; } const t = $q('input[name="n-tpl"]:checked'); NEWR.tpl = t ? t.value : ""; };
   $q("#n-brand").onchange = () => { keep(); NEWR.client = ""; renderStep1(root); };
   $q("#n-preset").onchange = e => { keep(); NEWR.preset = e.target.value; renderStep1(root); };
@@ -92,10 +103,11 @@ async function renderStep1(root) {
       const b2 = SMA.brands.find(x => x.id === NEWR.brand);
       let doc;
       if (NEWR.tpl.startsWith("s:")) { doc = await fetchDoc(NEWR.tpl.slice(2)); delete doc.id; doc.kind = "report"; doc.template_for = ""; doc.brand = NEWR.brand; doc.pages.forEach(p => p.elements.forEach(e => e.id = uid())); }
-      else { doc = newDoc({ brand: NEWR.brand }); if (NEWR.tpl.startsWith("b:")) applyBuiltin(doc, NEWR.tpl.slice(2)); }
+      else { doc = newDoc({ brand: NEWR.brand }); if (isPaidList()) doc.type = "paid"; if (NEWR.tpl.startsWith("b:")) applyBuiltin(doc, NEWR.tpl.slice(2)); }
+      if (isPaidList()) doc.type = "paid";
       doc.client = NEWR.client || (b2 ? b2.name : ""); doc.compare = NEWR.compare;
       doc.period = NEWR.preset === "custom" ? { preset: "custom", from: NEWR.from, to: NEWR.to } : { preset: NEWR.preset };
-      doc.name = NEWR.name.trim() || `${b2 ? b2.name + " – " : ""}${NEWR.tpl.startsWith("b:") ? TEMPLATE_LIST.find(x => "b:" + x[0] === NEWR.tpl)[1] : NEWR.tpl.startsWith("s:") ? doc.name : "Social Media Report"}`;
+      doc.name = NEWR.name.trim() || `${b2 ? b2.name + " – " : ""}${NEWR.tpl.startsWith("b:") ? tplList().find(x => "b:" + x[0] === NEWR.tpl)[1] : NEWR.tpl.startsWith("s:") ? doc.name : isPaidList() ? "Paid Media Report" : "Social Media Report"}`;
       const j = await putDoc("new", doc); doc.id = j.id; LIST.items = null;
       openDoc(doc, j.id); ST.savedAt = Date.now();
       Object.assign(NEWR, { tpl: "", name: "", client: "" });
@@ -278,6 +290,7 @@ function onField(ev, final) {
   if (act === "fieldsel" && final && v) { insertFieldAtCaret(v); t.value = ""; }
   if (act === "ratio" && final) { const e = selEls()[0]; e.props.ratio = v; if (v !== "free") { const [a, b] = v.split(":").map(Number); e.h = Math.round(e.w * b / a); } commit("ratio"); renderStage(); renderRight(); }
   if (act === "ytpick" && final && v) { const e = selEls()[0]; e.props.url = "https://www.youtube.com/watch?v=" + v; e.props.thumb = ""; e.props.title = t.options[t.selectedIndex].text; commit("video"); renderStage(); renderRight(); }
+  if (act === "pmetric" && final) { const e = selEls()[0]; e.props.cfg.pmetrics = $qa('[data-act="pmetric"]:checked', $q("#rb-right")).map(x => x.value); commit("metrics"); renderStage(); }
   if (act === "tmetric" && final) { const e = selEls()[0]; e.props.cfg.metrics = $qa('[data-act="tmetric"]:checked', $q("#rb-right")).map(x => x.value); commit("columns"); renderStage(); }
   if (act === "wperiod" && final) { const e = selEls()[0]; e.props.cfg.period = v === "report" ? null : v === "custom" ? { preset: "custom", from: rbPeriod(doc).from, to: rbPeriod(doc).to } : { preset: v }; commit("period"); renderStage(); renderRight(); }
   if ((act === "wfrom" || act === "wto") && final) { const e = selEls()[0], p = e.props.cfg.period; p[act === "wfrom" ? "from" : "to"] = v; commit("period"); renderStage(); }

@@ -214,6 +214,7 @@ def _thumbs(bid, tok, rows):
     """Ad thumbnails and the post each ad promotes (one request per 50 ads)."""
     by = {r["id"]: r for r in rows if r.get("id")}
     ids = list(by)[:300]
+    cached = 0
     for i in range(0, len(ids), 50):
         try:
             j = sma_meta.graph(bid, "", {"ids": ",".join(ids[i:i + 50]), "fields": "creative{thumbnail_url,effective_object_story_id,effective_instagram_media_id,instagram_permalink_url}"}, token=tok)
@@ -224,5 +225,8 @@ def _thumbs(bid, tok, rows):
             r = by.get(aid)
             if r is not None:
                 r["thumb"] = c.get("thumbnail_url") or ""
+                if r["thumb"] and cached < 60:   # keep a copy (Meta's image links expire, and reports need same-site images)
+                    cached += 1
+                    r["thumb_name"] = sma.cache_thumb(bid, "ad", aid, r["thumb"]) or ""
                 sid = c.get("effective_object_story_id") or ""
                 r["link"] = c.get("instagram_permalink_url") or (f"https://www.facebook.com/{sid}" if sid else "")

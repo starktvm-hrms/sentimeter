@@ -83,6 +83,7 @@ def save_report(rid, raw, user):
         sma._save(_dir(rid + ".json"), doc, 0o640)
         entry = {"id": rid, "name": name, "kind": kind, "brand": brand, "pages": len(doc["pages"]),
                  "period": (doc.get("period") or {}).get("label", ""), "template_for": str(doc.get("template_for") or "")[:40],
+                 "type": "paid" if doc.get("type") == "paid" else "social",
                  "updated": now, "updated_by": user, "created": doc["created"], "created_by": doc["created_by"]}
         items = [i for i in items if i["id"] != rid] + [entry]
         _save_index(items)
