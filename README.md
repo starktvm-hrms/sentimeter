@@ -149,7 +149,9 @@ The **Social Media Analytics** tab holds **brands**. Each brand has four section
 
 ### Date presets
 
-Every period picker offers the same presets: **Today, Yesterday, Last 7 days, Last 30 days, This month, Last month, Last 90 days, Last 365 days** and a **Custom range** (the Dashboard also keeps Last 14 days; Listening keeps Last 14 days and All time; the Custom Report Builder adds this/last quarter and this year). They are on the Dashboard, the Listening top bar (Sentiment Analysis, Listening & Mentions, Sentiment report), the platform reports, the report decks ("Date range report" next to weekly, monthly and quarterly, in the single-brand and group reports) and the Custom Report Builder. "This month" and "Last month" follow the calendar; platform statistics arrive a day or two late, so the most recent days can be empty.
+Every period picker offers the same presets: **Today, Yesterday, Last 7 days, Last 30 days, This month, Last month, Last 90 days, Last 365 days** and a **Custom range** (the Dashboard also keeps Last 14 days; Listening keeps Last 14 days and All time; the Custom Report Builder adds this/last quarter and this year). They are on the Dashboard, the Listening top bar (Sentiment Analysis, Listening & Mentions, Sentiment report), the platform reports, the report decks ("Date range report" next to weekly, monthly and quarterly, in the single-brand and group reports) the Custom Report Builder and **Competitor Analysis**. "This month" and "Last month" follow the calendar; platform statistics arrive a day or two late, so the most recent days can be empty.
+
+Competitor follower counts are collected once a month, so on Competitor Analysis a period maps onto those monthly counts: the table shows the latest count collected within the period, growth is measured against the last count from before the period starts (or the earliest one inside it), and the history and charts cover the months in between. Short periods such as Today or Last 7 days therefore compare the two latest monthly counts. The specific months are still listed below the presets.
 
 ### Promoted (paid) posts
 
