@@ -164,6 +164,16 @@ The **Content Calendar** shows everything that went live for the brand: posts pu
 - Tick or untick to set it yourself for any post on any platform; a hand-set tag overrides the platform's signal ("use platform signal" undoes it). Tags are stored per brand in `/var/lib/sentimeter/sma/<brand>/promoted.json` (`POST /api/sma/brands/<id>/promoted`).
 - **Leave out promoted posts** (monthly/weekly/quarterly report toolbar, group report toolbar, Custom Report Builder > Report settings) removes them from post lists, top posts and post-based figures. Page-level totals reported by the platforms (daily reach, impressions, followers) can't be split per post and still include paid activity.
 
+### Paid ads (Analytics > Paid ads)
+
+Read-only Facebook and Instagram ad results from the Meta Marketing API, the same figures as Ads Manager. It uses the brand's Meta connection: `ads_read` is part of it, so reconnect Facebook & Instagram once, signed in as someone who has access to the brand's ad account(s) in Meta Business Settings. Sentimeter never creates, edits or pauses ads.
+
+- **Ad accounts:** the first visit lists every ad account the connected person can see; tick the ones that belong to the brand (skipped when only one is visible). Stored on the brand record as `meta.ad_account_ids`; change it with the **Ad accounts** button.
+- **Period:** the usual date presets and custom range. Figures are fetched live for the chosen dates (in each ad account's time zone) and cached for 10 minutes; **Refresh** fetches again.
+- **What it shows:** amount spent, reach, impressions, frequency, link clicks, CTR, CPC and CPM; spend per day; impressions and reach per day; placements (Facebook, Instagram, Audience Network, Messenger); and a sortable table of campaigns, ad sets or ads (with thumbnails and links to the promoted post) with results and cost per result. Results follow each campaign's objective (for example landing page views for traffic, leads for lead campaigns, reach for awareness). **Copy table (CSV)** adds engagements, video plays, ThruPlays, leads, purchases and conversations.
+- Accounts in different currencies are shown side by side rather than added up; reach added across several ad accounts can count the same person twice.
+- API: `GET /api/sma/brands/<id>/ads?since=YYYY-MM-DD&until=YYYY-MM-DD&level=campaign|adset|ad[&fresh=1]`, `GET|PUT /api/sma/brands/<id>/ads/accounts` (`fetcher/sma_ads.py`).
+
 ### Custom Report Builder (Reports > Custom report)
 
 A drag-and-drop, multi-page report designer with live analytics. Flow: **1 Select Data** (brand, client name, reporting period, comparison, and start from a blank page, one of 7 Sentimeter templates or a saved template) → **2 Build Report** (the editor) → **3 Preview & Download** (desktop or mobile preview; PDF, PPTX, PNG, JPG).

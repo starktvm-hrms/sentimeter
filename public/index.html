@@ -634,6 +634,7 @@ textarea{width:100%;min-height:110px;resize:vertical;font:14px/1.55 var(--f-mono
 }
 /* Reports */
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.tiles.t4{grid-template-columns:repeat(4,minmax(0,1fr))}@media (max-width:760px){.tiles.t4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .tile{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:4px;min-width:0}
 .tile .big{font-family:var(--f-display);font-weight:700;font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .tbl-wrap{overflow-x:auto}
@@ -672,6 +673,7 @@ textarea{width:100%;min-height:110px;resize:vertical;font:14px/1.55 var(--f-mono
       <a href="#calendar" data-view="calendar" data-key="calendar"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="14" height="12.5" rx="2"/><path d="M3 8.5h14M7 2.5v4M13 2.5v4"/><path d="M6.5 11.5h1M9.5 11.5h1M12.5 11.5h1M6.5 14h1M9.5 14h1"/></svg>Content Calendar</a>
       <a href="#sma" data-view="sma" data-key="analytics" data-bhref="sma-{b}-platform"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16V11M8 16V7M12 16V9M16 16V4"/></svg>Analytics<svg class="chev" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 3l4 4-4 4"/></svg></a>
       <a href="#sma" data-view="sma" data-key="platreport" data-bhref="sma-{b}-report" class="nav-sub">Platform reports</a>
+      <a href="#sma" data-view="sma" data-key="paidads" data-bhref="sma-{b}-ads" class="nav-sub">Paid ads</a>
       <a href="#dashboard" data-view="dashboard" data-key="dashboard"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="7"/><path d="M7 11.5c.8 1.2 1.8 1.8 3 1.8s2.2-.6 3-1.8"/><path d="M7.5 8h.01M12.5 8h.01"/></svg>Sentiment Analysis</a>
       <a href="#competitors" data-view="competitors" data-key="competitors"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h8v4a4 4 0 0 1-8 0z"/><path d="M6 5H3.5v1a3 3 0 0 0 3 3M14 5h2.5v1a3 3 0 0 1-3 3M10 11.5V14M7 16.5h6M8 14h4"/></svg>Competitor Analysis</a>
       <a href="#mentions" data-view="mentions" data-key="mentions"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="1.8"/><path d="M6.5 6.5a5 5 0 0 0 0 7M13.5 6.5a5 5 0 0 1 0 7M4 4a8.5 8.5 0 0 0 0 12M16 4a8.5 8.5 0 0 1 0 12"/></svg>Listening &amp; Mentions</a>
@@ -1937,7 +1939,7 @@ async function smaApi(path,opts={}){
   if(r.status===401&&AUTH_MODE==="server"){AUTH=null;go("login");}
   if(!r.ok)throw new Error(j.error||("Server error "+r.status));return j;
 }
-function smaRoute(){const m=location.hash.slice(1).match(/^sma-(b[0-9a-f]{8})(?:-(platform|report|monthly|source|settings))?$/);return m?{bid:m[1],tab:m[2]||"platform"}:{bid:null};}
+function smaRoute(){const m=location.hash.slice(1).match(/^sma-(b[0-9a-f]{8})(?:-(platform|report|ads|monthly|source|settings))?$/);return m?{bid:m[1],tab:m[2]||"platform"}:{bid:null};}
 const pctf=x=>x==null?"–":(x*100).toFixed(x<.1?2:1)+"%";
 function smaMsg(s,bad){const el=$("sma-msg");if(el){el.textContent=s||"";el.className="hint"+(bad?" neg-c":"");}}
 /* ---------- Competitor Analysis (separate tab): monthly follower counts and growth ---------- */
@@ -2176,14 +2178,103 @@ function bindApps(){const box=$("apps-card");if(!box)return;
 function appLine(k,id,hasSec,mismatch,connectLabel){const I=APPS_INFO[k];const ok=id&&hasSec;
   return `<div class="app-line ${ok?"":"neg-c"}">${ok?`Uses the workspace ${esc(I.name)} app (${esc(I.idl)} ${esc(String(id).slice(0,8))}…).`:`The workspace ${esc(I.name)} app isn't set up yet.`} <a href="#sma">${ok?"Change it in Workspace › Platform apps":"Set it up in Workspace › Platform apps"}</a></div>
     ${mismatch?`<p class="neg-c" style="margin:0">This brand was connected with a different app. Click <b>${connectLabel}</b> once to move it to the workspace app.</p>`:""}`;}
+/* ---------- Paid ads (Meta Marketing API, read-only) ---------- */
+const ADS={rkey:30,level:"campaign",sort:"spend",dir:-1,data:{},err:{},busy:{},pick:false,accts:{}};
+const ADS_LV=[["campaign","Campaigns"],["adset","Ad sets"],["ad","Ads"]];
+const ADS_PLAT={facebook:"Facebook",instagram:"Instagram",audience_network:"Audience Network",messenger:"Messenger",threads:"Threads",other:"Other"};
+function adsMoney(v,cur,short){if(v==null||!isFinite(v))return "–";if(!cur)return (short?compact(v):Number(v).toLocaleString("en-IN",{maximumFractionDigits:2}));
+  try{return new Intl.NumberFormat("en-IN",{style:"currency",currency:cur,notation:short&&v>=1e5?"compact":"standard",maximumFractionDigits:short&&v>=100?0:2}).format(v);}catch(e){return cur+" "+Number(v).toFixed(2);}}
+function adsKey(b){const w=rangeWindow(ADS);return [b.id,w[0],w[w.length-1],ADS.level].join("|");}
+async function adsLoad(b,fresh){const k=adsKey(b),w=rangeWindow(ADS);if(ADS.busy[k])return;ADS.busy[k]=true;delete ADS.err[k];if(fresh)delete ADS.data[k];adsPaint(b);
+  try{ADS.data[k]=await smaApi(`/brands/${b.id}/ads?since=${w[0]}&until=${w[w.length-1]}&level=${ADS.level}${fresh?"&fresh=1":""}`);}catch(e){ADS.err[k]=e.message;}
+  delete ADS.busy[k];if(current()==="sma"&&smaRoute().tab==="ads"&&smaRoute().bid===b.id)adsPaint(b);}
+function smaAds(b){return `<div id="ads-root"></div>`;}
+function adsSum(rows,f){return rows.reduce((a,r)=>a+(+r[f]||0),0);}
+function adsPaint(b){const root=$("ads-root");if(!root)return;const mt=b.meta,k=adsKey(b),D=ADS.data[k],w=rangeWindow(ADS);
+  const bar=`<div class="toolbar no-print" style="margin-bottom:14px">${rangeCtl("ads",ADS)}
+    <div class="seg-sm" role="group" aria-label="Level">${ADS_LV.map(([v,l])=>`<button type="button" class="${ADS.level===v?"on":""}" aria-pressed="${ADS.level===v}" data-adlv="${v}">${l}</button>`).join("")}</div>
+    <button class="btn" type="button" id="ads-refresh" ${ADS.busy[k]?"disabled":""}>${ADS.busy[k]?"Loading…":"Refresh"}</button>
+    <button class="btn" type="button" id="ads-pick">Ad accounts</button>
+    <button class="btn" type="button" id="ads-csv" ${D&&D.rows&&D.rows.length?"":"disabled"}>Copy table (CSV)</button></div>
+    <textarea id="ads-out" class="input" hidden rows="4" style="width:100%;margin-bottom:10px"></textarea>`;
+  const card=t=>`<div class="card"><div class="card-body"><p class="empty" style="margin:0">${t}</p></div></div>`;
+  if(!mt.page_connected){root.innerHTML=card(`Connect Facebook &amp; Instagram for ${esc(b.name)} in <a href="#sma-${b.id}-settings">Settings</a> to read its Meta ad accounts.`);return;}
+  if(!mt.can_read_ads){root.innerHTML=card(`Sentimeter can't read ads for ${esc(b.name)} yet. In <a href="#sma-${b.id}-settings">Settings</a>, click <b>Reconnect Facebook &amp; Instagram</b> and allow ads access, signed in as someone who has access to the brand's ad account in Meta Business Settings. It's read-only: Sentimeter never creates or changes ads.`);return;}
+  let body="";
+  if(ADS.pick||(D&&D.need_choice))body=adsPicker(b,D&&D.need_choice?D:null);
+  else if(ADS.err[k])body=`<div class="card"><div class="card-body"><p class="neg-c" style="margin:0">${esc(ADS.err[k])}</p></div></div>`;
+  else if(!D)body=`<p class="hint">Loading ad results for ${esc(spanLabel(w[0],w[w.length-1]))}…</p>`;
+  else body=adsReport(b,D);
+  root.innerHTML=bar+body;adsBind(b);
+  if(!D&&!ADS.err[k]&&!ADS.busy[k]&&!ADS.pick)adsLoad(b);}
+function adsPicker(b,D){const A=ADS.accts[b.id];
+  if(!A&&!D){smaApi(`/brands/${b.id}/ads/accounts`).then(j=>{ADS.accts[b.id]=j;adsPaint(b);}).catch(e=>{ADS.accts[b.id]={error:e.message,accounts:[],selected:[]};adsPaint(b);});return `<p class="hint">Loading ad accounts…</p>`;}
+  const src=D||A;if(src.error)return `<div class="card"><div class="card-body"><p class="neg-c" style="margin:0">${esc(src.error)}</p></div></div>`;
+  const sel=new Set(src.selected||[]);
+  return `<div class="card"><div class="card-head"><h2>Which ad accounts belong to ${esc(b.name)}?</h2><span class="hint">${src.accounts.length} visible to the person who connected Facebook &amp; Instagram</span></div><div class="card-body">
+    ${src.accounts.length?`<div style="display:grid;gap:8px">${src.accounts.map(a=>`<label class="check" style="display:flex;gap:10px;align-items:center"><input type="checkbox" data-adacct="${esc(a.id)}" ${sel.has(a.id)?"checked":""}><span><b>${esc(a.name)}</b> <span class="hint">${esc(a.id)} · ${esc(a.currency||"")}${a.business?" · "+esc(a.business):""}${a.status&&a.status!=="Active"?" · "+esc(a.status):""}</span></span></label>`).join("")}</div>
+    <div class="toolbar" style="margin-top:14px"><button class="btn primary" type="button" id="ads-save">Save</button>${D?"":`<button class="btn" type="button" id="ads-cancel">Cancel</button>`}<span class="hint" id="ads-msg"></span></div>`
+    :`<p class="empty" style="margin:0">No ad accounts are shared with this person. Ask the ad account's owner to add them in Meta Business Settings › Ad accounts, then reconnect Facebook &amp; Instagram.</p>`}</div></div>`;}
+function adsReport(b,D){
+  const accts=D.accounts||[],curs=[...new Set(accts.map(a=>a.currency).filter(Boolean))],one=curs.length<=1,cur=curs[0]||"";
+  const errs=(D.errors||[]).length?`<p class="neg-c" style="font-size:13px">Couldn't read ${esc(D.errors.map(x=>x.replace(/: Meta: /,": ")).join("; "))}. The person who connected Facebook &amp; Instagram needs access to that ad account in Meta Business Settings.</p>`:"";
+  const withT=accts.filter(a=>a.totals);
+  if(!withT.length&&!(D.rows||[]).length)return errs+`<div class="card"><div class="card-body"><p class="empty" style="margin:0">No ad delivery in ${esc(spanLabel(D.since,D.until))} for ${accts.map(a=>esc(a.name)).join(", ")||"the chosen ad accounts"}.</p></div></div>`;
+  const T=k=>withT.reduce((s,a)=>s+(+a.totals[k]||0),0);
+  const sp=T("spend"),im=T("impressions"),rc=T("reach"),lc=T("link_clicks");
+  const res=(D.rows||[]).filter(r=>r.results!=null);
+  const tiles=[[one?"Amount spent":"Amount spent",one?adsMoney(sp,cur,true):withT.map(a=>adsMoney(a.totals.spend,a.currency,true)).join(" + ")],
+    ["Reach"+(withT.length>1?" *":""),compact(rc)],["Impressions",compact(im)],["Frequency",rc?(im/rc).toFixed(2):"–"],["Link clicks",compact(lc)],["CTR (link)",im?(lc/im*100).toFixed(2)+"%":"–"],
+    ["CPC (link)",one&&lc?adsMoney(sp/lc,cur):"–"],["CPM",one&&im?adsMoney(sp/im*1000,cur):"–"]];
+  const days=rangeWindow({rkey:"custom",rfrom:D.since,rto:D.until});
+  const dsum=f=>days.map(d=>Object.values(D.daily||{}).reduce((s,x)=>s+((x[d]||{})[f]||0),0));
+  const P={};Object.values(D.platforms||{}).forEach(m=>Object.entries(m).forEach(([p,v])=>{const o=P[p]=P[p]||{spend:0,impressions:0,reach:0,link_clicks:0};for(const f in o)o[f]+=v[f]||0;}));
+  const pl=Object.entries(P).sort((a,c)=>c[1].impressions-a[1].impressions),pTot=pl.reduce((s,[,v])=>s+v.impressions,0)||1;
+  const rows=[...(D.rows||[])].sort((a,c)=>{const x=a[ADS.sort],y=c[ADS.sort];if(typeof x==="string"||typeof y==="string")return ADS.dir*String(x||"").localeCompare(String(y||""));return ADS.dir*((x??-1)-(y??-1));});
+  const lvName={campaign:"Campaign",adset:"Ad set",ad:"Ad"}[D.level];
+  const cols=[["name",lvName,""],["objective","Objective",""],["results","Results","r"],["cost_per_result","Cost per result","r"],["spend","Amount spent","r"],["reach","Reach","r"],["impressions","Impressions","r"],["frequency","Frequency","r"],["link_clicks","Link clicks","r"],["ctr","CTR","r"],["cpc","CPC","r"],["cpm","CPM","r"]];
+  const cell=(r,c)=>{const v=r[c];switch(c){
+    case "name":return `<div style="display:flex;gap:10px;align-items:center;min-width:220px">${D.level==="ad"&&r.thumb?`<img src="${esc(r.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" style="width:40px;height:40px;object-fit:cover;border-radius:8px;flex:none">`:""}<div style="min-width:0"><div>${r.link?`<a class="name-link" href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">${esc(r.name||"")}</a>`:esc(r.name||"")}</div>${D.level!=="campaign"&&r.campaign?`<div class="hint" style="font-size:12px">${esc(r.campaign)}${D.level==="ad"&&r.adset?" › "+esc(r.adset):""}</div>`:""}${withT.length>1?`<div class="hint" style="font-size:12px">${esc((accts.find(a=>a.id===r.account)||{}).name||r.account)}</div>`:""}</div></div>`;
+    case "objective":return esc(v||"–");
+    case "results":return v==null?"–":`${fmtInt(Math.round(v))}<div class="hint" style="font-size:12px">${esc(r.result_type)}</div>`;
+    case "cost_per_result":case "spend":case "cpc":case "cpm":return adsMoney(v,r.currency);
+    case "frequency":return v==null?"–":(+v).toFixed(2);case "ctr":return v==null?"–":(+v).toFixed(2)+"%";
+    default:return v==null?"–":fmtInt(v);}};
+  return errs+`<div class="eyebrow">${esc(accts.map(a=>a.name).join(" · "))} · ${esc(spanLabel(D.since,D.until))}</div>
+    <div class="tiles t4">${tiles.map(([k,v])=>`<div class="tile"><div class="eyebrow">${k}</div><div class="big">${v}</div><div></div></div>`).join("")}</div>
+    <div class="grid2r">
+      <div class="card"><div class="card-head"><h2>Amount spent per day</h2>${one&&cur?`<span class="hint">${esc(cur)}</span>`:""}</div><div class="card-body"><div class="chart">${one?barChart(days.map(fmtDay),dsum("spend").map(v=>Math.round(v)),{days,every:Math.ceil(days.length/8),W:520,H:200}):`<p class="hint">The ad accounts use different currencies (${esc(curs.join(", "))}).</p>`}</div></div></div>
+      <div class="card"><div class="card-head"><h2>Impressions and reach per day</h2></div><div class="card-body"><div class="chart">${lineChart(days,[{label:"impressions",color:"var(--accent)",values:dsum("impressions")},{label:"reach",color:"var(--c2)",values:dsum("reach")}],{area:true,H:200})}</div></div></div>
+    </div>
+    ${pl.length?`<div class="card"><div class="card-head"><h2>Where the ads ran</h2><span class="hint">share of impressions</span></div><div class="card-body"><div class="bars">${pl.map(([p,v])=>`<div class="lbl">${esc(ADS_PLAT[p]||p)}</div><div class="track"><div style="width:${v.impressions/pTot*100}%;background:var(--accent)"></div></div><div class="num">${(v.impressions/pTot*100).toFixed(1)}%</div>`).join("")}</div>
+      <div class="tbl-wrap" style="margin-top:12px"><table class="tbl"><thead><tr><th>Placement</th><th class="r">Amount spent</th><th class="r">Reach</th><th class="r">Impressions</th><th class="r">Link clicks</th><th class="r">CTR</th></tr></thead><tbody>${pl.map(([p,v])=>`<tr><td>${esc(ADS_PLAT[p]||p)}</td><td class="r">${one?adsMoney(v.spend,cur):"–"}</td><td class="r">${fmtInt(v.reach)}</td><td class="r">${fmtInt(v.impressions)}</td><td class="r">${fmtInt(v.link_clicks)}</td><td class="r">${v.impressions?(v.link_clicks/v.impressions*100).toFixed(2)+"%":"–"}</td></tr>`).join("")}</tbody></table></div></div></div>`:""}
+    <div class="card"><div class="card-head"><h2>${{campaign:"Campaigns",adset:"Ad sets",ad:"Ads"}[D.level]}</h2><span class="hint">${rows.length} with delivery · click a heading to sort${res.length?" · results follow each campaign's objective":""}</span></div><div class="card-body"><div class="tbl-wrap">
+      ${rows.length?`<table class="tbl" id="ads-tbl"><thead><tr>${cols.map(([c,l,cl])=>`<th class="${cl}"><button type="button" data-adsort="${c}" style="font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit;background:none;border:0;padding:0;cursor:pointer;text-decoration:none">${l}${ADS.sort===c?(ADS.dir<0?" ↓":" ↑"):""}</button></th>`).join("")}</tr></thead>
+      <tbody>${rows.map(r=>`<tr>${cols.map(([c,,cl])=>`<td class="${cl}">${cell(r,c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`:`<p class="empty">No ${esc(lvName.toLowerCase())}s with delivery in this period.</p>`}</div></div></div>
+    <p class="hint">Figures come straight from Meta's Marketing API (the same numbers as Ads Manager, in each ad account's time zone) and are refreshed every 10 minutes at most. ${withT.length>1?"* Reach is added up across ad accounts, so people reached by more than one account are counted more than once. ":""}Today's figures are still coming in. Updated ${esc(relAgo(D.fetched_at))}.</p>`;}
+function adsBind(b){
+  bindRangeCtl("ads",ADS,()=>adsPaint(b));
+  document.querySelectorAll("#ads-root [data-adlv]").forEach(x=>x.onclick=()=>{ADS.level=x.dataset.adlv;adsPaint(b);});
+  document.querySelectorAll("#ads-root [data-adsort]").forEach(x=>x.onclick=()=>{const c=x.dataset.adsort;if(ADS.sort===c)ADS.dir=-ADS.dir;else{ADS.sort=c;ADS.dir=["name","objective"].includes(c)?1:-1;}adsPaint(b);});
+  if($("ads-refresh"))$("ads-refresh").onclick=()=>{ADS.pick=false;adsLoad(b,true);};
+  if($("ads-pick"))$("ads-pick").onclick=()=>{ADS.pick=!ADS.pick;delete ADS.accts[b.id];adsPaint(b);};
+  if($("ads-cancel"))$("ads-cancel").onclick=()=>{ADS.pick=false;adsPaint(b);};
+  if($("ads-save"))$("ads-save").onclick=async e=>{const ids=[...document.querySelectorAll("#ads-root [data-adacct]:checked")].map(x=>x.dataset.adacct);
+    if(!ids.length){$("ads-msg").textContent="Tick at least one ad account.";return;}e.currentTarget.disabled=true;
+    try{await smaApi(`/brands/${b.id}/ads/accounts`,{method:"PUT",body:JSON.stringify({ids})});ADS.pick=false;delete ADS.accts[b.id];
+      Object.keys(ADS.data).filter(k=>k.startsWith(b.id+"|")).forEach(k=>delete ADS.data[k]);adsPaint(b);}catch(er){$("ads-msg").textContent=er.message;$("ads-msg").className="neg-c";e.currentTarget.disabled=false;}};
+  if($("ads-csv"))$("ads-csv").onclick=e=>{const D=ADS.data[adsKey(b)];if(!D||!D.rows)return;const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;
+    const F=["account","campaign","adset","name","objective","result_type","results","cost_per_result","currency","spend","reach","impressions","frequency","clicks","link_clicks","ctr","cpc","cpm","landing_page_views","engagements","video_views","thruplays","leads","purchases","conversations"];
+    copyOutTo([["level","since","until"].concat(F).join(",")].concat(D.rows.map(r=>[D.level,D.since,D.until].concat(F.map(f=>{const v=r[f];return typeof v==="number"&&!Number.isInteger(v)?v.toFixed(4):q(v);})).join(","))).join("\n"),e.currentTarget,"Copy table (CSV)",$("ads-out"));};
+}
 function brandHead(b,tab){
-  const T=[["platform","Platform"],["report","Report"],["monthly","Report deck"],["source","Source"],["settings","Settings"]];
+  const T=[["platform","Platform"],["report","Report"],["ads","Paid ads"],["monthly","Report deck"],["source","Source"],["settings","Settings"]];
   return `<div class="crumbs no-print"><a href="#sma">Brands</a><span>/</span><span>${esc(b.name)}</span></div>
   <div class="page-head"><div><h1>${esc(b.name)}</h1><p class="sub">${[b.linkedin.org_name?"LinkedIn: "+esc(b.linkedin.org_name):"",b.meta.page_connected?"Facebook: "+esc(b.meta.page_name||""):"",b.meta.page_connected&&b.meta.ig_username?"Instagram: @"+esc(b.meta.ig_username):"",b.youtube.channel_id&&b.youtube.connected?"YouTube: "+esc(b.youtube.channel_title||""):""].filter(Boolean).join(" · ")||(APK.some(k=>apOn(b,k))?"Public data via Apify: "+APK.filter(k=>apOn(b,k)).map(k=>MRP[k].n).join(", "):"No platform connected yet")}${smaBusy(b)?" · syncing…":""}</p></div><span id="sma-msg" class="hint" role="status"></span></div>
   <nav class="sma-tabs" aria-label="Brand sections">${T.map(([k,n])=>`<a href="#sma-${b.id}-${k}" aria-current="${k===tab?"page":"false"}">${n}</a>`).join("")}</nav>`;
 }
 function renderBrand(root,b,tab){
-  const body=tab==="platform"?smaPlatform(b):tab==="report"?smaReport(b):tab==="monthly"?smaMonthly(b):tab==="source"?smaSource(b):smaSettings(b);
+  const body=tab==="platform"?smaPlatform(b):tab==="report"?smaReport(b):tab==="ads"?smaAds(b):tab==="monthly"?smaMonthly(b):tab==="source"?smaSource(b):smaSettings(b);
   root.classList.toggle("mr-mode",tab==="monthly");
   root.innerHTML=brandHead(b,tab)+body;
   bindBrand(b,tab);
@@ -3267,7 +3358,7 @@ function smaSettingsMeta(b){
   const mt=b.meta;const configured=mt.app_id&&mt.has_app_secret;
   return `<div class="card"><div class="card-head"><h2><span class="src" style="background:var(--c1);margin-right:4px">f</span><span class="src" style="background:var(--c5);margin-right:8px">IG</span>Facebook &amp; Instagram API integration</h2><span class="pill ${mt.page_connected?"pos":mt.connected?"neu":configured?"neu":"neg"}">${mt.page_connected?"Connected":mt.connected?"Choose a Page":configured?"Ready to connect":"Not set up"}</span></div><div class="card-body">
     ${appLine("meta",mt.app_id,mt.has_app_secret,mt.app_mismatch,"Reconnect Facebook & Instagram")}
-    ${mt.page_connected&&!mt.can_read_ads?`<p class="hint" style="margin:0"><b>Promoted posts:</b> reconnect once, as someone with access to the brand's ad account in Meta Business, to let Sentimeter read which Facebook and Instagram posts were boosted or used in ads (ads_read).</p>`:mt.can_read_ads?`<p class="hint" style="margin:0"><b>Promoted posts:</b> read from ${((SMA.meta[b.id]||{}).ad_accounts||[]).length||"the brand's"} ad account${(((SMA.meta[b.id]||{}).ad_accounts||[]).length)===1?"":"s"} on each sync.</p>`:""}
+    ${mt.page_connected&&!mt.can_read_ads?`<p class="hint" style="margin:0"><b>Promoted posts:</b> reconnect once, as someone with access to the brand's ad account in Meta Business, to let Sentimeter read which Facebook and Instagram posts were boosted or used in ads, and the brand's ad results on the Paid ads tab (ads_read).</p>`:mt.can_read_ads?`<p class="hint" style="margin:0"><b>Promoted posts:</b> read from ${((SMA.meta[b.id]||{}).ad_accounts||[]).length||"the brand's"} ad account${(((SMA.meta[b.id]||{}).ad_accounts||[]).length)===1?"":"s"} on each sync. Ad results: <a href="#sma-${b.id}-ads">Paid ads</a>.</p>`:""}
     <ol class="steps">
       <li>Make sure the brand's Instagram is a <b>Professional</b> account (Business or Creator) and is <b>linked to its Facebook Page</b>.</li>
       <li>Click <b>Connect Facebook &amp; Instagram</b>, sign in as someone who manages the Page (with a role on the workspace Meta app while it is in development mode), and choose the Page (and its business) when Facebook asks.</li>
@@ -3284,6 +3375,7 @@ function smaSettingsMeta(b){
   </div></div>`;
 }
 function bindBrand(b,tab){
+  if(tab==="ads")adsPaint(b);
   document.querySelectorAll("#sma-root [data-sync],#sma-root [data-sync-full]").forEach(btn=>btn.onclick=async()=>{
     try{await smaApi(`/brands/${b.id}/linkedin/sync`,{method:"POST",body:JSON.stringify({full:btn.hasAttribute("data-sync-full")})});smaMsg("Sync started.");setTimeout(smaRefresh,1500);}catch(e){smaMsg(e.message,true);}});
   document.querySelectorAll("#sma-root [data-sync-meta],#sma-root [data-sync-meta-full]").forEach(btn=>btn.onclick=async()=>{
@@ -3740,7 +3832,7 @@ function syncBrandFromHash(){const m=location.hash.match(/^#sma-(b[0-9a-f]{8})/)
 function ensureBrands(){if(AUTH_MODE!=="server"||!AUTH||SMA.brands||BRLOAD)return;BRLOAD=true;
   smaApi("/brands").then(j=>{SMA.brands=j.brands;BRLOAD=false;if(!CURB||!SMA.brands.some(b=>b.id===CURB)){if(SMA.brands[0])setCurBrand(SMA.brands[0].id);}else setCurBrand(CURB);render();}).catch(()=>{BRLOAD=false;});}
 function navKey(v){const h=location.hash.slice(1);if(v!=="sma")return v;if(h==="sma")return "allbrands";const m=h.match(/^sma-b[0-9a-f]{8}-(\w+)$/);
-  return !m?"analytics":m[1]==="monthly"?"deck":m[1]==="settings"?"brandset":m[1]==="report"?"platreport":"analytics";}
+  return !m?"analytics":m[1]==="monthly"?"deck":m[1]==="settings"?"brandset":m[1]==="report"?"platreport":m[1]==="ads"?"paidads":"analytics";}
 function renderBrandNav(v){ensureBrands();const b=curBrand(),sel=$("brand-switch");const bs=SMA.brands||[];
   sel.innerHTML=bs.length?bs.map(x=>`<option value="${x.id}" ${b&&x.id===b.id?"selected":""}>${esc(x.name)}</option>`).join(""):`<option value="">${AUTH_MODE==="server"?(BRLOAD?"Loading…":"No brands yet"):"Needs the server"}</option>`;
   sel.disabled=!bs.length;

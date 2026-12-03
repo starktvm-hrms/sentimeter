@@ -52,6 +52,7 @@ import sma_youtube  # noqa: E402  (Social Media Analytics: YouTube)
 import sma_extra  # noqa: E402  (report settings, X and competitors via Apify)
 import sma_x  # noqa: E402  (publishing to X)
 import sma_rb  # noqa: E402  (custom report builder)
+import sma_ads  # noqa: E402  (paid ads: Meta Marketing API, read-only)
 
 ENV_FILE = os.environ.get("SENTIMETER_ENV", "/etc/sentimeter.env")
 LOG_FILE = os.environ.get("SENTIMETER_LOG", "/var/log/sentimeter/fetch.log")
@@ -656,6 +657,23 @@ class H(BaseHTTPRequestHandler):
                     self.end_headers()
                     self.wfile.write(raw)
                     return True
+                return self.send(405, {"error": "Method not allowed"}) or True
+            ad = re.fullmatch(r"/api/sma/brands/(b[0-9a-f]{8})/ads(/accounts)?", path)
+            if ad:
+                bid = ad.group(1)
+                if not sma.get_brand(bid):
+                    return self.send(404, {"error": "Brand not found"}) or True
+                try:
+                    if ad.group(2) and m == "GET":
+                        return self.send(200, sma_ads.accounts(bid)) or True
+                    if ad.group(2) and m == "PUT":
+                        return self.send(200, {"selected": sma_ads.choose(bid, self.body().get("ids"), email)}) or True
+                    if not ad.group(2) and m == "GET":
+                        return self.send(200, sma_ads.insights(bid, q.get("since", ""), q.get("until", ""), q.get("level", "campaign"), q.get("fresh") == "1")) or True
+                except ValueError as e:
+                    return self.send(400, {"error": str(e)}) or True
+                except RuntimeError as e:
+                    return self.send(502, {"error": "Meta: " + str(e)[:300]}) or True
                 return self.send(405, {"error": "Method not allowed"}) or True
             mt = re.fullmatch(r"/api/sma/brands/(b[0-9a-f]{8})/meta(?:/(sync|page|disconnect))?", path)
             if mt:
