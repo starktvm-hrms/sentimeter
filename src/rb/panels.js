@@ -137,7 +137,7 @@ function widgetPanel(e) {
     offset: F("Start from post no.", inNum(ck("offset"), (+c.offset || 0) + 0, { min: 0, max: 2000 }), "0 = the first post. Follow-on pages set this for you."),
     combine: inChk(ck("combine"), c.combine, "Combine the same post shared on several platforms")
   };
-  Object.assign(fld, paidFieldHTML(c, ck));
+  Object.assign(fld, paidFieldHTML(c, ck, k));
   const more = k === "postlist" ? (() => { const n = postList(ST.doc, c).length, from = (+c.offset || 0) + (+c.limit || 9); return n > from ? `<div class="rb-box"><b>${n - from} more post${n - from === 1 ? "" : "s"}</b> in this period don't fit here.<button type="button" class="btn primary" data-act="postpages">Add pages for the rest</button><span class="rb-note">Adds pages after this one with the same layout, continuing the list.</span></div>` : `<p class="rb-note">All ${n} post${n === 1 ? "" : "s"} in this period are shown${(+c.offset || 0) ? " (with the earlier pages)" : ""}.</p>`; })() : "";
   return `${more}<div class="rb-grp">${F("Title", inTxt(ck("title"), c.title, W.label))}${k !== "kpi" ? inChk(ck("showTitle"), c.showTitle, "Show title") : ""}</div>
     <div class="rb-subh">Data</div>${widgetFields(k).filter(f => !(f === "platform" && k === "hashtags" && c.source !== "posts")).map(f => fld[f] || "").join("")}

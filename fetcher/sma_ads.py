@@ -211,6 +211,51 @@ def insights(bid, since, until, level="campaign", fresh=False):
     return out
 
 
+GEO = {"country": "country", "region": "region"}
+
+
+def geo(bid, since, until, level="campaign", dim="country", fresh=False):
+    """Country or region split for every campaign / ad set / ad, so the page can add up any selection.
+    Rows: {id, campaign_id, adset_id, key, spend, impressions, reach, link_clicks, engagements, results, result_type}."""
+    b, tok = _user_token(bid)
+    a, z = _day(since), _day(until)
+    if a > z:
+        raise ValueError("The start date is after the end date.")
+    if z > date.today() + timedelta(days=1):
+        z = date.today()
+    if (date.today() - a).days > 37 * 30:
+        raise ValueError("Meta keeps ad statistics for 37 months; choose a later start date.")
+    level = level if level in LEVELS else "campaign"
+    dim = dim if dim in GEO else "country"
+    ids = selected(b)
+    if not ids:
+        ids = accounts(bid)["selected"]
+        if not ids:
+            return {"need_choice": True}
+    key = ("geo", bid, tuple(ids), str(a), str(z), level, dim)
+    with LOCK:
+        hit = CACHE.get(key)
+    if hit and not fresh and time.time() - hit[0] < TTL:
+        return hit[1]
+    tr = json.dumps({"since": str(a), "until": str(z)})
+    idf, _ = LEVELS[level]
+    fields = f"{idf},campaign_id,objective,spend,impressions,reach,inline_link_clicks,actions" + (",adset_id" if level == "ad" else "")
+    out = {"since": str(a), "until": str(z), "level": level, "dim": dim, "rows": [], "errors": [], "fetched_at": sma.iso()}
+    for act in ids:
+        try:
+            for r in _get_all(bid, f"{act}/insights", {"level": level, "time_range": tr, "breakdowns": GEO[dim], "fields": fields, "limit": 500}, tok, cap=20000):
+                m, acts = _metrics(r)
+                res, rl = _result(r.get("objective"), acts, m["reach"])
+                out["rows"].append({"id": r.get(idf), "campaign_id": r.get("campaign_id", ""), "adset_id": r.get("adset_id") or (r.get(idf) if level == "adset" else ""),
+                                    "key": r.get(GEO[dim]) or "Unknown", "spend": m["spend"], "impressions": m["impressions"], "reach": m["reach"],
+                                    "link_clicks": m["link_clicks"], "engagements": m["engagements"], "results": res, "result_type": rl})
+        except RuntimeError as e:
+            out["errors"].append(f"{act}: {str(e)[:240]}")
+    with LOCK:
+        CACHE[key] = (time.time(), out)
+    return out
+
+
 CREATIVE = "thumbnail_url,image_url,video_id,body,title,object_type,effective_object_story_id,effective_instagram_media_id,instagram_permalink_url"
 
 

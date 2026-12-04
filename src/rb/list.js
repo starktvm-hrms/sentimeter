@@ -273,7 +273,7 @@ function onField(ev, final) {
     if (t.dataset.k.startsWith("props.font") && v) loadGoogleFont(v);
     if (t.dataset.k.startsWith("props.cfg")) { const e = els[0]; if (t.dataset.k === "props.cfg.brand") ensureData(doc).then(() => { renderStage(); renderNavSoon(); }); }
     renderStage(); renderNavSoon();
-    if (final) { commit("edit"); if (/cfg\.(mode|source|basis|period|brand|layout|offset|limit|paid|platform|combine|campaign)|ratio/.test(t.dataset.k)) renderRight(); }
+    if (final) { commit("edit"); if (/cfg\.(mode|source|basis|period|brand|layout|offset|limit|paid|platform|combine|campaign|plevel|adid|q|dim|gmetric)|ratio/.test(t.dataset.k)) renderRight(); }
     return;
   }
   if (t.dataset.pg) { setPath(curPage(), t.dataset.pg, v); renderStage(); renderNavSoon(); if (final) { commit("page"); if (t.dataset.pg === "orientation" && ST.fit) { ST.zoom = fitZoom(); renderStage(); } if (t.dataset.pg === "name") renderNav(); } return; }
@@ -291,6 +291,10 @@ function onField(ev, final) {
   if (act === "fieldsel" && final && v) { insertFieldAtCaret(v); t.value = ""; }
   if (act === "ratio" && final) { const e = selEls()[0]; e.props.ratio = v; if (v !== "free") { const [a, b] = v.split(":").map(Number); e.h = Math.round(e.w * b / a); } commit("ratio"); renderStage(); renderRight(); }
   if (act === "ytpick" && final && v) { const e = selEls()[0]; e.props.url = "https://www.youtube.com/watch?v=" + v; e.props.thumb = ""; e.props.title = t.options[t.selectedIndex].text; commit("video"); renderStage(); renderRight(); }
+  const multi = { pobj: "objs", pcamp: "camps", padset: "adsets", pcol: "cols" }[act];
+  if (multi && final) { const e = selEls()[0]; e.props.cfg[multi] = $qa(`[data-act="${act}"]:checked`, $q("#rb-right")).map(x => x.value);
+    if (act === "pcamp" && (e.props.cfg.adsets || []).length) e.props.cfg.adsets = [];
+    commit("filter"); renderStage(); renderNavSoon(); renderRight(); return; }
   if (act === "pmetric" && final) { const e = selEls()[0]; e.props.cfg.pmetrics = $qa('[data-act="pmetric"]:checked', $q("#rb-right")).map(x => x.value); commit("metrics"); renderStage(); }
   if (act === "tmetric" && final) { const e = selEls()[0]; e.props.cfg.metrics = $qa('[data-act="tmetric"]:checked', $q("#rb-right")).map(x => x.value); commit("columns"); renderStage(); }
   if (act === "wperiod" && final) { const e = selEls()[0]; e.props.cfg.period = v === "report" ? null : v === "custom" ? { preset: "custom", from: rbPeriod(doc).from, to: rbPeriod(doc).to } : { preset: v }; commit("period"); renderStage(); renderRight(); }
@@ -344,6 +348,7 @@ async function doAct(a, btn) {
     case "pgbg": return pickFile("image", async f => { toast("Uploading…", 30000); try { const r = await uploadFile(f); curPage().bgImage = r.src; commit("bg"); renderStage(); renderNavSoon(); renderRight(); toast("Background set"); } catch (e) { toast(e.message, 6000, true); } });
     case "pgbgclear": curPage().bgImage = ""; commit("bg"); renderStage(); renderNavSoon(); return renderRight();
     case "hfall": doc.pages.forEach(p => { p.header = "inherit"; p.footer = "inherit"; }); commit("hf"); renderStage(); renderNavSoon(); return renderRight();
+    case "pcolw0": { const e = selEls()[0]; if (e) { e.props.cfg.colw = {}; commit("columns"); renderStage(); renderRight(); } return; }
     case "postpages": {   // continue a Monthly posts list on new pages
       const e = selEls()[0]; if (!e || e.props.kind !== "postlist") return;
       const c = e.props.cfg, n = postList(doc, c).length, per = Math.max(1, +c.limit || 9);

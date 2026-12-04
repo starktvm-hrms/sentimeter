@@ -658,15 +658,17 @@ class H(BaseHTTPRequestHandler):
                     self.wfile.write(raw)
                     return True
                 return self.send(405, {"error": "Method not allowed"}) or True
-            ad = re.fullmatch(r"/api/sma/brands/(b[0-9a-f]{8})/ads(/accounts)?", path)
+            ad = re.fullmatch(r"/api/sma/brands/(b[0-9a-f]{8})/ads(/accounts|/geo)?", path)
             if ad:
                 bid = ad.group(1)
                 if not sma.get_brand(bid):
                     return self.send(404, {"error": "Brand not found"}) or True
                 try:
-                    if ad.group(2) and m == "GET":
+                    if ad.group(2) == "/geo" and m == "GET":
+                        return self.send(200, sma_ads.geo(bid, q.get("since", ""), q.get("until", ""), q.get("level", "campaign"), q.get("dim", "country"), q.get("fresh") == "1")) or True
+                    if ad.group(2) == "/accounts" and m == "GET":
                         return self.send(200, sma_ads.accounts(bid)) or True
-                    if ad.group(2) and m == "PUT":
+                    if ad.group(2) == "/accounts" and m == "PUT":
                         return self.send(200, {"selected": sma_ads.choose(bid, self.body().get("ids"), email)}) or True
                     if not ad.group(2) and m == "GET":
                         return self.send(200, sma_ads.insights(bid, q.get("since", ""), q.get("until", ""), q.get("level", "campaign"), q.get("fresh") == "1")) or True

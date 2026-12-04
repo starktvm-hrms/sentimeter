@@ -4,7 +4,8 @@ const PAID_WIDGETS = {
   paidsummary: { label: "Paid summary", ic: "table", w: 698, h: 210, cfg: { pmetrics: ["spend", "reach", "impressions", "link_clicks", "ctr", "cpc", "cpm", "freq"], cols: 4 } },
   paidtrend: { label: "Paid per day", ic: "bar", w: 460, h: 260, cfg: { pmetric: "spend", pchart: "bar" } },
   paidplace: { label: "Ad placements", ic: "donut", w: 340, h: 260, cfg: { pmetric: "impressions", pstyle: "donut" } },
-  paidtable: { label: "Campaign table", ic: "table", w: 698, h: 330, cfg: { plevel: "campaign", psort: "spend", limit: 10 } },
+  paidtable: { label: "Campaign table", ic: "table", w: 698, h: 330, cfg: { plevel: "campaign", psort: "spend", pdir: "desc", limit: 10, q: "", objs: [], camps: [], adsets: [], cols: ["results", "cost_per_result", "spend", "reach", "impressions", "engagements", "link_clicks", "ctr", "cpm"], colw: {}, total: true } },
+  paidgeo: { label: "Country / region split", ic: "geo", w: 698, h: 360, cfg: { dim: "country", gmetric: "spend", gstyle: "both", plevel: "campaign", limit: 10, q: "", objs: [], camps: [], adsets: [] } },
   paidtopads: { label: "Top ads", ic: "posts", w: 698, h: 330, cfg: { psort: "spend", limit: 3 } },
   paidpreview: { label: "Ad preview", ic: "image", w: 698, h: 560, cfg: { adid: "", psort: "spend", count: 2, offset: 0, showText: true, showStats: true } },
   paidresults: { label: "Results by objective", ic: "table", w: 698, h: 200, cfg: {} }
@@ -13,9 +14,22 @@ Object.assign(WIDGETS, PAID_WIDGETS);
 const PAID_GROUP = ["Paid ads", Object.keys(PAID_WIDGETS)];
 const PAID_METRICS = PAID_K.map(([k, l]) => [k, l]);
 const PAID_DAILY = [["spend", "Amount spent"], ["impressions", "Impressions"], ["reach", "Reach"], ["link_clicks", "Link clicks"]];
-const PAID_SORT = [["spend", "Amount spent"], ["results", "Results"], ["reach", "Reach"], ["impressions", "Impressions"], ["link_clicks", "Link clicks"], ["ctr", "CTR"]];
+const PAID_SORT = ADS_COLS.map(([c, l]) => [c, c === "name" ? "Name" : l]);
+const PAID_TCOLS = ADS_COLS.filter(([c]) => c !== "name");
+/* rows after a widget's search and filters, sorted (same rules as the Paid ads page) */
+function paidRowsOf(D, c, kind) {
+  let rows = D.rows || [];
+  const q = String(c.q || "").trim().toLowerCase();
+  if (q) rows = rows.filter(r => [r.name, r.campaign, r.adset].some(x => String(x || "").toLowerCase().includes(q)));
+  if ((c.objs || []).length) { const s = new Set(c.objs); rows = rows.filter(r => s.has(r.objective)); }
+  if ((c.camps || []).length) { const s = new Set(c.camps); rows = rows.filter(r => s.has(r.campaign_id || r.id)); }
+  if ((c.adsets || []).length && D.level === "ad") { const s = new Set(c.adsets); rows = rows.filter(r => s.has(r.adset_id)); }
+  const k = c.psort || "spend", dir = c.pdir === "asc" ? 1 : -1;
+  return [...rows].sort((a, b) => { const x = a[k], y = b[k]; if (typeof x === "string" || typeof y === "string") return dir * String(x || "").localeCompare(String(y || "")); return dir * ((x ?? -1) - (y ?? -1)); });
+}
+const paidFiltered = c => (c.objs || []).length + (c.camps || []).length + (c.adsets || []).length + (String(c.q || "").trim() ? 1 : 0);
 const isPaidW = k => !!PAID_WIDGETS[k];
-const paidLevel = (k, c) => k === "paidtopads" || k === "paidpreview" ? "ad" : k === "paidtable" ? (c.plevel || "campaign") : "campaign";
+const paidLevel = (k, c) => k === "paidtopads" || k === "paidpreview" ? "ad" : k === "paidtable" || k === "paidgeo" ? (c.plevel || "campaign") : "campaign";
 const isPaidDoc = doc => doc && doc.type === "paid";
 
 let PAID_RR = null;
@@ -24,7 +38,7 @@ function paidRerender() {
   PAID_RR = setTimeout(() => {
     if (!ST || current() !== "builder") return;
     if (ST.step === 3 && $q("#rb-prev")) renderPreview($q("#rb-prev"));
-    else if ($q("#rb-stage-host")) { renderStage(); renderNavSoon(); }
+    else if ($q("#rb-stage-host")) { renderStage(); renderNavSoon(); const e = selEls()[0]; if (e && e.type === "widget" && isPaidW(e.props.kind) && !$q("#rb-right").contains(document.activeElement)) renderRight(); }
   }, 80);
 }
 /* data for one widget: { msg } while loading / unavailable, otherwise { b, D, S, P } */
@@ -46,6 +60,13 @@ function paidPrevSum(doc, c, P) {
   const st = paidState(doc, c, "paidkpi", Q);
   return st.S || null;
 }
+const GEO_REQ = {};
+function paidGeoFetch(b, a, z, lv, dim) {
+  const k = [b.id, a, z, lv, dim].join("|");
+  if (ADS_GEO.data[k]) return Promise.resolve(ADS_GEO.data[k]);
+  return GEO_REQ[k] || (GEO_REQ[k] = smaApi(`/brands/${b.id}/ads/geo?since=${a}&until=${z}&level=${lv}&dim=${dim}`).then(j => { ADS_GEO.data[k] = j; return j; })
+    .catch(e => { ADS_GEO.err[k] = e.message; return null; }).finally(() => { delete GEO_REQ[k]; }));
+}
 async function paidEnsure(doc) {
   const jobs = [];
   doc.pages.forEach(p => p.elements.forEach(e => {
@@ -54,6 +75,7 @@ async function paidEnsure(doc) {
     if (!b || !b.meta || !b.meta.can_read_ads) return;
     const P = rbPeriod(doc, c.period);
     jobs.push(paidFetch(b, P.from, P.to, paidLevel(e.props.kind, c)));
+    if (e.props.kind === "paidgeo") jobs.push(paidGeoFetch(b, P.from, P.to, paidLevel("paidgeo", c), c.dim || "country"));
     if (e.props.kind === "paidkpi" || e.props.kind === "paidsummary") { const Q = prevP(doc, P); if (Q) jobs.push(paidFetch(b, Q.from, Q.to, "campaign")); }
   }));
   await Promise.all(jobs);
@@ -101,7 +123,7 @@ function paidBody(el, doc, c, w, h) {
     return `<table class="rbw-tbl rbw-ptbl"><thead><tr><th>Result</th><th>Campaigns</th><th>Results</th><th>Spent</th><th>Cost per result</th></tr></thead><tbody>${rs.map(([t, g]) => `<tr><td class="t">${esc(t)}</td><td>${g.n}</td><td>${fmtInt(Math.round(g.res))}</td><td>${g.mixed ? "–" : adsMoney(g.spend, g.cur)}</td><td>${g.mixed || !g.res ? "–" : adsMoney(g.spend / g.res, g.cur)}</td></tr>`).join("")}</tbody></table>`;
   }
   if (k === "paidpreview") {
-    const all = [...(D.rows || [])].sort((x, y) => (y[c.psort || "spend"] ?? -1) - (x[c.psort || "spend"] ?? -1));
+    const all = paidRowsOf(D, c, k);
     const ads = c.adid ? all.filter(r => r.id === c.adid) : all.slice(Math.max(0, +c.offset || 0), Math.max(0, +c.offset || 0) + clamp(+c.count || 1, 1, 4));
     if (!ads.length) return `<div class="rbc-empty">${c.adid ? "That ad had no delivery in this period" : "No ads with delivery in this period"}</div>`;
     return `<div class="rbw-adprev" style="--n:${ads.length}">${ads.map(r => { const im = paidImg(b, r); return `<div class="rbw-adp">
@@ -109,16 +131,27 @@ function paidBody(el, doc, c, w, h) {
       ${c.showText !== false ? `<div class="rbw-adtx"><b>${esc(r.title || r.name || "")}</b>${r.body ? `<p>${esc(r.body)}</p>` : ""}</div>` : ""}
       ${c.showStats !== false ? `<div class="rbw-ps"><span><b>${adsMoney(r.spend, r.currency, true)}</b> spent</span><span><b>${compact(r.reach || 0)}</b> reach</span><span><b>${r.ctr == null ? "–" : r.ctr.toFixed(2) + "%"}</b> CTR</span>${r.result_type && r.result_type !== "Reach" ? `<span><b>${r.results == null ? "–" : compact(r.results)}</b> ${esc(r.result_type.toLowerCase())}</span>` : ""}</div>` : ""}</div>`; }).join("")}</div>`;
   }
-  const sortK = c.psort || "spend";
-  const rows = [...(D.rows || [])].sort((x, y) => (y[sortK] ?? -1) - (x[sortK] ?? -1)).slice(0, clamp(+c.limit || 10, 1, 40));
-  if (!rows.length) return `<div class="rbc-empty">No ${k === "paidtopads" ? "ads" : "campaigns"} with delivery in this period</div>`;
+  if (k === "paidgeo") return paidGeoBody(doc, c, b, D, P, w, h, el);
+  const allRows = paidRowsOf(D, c, k), rows = allRows.slice(0, clamp(+c.limit || 10, 1, 60));
+  if (!rows.length) return `<div class="rbc-empty">No ${k === "paidtopads" ? "ads" : { campaign: "campaigns", adset: "ad sets", ad: "ads" }[D.level]} ${paidFiltered(c) ? "match this widget's filters" : "with delivery in this period"}</div>`;
   const multi = S.A.length > 1, acct = r => multi ? `<div class="rbw-sub">${esc((S.A.find(a => a.id === r.account) || {}).name || "")}</div>` : "";
   if (k === "paidtable") {
-    const lvN = { campaign: "Campaign", adset: "Ad set", ad: "Ad" }[c.plevel || "campaign"];
-    return `<table class="rbw-tbl rbw-ptbl"><thead><tr><th>${lvN}</th><th>Results</th><th>Cost / result</th><th>Spent</th><th>Reach</th><th>Impr.</th><th>Link clicks</th><th>CTR</th><th>CPM</th></tr></thead><tbody>${rows.map(r => `<tr>
-      <td class="t">${esc(r.name || "")}${c.plevel && c.plevel !== "campaign" && r.campaign ? `<div class="rbw-sub">${esc(r.campaign)}</div>` : ""}${acct(r)}</td>
-      <td>${r.results == null ? "–" : fmtInt(Math.round(r.results))}<div class="rbw-sub">${esc(r.result_type || "")}</div></td><td>${adsMoney(r.cost_per_result, r.currency)}</td><td>${adsMoney(r.spend, r.currency)}</td>
-      <td>${compact(r.reach || 0)}</td><td>${compact(r.impressions || 0)}</td><td>${compact(r.link_clicks || 0)}</td><td>${r.ctr == null ? "–" : r.ctr.toFixed(2) + "%"}</td><td>${adsMoney(r.cpm, r.currency)}</td></tr>`).join("")}</tbody></table>`;
+    const lvN = { campaign: "Campaign", adset: "Ad set", ad: "Ad" }[D.level];
+    const cols = [["name", lvN, ""], ...PAID_TCOLS.filter(([cc]) => (c.cols || WIDGETS.paidtable.cfg.cols).includes(cc)).map(([cc, l, cl]) => [cc, l, cl])];
+    const W = c.colw || {}, t = adsTotal(allRows);
+    const cell = (r, cc, tot) => { const v = r[cc]; switch (cc) {
+      case "name": return tot ? `<b>Total</b> · ${allRows.length} ${lvN.toLowerCase()}${allRows.length === 1 ? "" : "s"}${allRows.length > rows.length ? ` <span class="rbw-sub" style="display:inline">(${rows.length} shown)</span>` : ""}`
+        : `${esc(r.name || "")}${D.level !== "campaign" && r.campaign && (c.camps || []).length !== 1 ? `<div class="rbw-sub">${esc(r.campaign)}${D.level === "ad" && r.adset ? " › " + esc(r.adset) : ""}</div>` : D.level === "ad" && r.adset ? `<div class="rbw-sub">${esc(r.adset)}</div>` : ""}${multi && !tot ? acct(r) : ""}`;
+      case "objective": return tot ? "" : esc(v || "–");
+      case "results": return v == null ? (tot && r.result_type ? `<span class="rbw-sub">${esc(r.result_type)}</span>` : "–") : `${fmtInt(Math.round(v))}<div class="rbw-sub">${esc(r.result_type || "")}</div>`;
+      case "cost_per_result": case "spend": case "cpc": case "cpm": return adsMoney(v, r.currency);
+      case "frequency": return v == null ? "–" : (+v).toFixed(2); case "ctr": return v == null ? "–" : (+v).toFixed(2) + "%";
+      default: return v == null ? "–" : compact(v); } };
+    const hasW = Object.keys(W).length;
+    return `<table class="rbw-tbl rbw-ptbl" ${hasW ? `style="table-layout:fixed"` : ""}>${hasW ? `<colgroup>${cols.map(([cc]) => `<col style="${W[cc] ? `width:${W[cc]}px` : ""}">`).join("")}</colgroup>` : ""}
+      <thead><tr>${cols.map(([cc, l]) => `<th data-pcol="${cc}">${esc(l)}${c.psort === cc ? (c.pdir === "asc" ? " ↑" : " ↓") : ""}<span class="rbw-grip" data-pgrip="${cc}"></span></th>`).join("")}</tr></thead>
+      <tbody>${rows.map(r => `<tr>${cols.map(([cc]) => `<td class="${cc === "name" ? "t" : ""}">${cell(r, cc)}</td>`).join("")}</tr>`).join("")}</tbody>
+      ${c.total !== false ? `<tfoot><tr>${cols.map(([cc]) => `<td class="${cc === "name" ? "t" : ""}">${cell(t, cc, true)}</td>`).join("")}</tr></tfoot>` : ""}</table>`;
   }
   /* top ads */
   const n = rows.length, wide = w / n > 150 && n <= 4;
@@ -127,17 +160,55 @@ function paidBody(el, doc, c, w, h) {
     <div class="rbw-pt"><b>${esc((r.name || "").slice(0, 90))}</b>${r.campaign ? ` · ${esc(r.campaign.slice(0, 80))}` : ""}</div>
     <div class="rbw-ps"><span><b>${adsMoney(r.spend, r.currency, true)}</b> spent</span><span><b>${compact(r.reach || 0)}</b> reach</span>${r.result_type && r.result_type !== "Reach" ? `<span><b>${r.results == null ? "–" : compact(r.results)}</b> ${esc(r.result_type.toLowerCase())}</span>` : ""}</div></div></div>`; }).join("")}</div>`;
 }
+function paidGeoBody(doc, c, b, D, P, w, h, el) {
+  const dim = c.dim || "country", lv = D.level, k = [b.id, P.from, P.to, lv, dim].join("|");
+  if (ADS_GEO.err[k]) return `<div class="rbc-empty">${esc(ADS_GEO.err[k])}</div>`;
+  const G = ADS_GEO.data[k];
+  if (!G) { paidGeoFetch(b, P.from, P.to, lv, dim).then(paidRerender); return `<div class="rbc-empty"><span class="rb-spin" style="width:14px;height:14px;margin-right:6px"></span>Loading the ${dim} split…</div>`; }
+  const rows = paidRowsOf(D, c, "paidgeo"), ag = adsGeoAgg(G, rows.map(r => r.id)), curs = [...new Set(rows.map(r => r.currency))], cur = curs.length === 1 ? curs[0] : "";
+  const types = new Set(); ag.forEach(o => o.types.forEach(t => types.add(t)));
+  const m = c.gmetric || "spend", resOK = types.size === 1;
+  if (m === "results" && !resOK) return `<div class="rbc-empty">${types.size ? "These rows mix result types: filter the widget to one objective" : "No results for this selection"}</div>`;
+  if (m === "spend" && !cur) return `<div class="rbc-empty">The selected rows use different currencies</div>`;
+  const val = o => m === "results" ? o.results : o[m];
+  const list = ag.filter(o => val(o) > 0).sort((x, y) => val(y) - val(x)), top = list.slice(0, clamp(+c.limit || 10, 1, 40)), tot = list.reduce((a, o) => a + val(o), 0) || 1;
+  if (!list.length) return `<div class="rbc-empty">No ${dim} data for this selection</div>`;
+  const name = o => dim === "country" ? countryName(o.key) : o.key, mLabel = m === "results" ? [...types][0] : (ADS_GEO_M.find(x => x[0] === m) || [m, m])[1];
+  const style = c.gstyle || "both";
+  const table = `<table class="rbw-tbl rbw-ptbl"><thead><tr><th>${dim === "country" ? "Country" : "Region"}</th><th>${esc(mLabel)}</th><th>Share</th>${m !== "spend" && cur ? "<th>Spent</th>" : ""}${m !== "impressions" ? "<th>Impr.</th>" : ""}${m !== "link_clicks" ? "<th>Link clicks</th>" : ""}</tr></thead>
+    <tbody>${top.map(o => `<tr><td class="t">${esc(name(o))}</td><td>${m === "spend" ? adsMoney(o.spend, cur, true) : compact(Math.round(val(o)))}</td><td>${(val(o) / tot * 100).toFixed(1)}%</td>${m !== "spend" && cur ? `<td>${adsMoney(o.spend, cur, true)}</td>` : ""}${m !== "impressions" ? `<td>${compact(o.impressions)}</td>` : ""}${m !== "link_clicks" ? `<td>${compact(o.link_clicks)}</td>` : ""}</tr>`).join("")}</tbody></table>`;
+  const bh = style === "both" ? Math.max(90, Math.min(h * .5, 24 * top.length + 30)) : h;
+  const chart = svgBars({ w, h: bh, labels: top.map(name), series: [{ name: mLabel, values: top.map(o => Math.round(val(o) * 100) / 100), color: doc.theme.accent }], horizontal: true, values: true, legend: false });
+  return style === "table" ? table : style === "bars" ? chart : chart + `<div style="margin-top:8px">${table}</div>`;
+}
 function paidFields(k) {
   const per = ["period"], brand = ["brand"];
   return ({
     paidkpi: [...brand, "pmetric", ...per, "label"], paidsummary: [...brand, "pmetrics", "pcols", ...per],
     paidtrend: [...brand, "pdaily", "pchart", ...per], paidplace: [...brand, "pplace", "pstyle", ...per],
-    paidtable: [...brand, "plevel", "psort", "limit", ...per], paidtopads: [...brand, "psort", "limit", ...per], paidresults: [...brand, ...per],
-    paidpreview: [...brand, "padid", "psort", "pcount", "poffset", "ptext", "pstats", ...per]
+    paidtable: [...brand, "plevel", "pq", "pobjs", "pcamps", "padsets", "psort", "pdir", "limit", "ptcols", "ptotal", "pcolw0", ...per], paidtopads: [...brand, "pq", "pobjs", "pcamps", "psort", "pdir", "limit", ...per], paidresults: [...brand, ...per],
+    paidpreview: [...brand, "padid", "pq", "pobjs", "pcamps", "psort", "pdir", "pcount", "poffset", "ptext", "pstats", ...per],
+    paidgeo: [...brand, "pdim", "pgm", "pgstyle", "plevel", "pq", "pobjs", "pcamps", "padsets", "limit", ...per]
   })[k] || brand;
 }
-function paidFieldHTML(c, ck) {
+function paidFieldHTML(c, ck, k) {
+  const st = k && isPaidW(k) ? paidState(ST.doc, c, k) : {}, D = st.D;
+  const chk = (act, list, sel, empty) => `<div class="rb-chks" style="max-height:170px;overflow:auto">${list.length ? list.map(([v, l]) => `<label class="rb-chk" title="${esc(l)}"><input type="checkbox" data-act="${act}" value="${esc(v)}" ${(sel || []).includes(v) ? "checked" : ""}> ${esc(l)}</label>`).join("") : `<span class="rb-note">${empty}</span>`}</div>`;
+  const camps = D ? adsCampList(D) : [], adsets = D && D.level === "ad" ? [...new Map(D.rows.filter(r => r.adset_id && (!(c.camps || []).length || c.camps.includes(r.campaign_id))).map(r => [r.adset_id, r.adset || r.adset_id]))] : [];
+  const objs = D ? [...new Set(D.rows.map(r => r.objective).filter(Boolean))].sort().map(o => [o, o]) : [];
+  const none = D ? "None in this period" : esc(st.msg || "Loading…");
   return {
+    pq: F("Search", inTxt(ck("q"), c.q, "Name contains…"), "Only rows whose name (or campaign / ad set name) contains this."),
+    pobjs: `<div class="rb-f"><span>Objectives${(c.objs || []).length ? ` (${c.objs.length})` : ""}</span>${chk("pobj", objs, c.objs, none)}</div>`,
+    pcamps: `<div class="rb-f"><span>Campaigns${(c.camps || []).length ? ` (${c.camps.length})` : ""}</span>${chk("pcamp", camps, c.camps, none)}<em>Nothing ticked = all. ${k === "paidtable" ? "With Rows set to Ad sets or Ads this shows the ad sets / ads of the ticked campaigns." : ""}</em></div>`,
+    padsets: (c.plevel || "campaign") === "ad" ? `<div class="rb-f"><span>Ad sets${(c.adsets || []).length ? ` (${c.adsets.length})` : ""}</span>${chk("padset", adsets, c.adsets, none)}</div>` : "",
+    pdir: F("Order", inSel(ck("pdir"), [["desc", "Highest first (Z–A)"], ["asc", "Lowest first (A–Z)"]], c.pdir || "desc")),
+    ptcols: `<div class="rb-f"><span>Columns</span>${chk("pcol", PAID_TCOLS.map(([v, l]) => [v, l]), c.cols || WIDGETS.paidtable.cfg.cols, "")}</div>`,
+    ptotal: inChk(ck("total"), c.total !== false, "Total row (adds up the filtered rows)"),
+    pcolw0: `<div class="rb-f"><span>Column widths</span><button type="button" class="btn" data-act="pcolw0" ${Object.keys(c.colw || {}).length ? "" : "disabled"}>Reset widths</button><em>Drag the right edge of a heading on the page to resize a column.</em></div>`,
+    pdim: F("Split by", inSel(ck("dim"), [["country", "Country"], ["region", "Region (state / province)"]], c.dim)),
+    pgm: F("Metric", inSel(ck("gmetric"), ADS_GEO_M, c.gmetric)),
+    pgstyle: F("Show as", inSel(ck("gstyle"), [["both", "Bars and table"], ["bars", "Bars"], ["table", "Table"]], c.gstyle)),
     pmetric: F("Metric", inSel(ck("pmetric"), PAID_METRICS, c.pmetric)),
     pdaily: F("Metric", inSel(ck("pmetric"), PAID_DAILY, c.pmetric)),
     pplace: F("Split by", inSel(ck("pmetric"), [["impressions", "Impressions"], ["reach", "Reach"], ["spend", "Amount spent"], ["link_clicks", "Link clicks"]], c.pmetric)),
@@ -215,3 +286,23 @@ function paidTemplates(doc) {
 const PAID_TEMPLATE_LIST = [["paid_monthly", "Monthly Paid Media Report", "Cover, summary with spend and placements, campaigns, ad sets and top ads."],
   ["paid_campaign", "Paid Campaign Report", "Campaign results, daily link clicks, every ad and the best creatives."],
   ["paid_onepage", "Paid Ads Snapshot", "One page: key numbers, daily spend, placements and campaigns."]];
+/* drag a Campaign table heading's right edge on the page to set that column's width (saved in the widget) */
+if (!window.__rbPaidGrip) {
+  window.__rbPaidGrip = true;
+  document.addEventListener("pointerdown", ev => {
+    const g = ev.target.closest && ev.target.closest(".rbw-grip");
+    if (!g || !g.closest("#rb-stage-host .m-edit") || !ST || !ST.doc) return;
+    const host = g.closest("[data-id]"), e = host && curPage().elements.find(x => x.id === host.dataset.id);
+    if (!e || e.locked) return;
+    ev.preventDefault(); ev.stopPropagation();
+    const th = g.parentElement, tbl = th.closest("table"), z = ST.zoom || 1, x0 = ev.clientX, col = g.dataset.pgrip;
+    const ths = [...th.parentElement.children], cur = {};
+    ths.forEach(t => cur[t.dataset.pcol] = Math.round(t.getBoundingClientRect().width / z));
+    tbl.style.tableLayout = "fixed"; ths.forEach(t => t.style.width = cur[t.dataset.pcol] + "px");
+    const w0 = cur[col]; let w = w0;
+    const move = m => { w = Math.max(36, Math.round(w0 + (m.clientX - x0) / z)); th.style.width = w + "px"; };
+    const up = () => { document.removeEventListener("pointermove", move, true); document.removeEventListener("pointerup", up, true);
+      e.props.cfg.colw = Object.assign(cur, { [col]: w }); commit("columns"); renderStage(); renderRight(); };
+    document.addEventListener("pointermove", move, true); document.addEventListener("pointerup", up, true);
+  }, true);
+}

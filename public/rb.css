@@ -242,3 +242,6 @@
 .rbw-adtx{padding:10px 12px 0;font-size:11.5px;color:#3D3856;flex:none}.rbw-adtx b{display:block;font-size:13px;color:#17132B;margin-bottom:3px}
 .rbw-adtx p{margin:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;line-height:1.4}
 .rbw-adp .rbw-ps{padding:8px 12px 10px;flex:none;flex-wrap:wrap;gap:4px 12px}
+.rbw-ptbl th{position:relative}.rbw-grip{position:absolute;top:0;right:-6px;bottom:0;width:12px;cursor:col-resize;display:none;z-index:2}
+.m-edit .rbw-grip{display:block}.m-edit .rbw-grip:hover{background:rgba(103,57,245,.35)}
+.rbw-ptbl tfoot td{background:#F4F2FB}

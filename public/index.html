@@ -2279,6 +2279,8 @@ function adsRows(D){const dr=ADS.drill||{},q=(ADS.q||"").trim().toLowerCase();le
   if(dr.campaign&&D.level!=="campaign")rows=rows.filter(r=>r.campaign_id===dr.campaign.id);
   if(dr.adset&&D.level==="ad")rows=rows.filter(r=>r.adset_id===dr.adset.id);
   if(q)rows=rows.filter(r=>[r.name,r.campaign,r.adset].some(x=>String(x||"").toLowerCase().includes(q)));
+  if((ADS.fObj||[]).length){const s=new Set(ADS.fObj);rows=rows.filter(r=>s.has(r.objective));}
+  if((ADS.fCamp||[]).length){const s=new Set(ADS.fCamp);rows=rows.filter(r=>s.has(r.campaign_id||r.id));}
   return [...rows].sort((a,c)=>{const x=a[ADS.sort],y=c[ADS.sort];if(typeof x==="string"||typeof y==="string")return ADS.dir*String(x||"").localeCompare(String(y||""));return ADS.dir*((x??-1)-(y??-1));});}
 function adsTotal(rows){const t={},S=f=>rows.reduce((a,r)=>a+(+r[f]||0),0);
   ["spend","reach","impressions","clicks","link_clicks","engagements","landing_page_views","video_views","thruplays","leads","conversations","purchases"].forEach(f=>t[f]=S(f));
@@ -2287,6 +2289,50 @@ function adsTotal(rows){const t={},S=f=>rows.reduce((a,r)=>a+(+r[f]||0),0);
   t.results=types.length===1?rows.reduce((a,r)=>a+(r.results||0),0):null;t.result_type=types.length===1?types[0]:types.length?"Mixed result types":"";
   t.cost_per_result=t.results&&t.spend!=null?t.spend/t.results:null;t.frequency=t.reach?t.impressions/t.reach:null;
   t.ctr=t.impressions?t.link_clicks/t.impressions*100:null;t.cpc=t.link_clicks&&t.spend!=null?t.spend/t.link_clicks:null;t.cpm=t.impressions&&t.spend!=null?t.spend/t.impressions*1000:null;return t;}
+/* filter (multi-select objectives / campaigns) and country / region split that follows the table's selection */
+function adsCampList(D){const m=new Map();(D.rows||[]).forEach(r=>{const id=r.campaign_id||r.id,n=D.level==="campaign"?r.name:r.campaign;if(id&&!m.has(id))m.set(id,n||id);});return [...m].sort((a,c)=>String(a[1]).localeCompare(String(c[1])));}
+function adsFilterOn(){return (ADS.fObj||[]).length+(ADS.fCamp||[]).length;}
+function adsFilterHTML(D){const objs=[...new Set((D.rows||[]).map(r=>r.objective).filter(Boolean))].sort(),camps=adsCampList(D),fo=new Set(ADS.fObj||[]),fc=new Set(ADS.fCamp||[]),n=adsFilterOn();
+  return `<details class="ads-colpick ads-filt" ${ADS.filtOpen?"open":""}><summary class="btn ${n?"primary":""}">Filter${n?` (${n})`:""}</summary><div class="ads-colpop" style="width:320px;max-height:430px;overflow:auto">
+    <b style="font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)">Objective</b>${objs.map(o=>`<label><input type="checkbox" data-fobj="${esc(o)}" ${fo.has(o)?"checked":""}> ${esc(o)}</label>`).join("")||`<span class="hint">–</span>`}
+    <b style="font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-top:8px">Campaigns</b>
+    <div class="toolbar" style="gap:6px"><button type="button" class="btn" data-fall="1" style="padding:4px 10px">Select all</button><button type="button" class="btn" data-fall="0" style="padding:4px 10px">Clear</button></div>
+    ${camps.map(([id,nm])=>`<label title="${esc(nm)}"><input type="checkbox" data-fcamp="${esc(id)}" ${fc.has(id)?"checked":""}> <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(nm)}</span></label>`).join("")}
+    <p class="hint" style="margin:6px 0 0;font-size:12px">Nothing ticked = everything. The totals and the country / region split follow what's ticked.</p></div></details>`;}
+const ADS_GEO_M=[["spend","Amount spent"],["impressions","Impressions"],["reach","Reach"],["link_clicks","Link clicks"],["engagements","Post engagements"],["results","Results"]];
+const ADS_GEO={data:{},err:{},busy:{}};
+let REGION_NAMES=null;const countryName=c=>{try{REGION_NAMES=REGION_NAMES||new Intl.DisplayNames(["en"],{type:"region"});return /^[A-Z]{2}$/.test(c)?REGION_NAMES.of(c):c;}catch(e){return c;}};
+function adsGeoKey(b,D,dim){return [b.id,D.since,D.until,D.level,dim].join("|");}
+function adsGeoLoad(b,D,dim,fresh){const k=adsGeoKey(b,D,dim);if(ADS_GEO.busy[k]||(!fresh&&(ADS_GEO.data[k]||ADS_GEO.err[k])))return;ADS_GEO.busy[k]=true;
+  smaApi(`/brands/${b.id}/ads/geo?since=${D.since}&until=${D.until}&level=${D.level}&dim=${dim}${fresh?"&fresh=1":""}`).then(j=>{ADS_GEO.data[k]=j;}).catch(e=>{ADS_GEO.err[k]=e.message;})
+    .finally(()=>{delete ADS_GEO.busy[k];if(current()==="sma"&&smaRoute().tab==="ads")adsGeoPaint(b);});}
+function adsGeoAgg(G,ids){const by={},sel=new Set(ids);(G.rows||[]).forEach(r=>{if(!sel.has(r.id))return;const o=by[r.key]=by[r.key]||{key:r.key,spend:0,impressions:0,reach:0,link_clicks:0,engagements:0,results:0,types:new Set()};
+  ["spend","impressions","reach","link_clicks","engagements"].forEach(f=>o[f]+=r[f]||0);if(r.results!=null){o.results+=r.results;o.types.add(r.result_type);}});return Object.values(by);}
+function adsGeoPaint(b){const box=$("ads-geo");if(!box)return;const D=ADS.data[adsKey(b)];if(!D||!D.rows)return;const dim=ADS.geoDim||"country",m=ADS.geoM||"spend",k=adsGeoKey(b,D,dim);
+  const head=`<div class="card-head" style="flex-wrap:wrap;gap:10px"><h2>${dim==="country"?"Countries":"Regions"}</h2><span class="hint" id="ads-geo-sub"></span>
+    <div class="toolbar" style="margin-left:auto;gap:8px"><div class="seg-sm" role="group" aria-label="Split by">${[["country","Country"],["region","Region"]].map(([v,l])=>`<button type="button" class="${dim===v?"on":""}" data-geodim="${v}">${l}</button>`).join("")}</div>
+    <select class="select" id="ads-geo-m" aria-label="Metric">${ADS_GEO_M.map(([v,l])=>`<option value="${v}" ${m===v?"selected":""}>${l}</option>`).join("")}</select></div></div>`;
+  const G=ADS_GEO.data[k];let body;
+  if(ADS_GEO.err[k])body=`<p class="neg-c" style="margin:0">${esc(ADS_GEO.err[k])}</p>`;
+  else if(!G){body=`<p class="hint" style="margin:0">Loading the ${dim} split…</p>`;adsGeoLoad(b,D,dim);}
+  else{const rows=adsRows(D),ag=adsGeoAgg(G,rows.map(r=>r.id)),curs=[...new Set(rows.map(r=>r.currency))],cur=curs.length===1?curs[0]:"";
+    const types=new Set();ag.forEach(o=>o.types.forEach(t=>types.add(t)));const resOK=types.size===1;
+    const val=o=>m==="results"?(resOK?o.results:null):m==="spend"&&!cur?null:o[m];
+    const list=ag.filter(o=>(val(o)||0)>0).sort((x,y)=>(val(y)||0)-(val(x)||0)),tot=list.reduce((a,o)=>a+(val(o)||0),0)||1;
+    const name=o=>dim==="country"?countryName(o.key):o.key;const top=list.slice(0,ADS.geoAll?500:15);
+    const fmt=v=>m==="spend"?adsMoney(v,cur,true):m==="results"?fmtInt(Math.round(v)):fmtInt(v);
+    body=m==="results"&&!resOK?`<p class="hint" style="margin:0">${types.size?"The selected rows mix result types ("+esc([...types].join(", "))+"). Filter to one objective to see results by "+dim+".":"No results reported for this selection."}</p>`
+      :m==="spend"&&!cur?`<p class="hint" style="margin:0">The selected rows use different currencies.</p>`
+      :!list.length?`<p class="hint" style="margin:0">No ${dim} data for this selection.</p>`
+      :`<div class="bars">${top.map(o=>`<div class="lbl" title="${esc(name(o))}">${esc(name(o))}</div><div class="track"><div style="width:${(val(o)/(val(list[0])||1)*100).toFixed(1)}%;background:var(--accent)"></div></div><div class="num">${(val(o)/tot*100).toFixed(1)}%</div>`).join("")}</div>
+       <div class="tbl-wrap" style="margin-top:12px"><table class="tbl"><thead><tr><th>${dim==="country"?"Country":"Region"}</th><th class="r">Amount spent</th><th class="r">Impressions</th><th class="r">Reach</th><th class="r">Link clicks</th><th class="r">CTR</th><th class="r">Post engagements</th>${resOK?`<th class="r">${esc([...types][0])}</th><th class="r">Cost per result</th>`:""}</tr></thead>
+       <tbody>${top.map(o=>`<tr><td>${esc(name(o))}</td><td class="r">${cur?adsMoney(o.spend,cur):"–"}</td><td class="r">${fmtInt(o.impressions)}</td><td class="r">${fmtInt(o.reach)}</td><td class="r">${fmtInt(o.link_clicks)}</td><td class="r">${o.impressions?(o.link_clicks/o.impressions*100).toFixed(2)+"%":"–"}</td><td class="r">${fmtInt(o.engagements)}</td>${resOK?`<td class="r">${fmtInt(Math.round(o.results))}</td><td class="r">${cur&&o.results?adsMoney(o.spend/o.results,cur):"–"}</td>`:""}</tr>`).join("")}</tbody></table></div>
+       ${list.length>15?`<button type="button" class="btn" id="ads-geo-all" style="margin-top:10px">${ADS.geoAll?"Show top 15":`Show all ${list.length}`}</button>`:""}`;
+    setTimeout(()=>{const s=$("ads-geo-sub");if(s)s.textContent=`${fmt(list.reduce((a,o)=>a+(val(o)||0),0))} ${(ADS_GEO_M.find(x=>x[0]===m)||[])[1].toLowerCase()} across ${list.length} ${dim==="country"?"countries":"regions"} · ${rows.length} ${D.level==="campaign"?"campaign":D.level==="adset"?"ad set":"ad"}${rows.length===1?"":"s"} selected`;});}
+  box.innerHTML=head+`<div class="card-body">${body}<p class="hint" style="margin:10px 0 0;font-size:12px">Follows the table: search, filter and drill-down change this split. Reach is added up across ${D.level==="campaign"?"campaigns":"rows"}, so people reached by more than one are counted more than once. Regions are as Meta reports them (states, provinces or emirates).</p></div>`;
+  box.querySelectorAll("[data-geodim]").forEach(x=>x.onclick=()=>{ADS.geoDim=x.dataset.geodim;ADS.geoAll=false;adsGeoPaint(b);});
+  const gm=$("ads-geo-m");if(gm)gm.onchange=e=>{ADS.geoM=e.target.value;adsGeoPaint(b);};
+  const ga=$("ads-geo-all");if(ga)ga.onclick=()=>{ADS.geoAll=!ADS.geoAll;adsGeoPaint(b);};}
 function adsTable(b,D,accts,multi){
   const dr=ADS.drill||{},lvl=D.level,lvName={campaign:"Campaign",adset:"Ad set",ad:"Ad"}[lvl],plural={campaign:"campaigns",adset:"ad sets",ad:"ads"}[lvl];
   const hide=new Set(adsPref("hide",ADS_DEF_HIDE)),W=Object.assign({},ADS_DEF_W,adsPref("w",{}));
@@ -2308,14 +2354,17 @@ function adsTable(b,D,accts,multi){
   const tw=cols.reduce((a,[c])=>a+W[c],0);
   return `<div class="card" id="ads-tcard"><div class="card-head" style="flex-wrap:wrap;gap:10px"><h2>${dr.adset&&lvl==="ad"?"Ads in this ad set":dr.campaign&&lvl==="adset"?"Ad sets in this campaign":dr.campaign&&lvl==="ad"?"Ads in this campaign":{campaign:"Campaigns",adset:"Ad sets",ad:"Ads"}[lvl]}</h2>
       <div class="toolbar" style="margin-left:auto;gap:8px"><input type="search" class="input" id="ads-q" placeholder="Search ${esc(plural)}…" value="${esc(ADS.q||"")}" aria-label="Search by name" style="width:240px;padding:7px 10px">
-      <details class="ads-colpick" ${ADS.colOpen?"open":""}><summary class="btn">Columns</summary><div class="ads-colpop">${ADS_COLS.filter(([c])=>c!=="name").map(([c,l])=>`<label><input type="checkbox" data-adcol="${c}" ${hide.has(c)?"":"checked"}> ${esc(l)}</label>`).join("")}
+      ${adsFilterHTML(D)}
+      <select class="select" id="ads-sort" aria-label="Sort by" style="padding:7px 10px">${ADS_COLS.map(([c,l])=>`<option value="${c}" ${ADS.sort===c?"selected":""}>Sort: ${c==="name"?lvName:l}</option>`).join("")}</select>
+      <button type="button" class="btn" id="ads-dir" title="Reverse the order" aria-label="Sort direction" style="padding:7px 11px">${ADS.dir<0?"↓ High–low":"↑ Low–high"}</button>
+      <details class="ads-colpick ads-colsel" ${ADS.colOpen?"open":""}><summary class="btn">Columns</summary><div class="ads-colpop">${ADS_COLS.filter(([c])=>c!=="name").map(([c,l])=>`<label><input type="checkbox" data-adcol="${c}" ${hide.has(c)?"":"checked"}> ${esc(l)}</label>`).join("")}
         <div class="ads-colact"><button type="button" class="btn" data-adcolreset>Reset columns</button></div><p class="hint" style="margin:6px 0 0;font-size:12px">Drag a column's right edge to resize it; double-click the edge to reset.</p></div></details></div></div>
-    <div class="card-body">${crumbs}<p class="hint" style="margin:0 0 8px">${rows.length} of ${(D.rows||[]).length} ${plural} with delivery${ADS.q?` match "${esc(ADS.q)}"`:""}${next?` · click a name to see its ${next==="adset"?"ad sets":"ads"}`:""} · click a heading to sort · results follow each campaign's objective</p>
+    <div class="card-body">${crumbs}<p class="hint" style="margin:0 0 8px">${rows.length} of ${(D.rows||[]).length} ${plural} with delivery${ADS.q?` match "${esc(ADS.q)}"`:""}${adsFilterOn()?" (filtered)":""}${next?` · click a name to see its ${next==="adset"?"ad sets":"ads"}`:""} · click a heading to sort · results follow each campaign's objective</p>
       <div class="tbl-wrap">${rows.length?`<table class="tbl ads-tbl" id="ads-tbl" style="table-layout:fixed;width:${tw}px;min-width:100%"><colgroup>${cols.map(([c])=>`<col data-colw="${c}" style="width:${W[c]}px">`).join("")}</colgroup>
       <thead><tr>${cols.map(([c,l,cl])=>`<th class="${cl}"><button type="button" data-adsort="${c}" class="ads-sortb">${c==="name"?lvName:l}${ADS.sort===c?(ADS.dir<0?" ↓":" ↑"):""}</button><span class="ads-grip" data-grip="${c}" title="Drag to resize"></span></th>`).join("")}</tr></thead>
       <tbody>${rows.map(r=>`<tr>${cols.map(([c,,cl])=>`<td class="${cl}">${cell(r,c)}</td>`).join("")}</tr>`).join("")}</tbody>
       <tfoot><tr>${cols.map(([c,,cl])=>`<td class="${cl}">${cell({...t,currency:t.currency},c,true)}</td>`).join("")}</tr></tfoot></table>`
-      :`<p class="empty">No ${esc(plural)} ${ADS.q?`match "${esc(ADS.q)}"`:"with delivery in this period"}.</p>`}</div>
+      :`<p class="empty">No ${esc(plural)} ${ADS.q||adsFilterOn()?"match the search or filter":"with delivery in this period"}.</p>`}</div>
       ${rows.length&&multi?`<p class="hint" style="margin:8px 0 0;font-size:12px">Reach in the total row is added up across rows, so people reached by more than one ${lvName.toLowerCase()} are counted more than once.</p>`:rows.length>1?`<p class="hint" style="margin:8px 0 0;font-size:12px">Reach in the total row is the sum of the rows; people reached by more than one ${lvName.toLowerCase()} are counted more than once.</p>`:""}</div></div>`;}
 function adsTableBind(b){
   const D=ADS.data[adsKey(b)];
@@ -2325,7 +2374,14 @@ function adsTableBind(b){
     if(D.level==="campaign"){ADS.drill={campaign:{id:r.id,name:r.name}};ADS.level="adset";}else{ADS.drill={campaign:ADS.drill&&ADS.drill.campaign||{id:r.campaign_id,name:r.campaign},adset:{id:r.id,name:r.name}};ADS.level="ad";}
     adsPaint(b);const c=$("ads-tcard");if(c)c.scrollIntoView({block:"start",behavior:"smooth"});});
   document.querySelectorAll("#ads-root [data-crumb]").forEach(x=>x.onclick=()=>{if(x.dataset.crumb==="top"){ADS.drill={};ADS.level="campaign";}else{ADS.drill={campaign:ADS.drill.campaign};ADS.level="adset";}ADS.q="";adsPaint(b);});
-  const cp=document.querySelector("#ads-root .ads-colpick");if(cp)cp.ontoggle=()=>{ADS.colOpen=cp.open;};
+  const cp=document.querySelector("#ads-root .ads-colsel");if(cp)cp.ontoggle=()=>{ADS.colOpen=cp.open;};
+  const fp=document.querySelector("#ads-root .ads-filt");if(fp)fp.ontoggle=()=>{ADS.filtOpen=fp.open;};
+  document.querySelectorAll("#ads-root [data-fobj]").forEach(x=>x.onchange=()=>{ADS.fObj=[...document.querySelectorAll("#ads-root [data-fobj]:checked")].map(y=>y.dataset.fobj);adsPaint(b);});
+  document.querySelectorAll("#ads-root [data-fcamp]").forEach(x=>x.onchange=()=>{ADS.fCamp=[...document.querySelectorAll("#ads-root [data-fcamp]:checked")].map(y=>y.dataset.fcamp);adsPaint(b);});
+  document.querySelectorAll("#ads-root [data-fall]").forEach(x=>x.onclick=()=>{ADS.fCamp=x.dataset.fall==="1"?adsCampList(D).map(c=>c[0]):[];adsPaint(b);});
+  const so=$("ads-sort");if(so)so.onchange=e=>{ADS.sort=e.target.value;ADS.dir=["name","objective"].includes(ADS.sort)?1:-1;adsPaint(b);};
+  const di=$("ads-dir");if(di)di.onclick=()=>{ADS.dir=-ADS.dir;adsPaint(b);};
+  adsGeoPaint(b);
   document.querySelectorAll("#ads-root [data-adcol]").forEach(x=>x.onchange=()=>{const h=new Set(adsPref("hide",ADS_DEF_HIDE));if(x.checked)h.delete(x.dataset.adcol);else h.add(x.dataset.adcol);adsSave("hide",[...h]);adsPaint(b);});
   const rs=document.querySelector("#ads-root [data-adcolreset]");if(rs)rs.onclick=()=>{adsSave("hide",ADS_DEF_HIDE);adsSave("w",{});adsPaint(b);};
   document.querySelectorAll("#ads-root [data-grip]").forEach(g=>{
@@ -2360,6 +2416,7 @@ function adsReport(b,D){
     ${pl.length?`<div class="card"><div class="card-head"><h2>Where the ads ran</h2><span class="hint">share of impressions</span></div><div class="card-body"><div class="bars">${pl.map(([p,v])=>`<div class="lbl">${esc(ADS_PLAT[p]||p)}</div><div class="track"><div style="width:${v.impressions/pTot*100}%;background:var(--accent)"></div></div><div class="num">${(v.impressions/pTot*100).toFixed(1)}%</div>`).join("")}</div>
       <div class="tbl-wrap" style="margin-top:12px"><table class="tbl"><thead><tr><th>Placement</th><th class="r">Amount spent</th><th class="r">Reach</th><th class="r">Impressions</th><th class="r">Link clicks</th><th class="r">CTR</th></tr></thead><tbody>${pl.map(([p,v])=>`<tr><td>${esc(ADS_PLAT[p]||p)}</td><td class="r">${one?adsMoney(v.spend,cur):"–"}</td><td class="r">${fmtInt(v.reach)}</td><td class="r">${fmtInt(v.impressions)}</td><td class="r">${fmtInt(v.link_clicks)}</td><td class="r">${v.impressions?(v.link_clicks/v.impressions*100).toFixed(2)+"%":"–"}</td></tr>`).join("")}</tbody></table></div></div></div>`:""}
     ${adsTable(b,D,accts,withT.length>1)}
+    <div class="card" id="ads-geo"></div>
     <p class="hint">Figures come straight from Meta's Marketing API (the same numbers as Ads Manager, in each ad account's time zone) and are refreshed every 10 minutes at most. ${withT.length>1?"* Reach is added up across ad accounts, so people reached by more than one account are counted more than once. ":""}Today's figures are still coming in. Updated ${esc(relAgo(D.fetched_at))}.</p>`;}
 function adsBind(b){
   bindRangeCtl("ads",ADS,()=>adsPaint(b));
@@ -2952,8 +3009,8 @@ function renderBuilder(){const root=$("rb-root");
   if(AUTH_MODE!=="server"){root.innerHTML=`<div class="page-head"><div><h1>Custom Report Builder</h1><p class="sub">This needs the Sentimeter server and a login.</p></div></div>`;return;}
   if(window.RBX){window.RBX.render(root);return;}
   root.innerHTML=`<p class="hint" style="padding:24px">Loading the report builder…</p>`;
-  RB_LOAD=RB_LOAD||Promise.all([new Promise((ok,bad)=>{const l=document.createElement("link");l.rel="stylesheet";l.href="rb.css?v=265a2b7ee0";l.onload=ok;l.onerror=bad;document.head.appendChild(l);}),
-    fetch("rb.js?v=265a2b7ee0",{cache:"force-cache"}).then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.text();}).then(code=>{eval(code+"\n//# sourceURL=rb.js");})]);  // evaluated in the app's scope so the builder shares its live data
+  RB_LOAD=RB_LOAD||Promise.all([new Promise((ok,bad)=>{const l=document.createElement("link");l.rel="stylesheet";l.href="rb.css?v=889a3ed241";l.onload=ok;l.onerror=bad;document.head.appendChild(l);}),
+    fetch("rb.js?v=889a3ed241",{cache:"force-cache"}).then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.text();}).then(code=>{eval(code+"\n//# sourceURL=rb.js");})]);  // evaluated in the app's scope so the builder shares its live data
   const mine=RB_LOAD;if(RB_LOAD.waiting)return;RB_LOAD.waiting=true;
   mine.then(()=>{if(current()==="builder")window.RBX.render(root);}).catch(()=>{RB_LOAD=null;root.innerHTML=`<p class="neg-c" style="padding:24px">Could not load the report builder. Check the connection and reload.</p>`;});}
 
