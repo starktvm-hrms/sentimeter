@@ -529,6 +529,7 @@ textarea{width:100%;min-height:110px;resize:vertical;font:14px/1.55 var(--f-mono
 .sl-adt{flex:none;padding:.9cqw 1cqw 0;font-size:.95cqw;color:#3d3856}.sl-adt b{display:block;font-size:1.05cqw;color:var(--ink);margin-bottom:.3cqw}
 .sl-adt p{margin:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;line-height:1.35}
 .sl-adp .sl-aps{flex:none;padding:.7cqw 1cqw .9cqw;flex-wrap:wrap;gap:.3cqw 1.2cqw}
+.sl-geot th:nth-child(2),.sl-geot td:nth-child(2){text-align:right}
 .sl-pads{grid-template-rows:minmax(0,1fr)}.sl-pads .sl-apc img,.sl-pads .sl-apn{height:60%}
 .sl-pubk{display:grid;grid-template-columns:repeat(4,1fr);gap:2cqw;margin-top:.4cqw}.sl-pubk .sl-kc b{font-size:2.4cqw;margin:.5cqw 0 0}
 .sl-pubby{display:flex;flex-wrap:wrap;gap:.6cqw 2.2cqw;margin:1.6cqw 0 .3cqw;font-size:1cqw;color:var(--mut)}.sl-pubby span{display:inline-flex;align-items:center;gap:.4cqw}
@@ -2051,13 +2052,19 @@ function paidSum(D){if(!paidOK(D))return null;const A=D.accounts.filter(a=>a.tot
 const PAID_K=[["spend","Amount spent","6739F5",1],["reach","Reach","2563EB"],["impressions","Impressions","0EA5E9"],["link_clicks","Link clicks","16A34A"],["ctr","CTR (link)","EEA143",0,1],["cpc","CPC (link)","DB2777",1,0,1],["cpm","CPM","7C3AED",1,0,1],["freq","Frequency","64748B",0,2]];
 function paidFmt(S,k,short){const v=S[k];if(v==null)return "–";const d=PAID_K.find(x=>x[0]===k)||[];if(d[3])return adsMoney(v,S.cur,short&&k==="spend");if(d[4]===1)return (v*100).toFixed(2)+"%";if(d[4]===2)return (+v).toFixed(2);return short?compact(v):fmtInt(v);}
 function paidChg(S,Sp,k){if(!Sp||S[k]==null||Sp[k]==null||!Sp[k])return null;return (S[k]-Sp[k])/Math.abs(Sp[k]);}
+const GEO_PROM={};
+function paidGeoGet(b,a,z,lv,dim){const k=[b.id,a,z,lv,dim].join("|");if(ADS_GEO.data[k])return Promise.resolve(ADS_GEO.data[k]);
+  return GEO_PROM[k]||(GEO_PROM[k]=smaApi(`/brands/${b.id}/ads/geo?since=${a}&until=${z}&level=${lv}&dim=${dim}`).then(j=>{ADS_GEO.data[k]=j;return j;}).catch(e=>{ADS_GEO.err[k]=e.message;return null;}).finally(()=>{delete GEO_PROM[k];}));}
 async function paidPrefetch(b,P,withAds){if(!b.meta||!b.meta.can_read_ads)return;const pv=P.prevDays||[];
-  await Promise.all([paidFetch(b,P.from,P.to,"campaign"),pv.length?paidFetch(b,pv[0],pv[pv.length-1],"campaign"):null,withAds?paidFetch(b,P.from,P.to,"ad"):null]);}
+  await Promise.all([paidFetch(b,P.from,P.to,"campaign"),pv.length?paidFetch(b,pv[0],pv[pv.length-1],"campaign"):null,withAds?paidFetch(b,P.from,P.to,"ad"):null,withAds?paidGeoGet(b,P.from,P.to,"campaign","country"):null]);}
 function paidSlides(b,P,on=SMA.mrPaid!=="off"){if(!on||!b.meta||!b.meta.can_read_ads)return [];const D=ADS.data[paidKey(b.id,P.from,P.to,"campaign")];if(!paidOK(D))return [];
   const pv=P.prevDays||[],S=paidSum(D),Sp=pv.length?paidSum(ADS.data[paidKey(b.id,pv[0],pv[pv.length-1],"campaign")]):null;
   const out=[{type:"paid",S,Sp,errors:D.errors||[]}];
   const rows=[...D.rows].sort((x,y)=>(y.spend||0)-(x.spend||0)),per=10,n=Math.ceil(rows.length/per);
   for(let i=0;i<n;i++)out.push({type:"paidcamp",S,rows:rows.slice(i*per,i*per+per),page:i+1,pages:n});
+  const G=ADS_GEO.data[[b.id,P.from,P.to,"campaign","country"].join("|")];
+  if(G&&(G.rows||[]).length){const ag=adsGeoAgg(G,D.rows.map(r=>r.id)).filter(o=>o.impressions>0),cur=S.one?S.cur:"";
+    ag.sort((x,y)=>cur?y.spend-x.spend:y.impressions-x.impressions);if(ag.length)out.push({type:"paidgeo",S,cur,list:ag.slice(0,10),n:ag.length,tot:ag.reduce((a,o)=>a+(cur?o.spend:o.impressions),0)||1});}
   const Da=ADS.data[paidKey(b.id,P.from,P.to,"ad")];
   if(Da&&(Da.rows||[]).length){const top=[...Da.rows].sort((x,y)=>(y.spend||0)-(x.spend||0));out.push({type:"paidads",S,ads:top.slice(0,4)});
     const pv=top.filter(r=>r.full_name||r.thumb_name).slice(0,3);if(pv.length)out.push({type:"paidprev",S,ads:pv});}
@@ -2644,6 +2651,11 @@ function slExtraHTML(b,M,s){
     <div class="sl-apb"><div class="sl-apm"><span class="d">${esc(r.objective||"")}</span></div><p class="sl-apt1">${esc((r.name||"").slice(0,70))}</p><p class="sl-apx">${esc((r.campaign||"").slice(0,90))}</p>
     <div class="sl-aps" style="flex-wrap:wrap;gap:.3cqw 1.2cqw"><span><b>${adsMoney(r.spend,r.currency,true)}</b> spent</span><span><b>${compact(r.reach||0)}</b> reach</span>${r.result_type&&r.result_type!=="Reach"?`<span><b>${r.results==null?"–":compact(r.results)}</b> ${esc(r.result_type.toLowerCase())}</span>`:""}</div></div></div>`).join("")}</div></div>
     <div class="sl-note">The four ads with the highest spend in this ${M.P.word}.</div></section>`;
+  if(s.type==="paidgeo"){const by=s.cur?"spend":"impressions",mx=s.list[0][by]||1;
+    return `<section class="sl">${slHead("06 / Paid media","Paid by country - "+b.name)}<div class="sl-body" style="display:grid;grid-template-columns:1fr 1.35fr;gap:2.2cqw">
+      <div style="display:flex;flex-direction:column;justify-content:center;gap:1cqw">${s.list.map(o=>`<div style="display:grid;grid-template-columns:11cqw 1fr 4.6cqw;align-items:center;gap:.8cqw;font-size:1cqw"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(countryName(o.key))}</span><span style="height:1.4cqw;background:#eef0f6;border-radius:.4cqw;overflow:hidden"><i style="display:block;height:100%;width:${(o[by]/mx*100).toFixed(1)}%;background:#6739F5"></i></span><b style="text-align:right">${(o[by]/s.tot*100).toFixed(1)}%</b></div>`).join("")}</div>
+      <table class="sl-apt sl-pdt sl-geot" style="align-self:center"><thead><tr><th>Country</th><th>Spent</th><th>Reach</th><th>Impressions</th><th>Link clicks</th><th>CTR</th></tr></thead><tbody>${s.list.map(o=>`<tr><td class="t">${esc(countryName(o.key))}</td><td>${s.cur?adsMoney(o.spend,s.cur,true):"–"}</td><td>${compact(o.reach)}</td><td>${compact(o.impressions)}</td><td>${compact(o.link_clicks)}</td><td>${o.impressions?(o.link_clicks/o.impressions*100).toFixed(2)+"%":"–"}</td></tr>`).join("")}</tbody></table></div>
+      <div class="sl-note">${s.n>10?`Top 10 of ${s.n} countries`:`${s.n} ${s.n===1?"country":"countries"}`} by ${s.cur?"amount spent":"impressions"} (share of the ${M.P.word}'s total). Source: Meta ad accounts (Marketing API). Reach is added up across campaigns.</div></section>`;}
   if(s.type==="paidprev")return `<section class="sl">${slHead("06 / Paid media","Ad previews - "+b.name)}<div class="sl-body"><div class="sl-adpv" style="--n:${s.ads.length}">${s.ads.map(r=>`<div class="sl-adp">
     <div class="sl-adi"><img src="${esc(thumbUrl(b.id,r.full_name||r.thumb_name))}" alt="">${r.format==="video"?`<i>▶</i>`:""}</div>
     <div class="sl-adt"><b>${esc((r.title||r.name||"").slice(0,90))}</b>${r.body?`<p>${esc(r.body.slice(0,260))}</p>`:""}</div>
@@ -2761,6 +2773,13 @@ async function mrPPTExtra(pptx,s,sd,M,head,chip,imgs){
       s.addText(r.campaign||"",{x:x+.07,y:y+cw+.4,w:cw-.14,h:.2,fontFace:F,fontSize:6,color:C.mut,margin:0,fit:"shrink"});
       s.addText(`${adsMoney(r.spend,r.currency,true)} spent   ${compact(r.reach||0)} reach\n${r.results==null?"–":compact(r.results)} ${(r.result_type||"results").toLowerCase()}`,{x:x+.07,y:y+chh-.42,w:cw-.14,h:.36,fontFace:F,fontSize:6.5,color:C.mut,margin:0});}
     note(`The four ads with the highest spend in this ${M.P.word}.`);return true;}
+  if(sd.type==="paidgeo"){head(s,"06 / Paid media","Paid by country - "+b.name);const by=sd.cur?"spend":"impressions";
+    s.addChart(pptx.charts.BAR,[{name:sd.cur?"Amount spent":"Impressions",labels:sd.list.map(o=>countryName(o.key)).reverse(),values:sd.list.map(o=>Math.round(o[by]/sd.tot*1000)/10).reverse()}],{x:.43,y:1.05,w:3.9,h:3.95,barDir:"bar",chartColors:["6739F5"],showValue:true,dataLabelFormatCode:'0.0"%"',dataLabelFontSize:7,showLegend:false,...axis,valAxisHidden:true,catAxisLabelFontSize:8,catAxisLabelColor:C.ink});
+    const cell=(t,o={})=>({text:String(t),options:{fontSize:7.5,color:C.ink,valign:"middle",border:[{type:"none"},{type:"none"},{type:"solid",pt:.5,color:C.ln},{type:"none"}],...o}});
+    s.addTable([["Country","Spent","Reach","Impressions","Link clicks","CTR"].map((t,i)=>cell(t.toUpperCase(),{bold:true,color:"FFFFFF",fill:{color:"141414"},fontSize:6.5,align:i?"right":"left"})),
+      ...sd.list.map(o=>[cell(countryName(o.key)),cell(sd.cur?adsMoney(o.spend,sd.cur,true):"–",{align:"right"}),cell(compact(o.reach),{align:"right"}),cell(compact(o.impressions),{align:"right"}),cell(compact(o.link_clicks),{align:"right"}),cell(o.impressions?(o.link_clicks/o.impressions*100).toFixed(2)+"%":"–",{align:"right"})])],
+      {x:4.55,y:1.1,w:5.02,colW:[1.42,.8,.7,.8,.7,.6],rowH:.3,fontFace:F,margin:.04});
+    note(`${sd.n>10?`Top 10 of ${sd.n} countries`:`${sd.n} countries`} by ${sd.cur?"amount spent":"impressions"} (share of the total). Reach is added up across campaigns.`);return true;}
   if(sd.type==="paidprev"){head(s,"06 / Paid media","Ad previews - "+b.name);const n=sd.ads.length,gap=.2,cw=(9.14-(n-1)*gap)/n,ih=2.55;
     for(let i=0;i<n;i++){const r=sd.ads[i],x=.43+i*(cw+gap),y=1.02;
       s.addShape(pptx.shapes.ROUNDED_RECTANGLE,{x,y,w:cw,h:3.98,rectRadius:.05,fill:{color:"FFFFFF"},line:{color:C.ln,width:.75}});
