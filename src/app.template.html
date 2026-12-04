@@ -3414,8 +3414,14 @@ function bindReport(b){
     const body={report:{sections,handles,alert_id:$("rep-alert").value,competitors:{national:D.national.filter(r=>r.name.trim()),international:D.international.filter(r=>r.name.trim())}}};
     if(sections.listening&&!body.report.alert_id){smaMsg("Choose a listening alert for the listening & sentiment section.",true);return;}
     try{await smaApi(`/brands/${b.id}`,{method:"PUT",body:JSON.stringify(body)});SMA.compDraft=null;await smaRefresh();smaMsg("Report settings saved.");}catch(err){smaMsg(err.message,true);}};
-  $("ap-save").onclick=async()=>{const apify={};document.querySelectorAll("#sma-root [data-apk]").forEach(i=>apify[i.dataset.apk]=i.checked);
-    try{await smaApi(`/brands/${b.id}`,{method:"PUT",body:JSON.stringify({report:{apify}})});await smaRefresh();smaMsg("Apify settings saved. Click Sync now to collect the first posts, or wait for the 9:00 run.");}catch(err){smaMsg(err.message,true);}};
+  document.querySelectorAll("#sma-root [data-aph]").forEach(i=>i.oninput=()=>{const cb=document.querySelector(`#sma-root [data-apk="${i.dataset.aph}"]`);if(!cb)return;
+    const has=!!i.value.trim();cb.disabled=!has;cb.title=has?"":"Type the handle first";if(!has)cb.checked=false;else if(!cb.dataset.touched)cb.checked=true;
+    const r=$("rep-h-"+i.dataset.aph);if(r)r.value=i.value;});
+  document.querySelectorAll("#sma-root [data-apk]").forEach(cb=>cb.addEventListener("change",()=>{cb.dataset.touched="1";}));
+  $("ap-save").onclick=async()=>{const apify={},handles={};document.querySelectorAll("#sma-root [data-apk]").forEach(i=>apify[i.dataset.apk]=i.checked);
+    document.querySelectorAll("#sma-root [data-aph]").forEach(i=>handles[i.dataset.aph]=i.value.trim());
+    const miss=APK.filter(k=>apify[k]&&!handles[k]);if(miss.length){smaMsg("Add the handle for "+miss.map(k=>MRP[k].n).join(", ")+" first.",true);return;}
+    try{await smaApi(`/brands/${b.id}`,{method:"PUT",body:JSON.stringify({report:{apify,handles}})});await smaRefresh();smaMsg("Apify settings saved. Click Sync now to collect the first posts, or wait for the 9:00 run.");}catch(err){smaMsg(err.message,true);}};
   document.querySelectorAll("#sma-root [data-apsync]").forEach(btn=>btn.onclick=async()=>{const k=btn.dataset.apsync;
     try{await smaApi(`/brands/${b.id}/apify/${k}/sync`,{method:"POST",body:JSON.stringify({full:!((b.extra.apify||{})[k]||{}).last_sync})});smaMsg(MRP[k].n+" collection started.");setTimeout(smaRefresh,1500);}catch(err){smaMsg(err.message,true);}});
   $("rep-csync").onclick=async()=>{try{await smaApi(`/brands/${b.id}/competitors/sync`,{method:"POST",body:"{}"});smaMsg("Competitor follower refresh started.");setTimeout(smaRefresh,1500);}catch(err){smaMsg(err.message,true);}};
@@ -3429,12 +3435,12 @@ function smaSettingsApify(b){const e=b.extra||{},c=e.config||{apify:{},handles:{
     <p class="hint" style="margin:0">Collects the brand's public posts (likes, comments, shares, views where shown) and follower counts once a day after 9:00, using the Apify tokens shared by all brands (Sources > API keys). Use it for platforms without an official API connection. The report uses the official API when it is connected and Apify otherwise; the official integrations above are not changed.</p>
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Platform</th><th>Handle</th><th>Official API</th><th>Collect with Apify</th><th>Collected</th><th>Last run</th><th class="r"></th></tr></thead><tbody>
     ${APK.map(k=>{const s=st[k]||{},h=c.handles[k],off=official(k),tok=tk[grp[k]];return `<tr><td style="white-space:nowrap"><span class="src" style="background:${MRP[k].c};margin-right:6px">${MRPX[k]}</span>${MRP[k].n}</td>
-      <td>${h?esc((k==="linkedin"?"":"@")+h):`<span class="hint">Add it in Report below</span>`}</td><td>${off?`<span class="pos-c">Connected</span>`:`<span class="hint">${k==="x"||k==="tiktok"?"Not available":"Not connected"}</span>`}</td>
-      <td><label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" data-apk="${k}" ${c.apify[k]?"checked":""} ${h?"":"disabled"}> ${off&&c.apify[k]?`<span class="hint">backup only</span>`:""}</label>${tok?"":`<div class="hint neg-c">No ${gname[grp[k]]} token</div>`}</td>
+      <td><input type="text" class="input" data-aph="${k}" value="${esc(h?(k==="linkedin"?h:"@"+h):"")}" placeholder="${k==="linkedin"?"company page name or URL":k==="youtube"?"@channel or URL":"@handle or profile URL"}" aria-label="${MRP[k].n} handle" style="width:100%;min-width:170px;padding:6px 9px"></td><td>${off?`<span class="pos-c">Connected</span>`:`<span class="hint">${k==="x"||k==="tiktok"?"Not available":"Not connected"}</span>`}</td>
+      <td><label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" data-apk="${k}" ${c.apify[k]?"checked":""} ${h?"":"disabled"} title="${h?"":"Type the handle first"}"> ${off&&c.apify[k]?`<span class="hint">backup only</span>`:""}</label>${tok?"":`<div class="hint neg-c">No ${gname[grp[k]]} token</div>`}</td>
       <td>${s.posts?`${fmtInt(s.posts)} posts${s.followers!=null?` · ${compact(s.followers)} followers`:""}`:"–"}</td>
       <td>${s.syncing?"Running…":s.last_sync?relAgo(s.last_sync):"Never"}${s.last_error?`<div class="neg-c" style="font-size:12.5px">${esc(s.last_error)}</div>`:""}</td>
-      <td class="r"><button class="btn" type="button" style="font-family:inherit;padding:4px 10px;font-size:12.5px" data-apsync="${k}" ${s.syncing||!h||!c.apify[k]?"disabled":""}>Sync now</button></td></tr>`;}).join("")}</tbody></table></div>
-    <div class="form-actions"><span class="hint">${fmtInt(items)} Apify results for this brand this month. Each run collects up to 30 new posts per platform (60 on the first run).</span><span class="spacer"></span><button class="btn primary" type="button" id="ap-save">Save Apify settings</button></div>
+      <td class="r"><button class="btn" type="button" style="font-family:inherit;padding:4px 10px;font-size:12.5px" data-apsync="${k}" ${s.syncing||!h||!c.apify[k]?"disabled":""} title="${!h||!c.apify[k]?"Add the handle, tick Collect with Apify and save first":""}">Sync now</button></td></tr>`;}).join("")}</tbody></table></div>
+    <div class="form-actions"><span class="hint">Type a handle, tick <b>Collect with Apify</b>, save, then <b>Sync now</b>. ${fmtInt(items)} Apify results for this brand this month. Each run collects up to 30 new posts per platform (60 on the first run).</span><span class="spacer"></span><button class="btn primary" type="button" id="ap-save">Save Apify settings</button></div>
   </div></div>`;}
 function smaSettingsX(b){
   const x=b.xpub||{};const configured=x.client_id&&x.has_client_secret;
