@@ -139,7 +139,7 @@ function landscapeFlow(doc, pages) {
     els.forEach(e => { const r = rows[rows.length - 1]; if (r && e.y < r.bot - 4) { r.els.push(e); r.bot = Math.max(r.bot, e.y + e.h); } else rows.push({ top: e.y, bot: e.y + e.h, els: [e] }); });
     const top0 = head ? head.y + head.h + 10 : 92;
     /* charts may get shorter (to 65%) so a page still fits on one landscape page; text, KPI cards and post lists keep their size */
-    const fixedK = e => e.type !== "widget" || ["kpi", "paidkpi", "paidsummary", "postlist", "table", "paidtable", "paidresults", "topposts", "paidtopads", "paidpreview", "topmentions"].includes(e.props.kind);
+    const fixedK = e => e.type !== "widget" || ["kpi", "paidkpi", "paidsummary", "postlist", "table", "paidtable", "paidresults", "topposts", "paidtopads", "paidpreview", "topmentions", "paidviews"].includes(e.props.kind);
     rows.forEach((r, i) => r.gap = i ? Math.max(12, Math.min(24, r.top - rows[i - 1].bot)) : 0);
     const gaps = rows.reduce((a, r) => a + r.gap, 0);
     const fixedH = rows.filter(r => r.els.some(fixedK)).reduce((a, r) => a + r.bot - r.top, 0);

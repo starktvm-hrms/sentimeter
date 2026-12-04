@@ -326,6 +326,45 @@ def _series(bid, obj, metric, since, until, step_days, extra=None):
     return out
 
 
+def _split_val(val):
+    """(organic, ads) from one is_from_ads breakdown value, whichever shape Meta returns it in."""
+    org = ads = None
+    if isinstance(val, dict):
+        items = val.items()
+    elif isinstance(val, list):
+        items = [((x.get("dimension_values") or [x.get("key", "")])[0] if isinstance(x, dict) else "", x.get("value") if isinstance(x, dict) else None) for x in val]
+    else:
+        return None, None
+    for k, v in items:
+        k = str(k).lower()
+        n = _num(v)
+        if n is None:
+            continue
+        if k in ("true", "1", "yes") or k.endswith("=true") or "paid" in k or k == "ads":
+            ads = (ads or 0) + n
+        elif k in ("false", "0", "no") or k.endswith("=false") or "organic" in k:
+            org = (org or 0) + n
+    return org, ads
+
+
+def _series_split(bid, obj, metric, since, until, step_days, breakdown):
+    """Daily (organic, ads) for a metric with an is_from_ads-style breakdown."""
+    out = {}
+    s = since
+    while s < until:
+        e = min(until, s + step_days * 86400)
+        j = graph(bid, f"{obj}/insights", {"metric": metric, "period": "day", "since": s, "until": e, "breakdown": breakdown})
+        for row in j.get("data", []):
+            for v in row.get("values", []):
+                d = _end_day(v.get("end_time", ""))
+                if d:
+                    org, ads = _split_val(v.get("value"))
+                    if org is not None or ads is not None:
+                        out[d] = (org or 0, ads or 0)
+        s = e
+    return out
+
+
 def _first_available(bid, obj, names, since, until, step, notes, label):
     """Try metric names in order; return (name, series) for the first Meta accepts."""
     errs = []
@@ -380,6 +419,15 @@ def sync(bid, full=False):
                 fb.setdefault(day, {})[field] = v
             if name:
                 d.setdefault("metric_names", {})[f"fb_{field}"] = name
+        # views split into organic and from ads (Meta's replacement for page_impressions_paid / _organic)
+        try:
+            split = _series_split(bid, page_id, "page_media_view", since, today0, 90, "is_from_ads")
+            for day, (org, ads) in split.items():
+                fb.setdefault(day, {}).update({"views_organic": org, "views_ads": ads})
+            if not split:
+                notes.append("Facebook views from ads: Meta returned no organic / ads split for this Page.")
+        except Exception as e:
+            notes.append(f"Facebook views from ads unavailable ({str(e)[:160]})")
         try:
             cutoff = sma.iso(time.time() - (400 if fb_days > 35 else 45) * 86400)
             posts, after, pages = [], None, 0

@@ -8,7 +8,8 @@ const PAID_WIDGETS = {
   paidgeo: { label: "Country / region split", ic: "geo", w: 698, h: 360, cfg: { dim: "country", gmetric: "spend", gstyle: "both", plevel: "campaign", limit: 10, q: "", objs: [], camps: [], adsets: [] } },
   paidtopads: { label: "Top ads", ic: "posts", w: 698, h: 330, cfg: { psort: "spend", limit: 3 } },
   paidpreview: { label: "Ad preview", ic: "image", w: 698, h: 560, cfg: { adid: "", psort: "spend", count: 2, offset: 0, showText: true, showStats: true } },
-  paidresults: { label: "Results by objective", ic: "table", w: 698, h: 200, cfg: {} }
+  paidresults: { label: "Results by objective", ic: "table", w: 698, h: 200, cfg: {} },
+  paidviews: { label: "Views: organic vs ads", ic: "area", w: 698, h: 380, cfg: { vplat: "instagram" } }
 };
 Object.assign(WIDGETS, PAID_WIDGETS);
 const PAID_GROUP = ["Paid ads", Object.keys(PAID_WIDGETS)];
@@ -76,7 +77,7 @@ async function paidEnsure(doc) {
     const P = rbPeriod(doc, c.period);
     jobs.push(paidFetch(b, P.from, P.to, paidLevel(e.props.kind, c)));
     if (e.props.kind === "paidgeo") jobs.push(paidGeoFetch(b, P.from, P.to, paidLevel("paidgeo", c), c.dim || "country"));
-    if (e.props.kind === "paidkpi" || e.props.kind === "paidsummary") { const Q = prevP(doc, P); if (Q) jobs.push(paidFetch(b, Q.from, Q.to, "campaign")); }
+    if (e.props.kind === "paidkpi" || e.props.kind === "paidsummary" || e.props.kind === "paidviews") { const Q = prevP(doc, P); if (Q) jobs.push(paidFetch(b, Q.from, Q.to, "campaign")); }
   }));
   await Promise.all(jobs);
 }
@@ -84,8 +85,31 @@ const paidChgHTML = ch => ch == null ? "" : `<span class="rbw-chg ${ch >= 0 ? "u
 const paidLabel = k => (PAID_K.find(x => x[0] === k) || [k, k])[1];
 const paidImg = (b, r) => r.full_name ? thumbUrl(b.id, r.full_name) : r.thumb_name ? thumbUrl(b.id, r.thumb_name) : "";
 
+function paidViewsBody(doc, c, w, h) {
+  const b = brandOf(doc, c); if (!b) return `<div class="rbc-empty">Choose a brand for this report</div>`;
+  const P = rbPeriod(doc, c.period), Q = prevP(doc, P), plat = c.vplat === "facebook" ? "facebook" : "instagram";
+  if (b.meta && b.meta.can_read_ads) {
+    const miss = [[P.from, P.to], Q ? [Q.from, Q.to] : null].filter(r => r && !ADS.data[paidKey(b.id, r[0], r[1], "campaign")] && !ADS.err[paidKey(b.id, r[0], r[1], "campaign")]);
+    if (miss.length) { Promise.all(miss.map(r => paidFetch(b, r[0], r[1], "campaign"))).then(paidRerender); return `<div class="rbc-empty"><span class="rb-spin" style="width:14px;height:14px;margin-right:6px"></span>Loading…</div>`; }
+  }
+  const V = viewsSplit(b, { ...P, prevDays: Q ? Q.allDays : [] }, plat);
+  if (!V) return `<div class="rbc-empty">No ${plat === "facebook" ? "Facebook" : "Instagram"} views for this period (connect and sync Facebook & Instagram)</div>`;
+  if (!V.cur.hasAds) return `<div class="rbc-empty">${plat === "facebook" ? "Meta didn't return an organic / ads split for this Page and no ad account is connected" : "Instagram's split needs the brand's ad accounts: reconnect Facebook & Instagram with ads access and choose them on Paid ads"}</div>`;
+  const c0 = V.cur, p0 = V.prev || {}, col = plat === "facebook" ? "#1877F2" : "#D62976";
+  const chg = (a, z) => paidChgHTML(vsChg(a, z));
+  const card = (l, v, z, sub) => `<div class="rbw-pcard" style="--a:${col}"><i>${l}</i><b>${v == null ? "–" : compact(v)}</b>${chg(v, z)}${sub || ""}</div>`;
+  const side = 150, kh = 86, ch = Math.max(80, h - kh - 10);
+  return `<div style="display:flex;flex-direction:column;gap:10px;height:100%">
+    <div class="rbw-pgrid" style="--c:4;height:${kh}px">${card((plat === "facebook" ? "Facebook" : "Instagram") + " followers", V.followers, null)}${card("Views", c0.T, p0.T)}${card("Reach", c0.reach, p0.reach)}${card("Content interactions", c0.inter, p0.inter)}</div>
+    <div style="display:flex;gap:12px;min-height:0;flex:1">
+      <div style="flex:1;min-width:0">${svgLine({ w: w - side - 12, h: ch, labels: V.days.map(x => fmtD(x)), series: [{ name: "Views", values: c0.tot, color: "#3F6E73" }, { name: "From organic", values: c0.org, color: "#7AA7D9" }, { name: "From ads", values: c0.ads, color: "#B9D3EC" }] })}</div>
+      <div style="width:${side}px;flex:none;display:flex;flex-direction:column;justify-content:center;gap:10px;font-size:11px">
+        <b style="font-size:12.5px">Views breakdown</b>${[["Total", c0.T, p0.T], ["From organic", c0.O, p0.O], ["From ads", c0.A, p0.A]].map(([l, v, z]) => `<div><div style="color:#6b6585;font-weight:700">${l}</div><div style="font-size:17px;font-weight:800">${v == null ? "–" : fmtInt(Math.round(v))}</div>${chg(v, z)}</div>`).join("")}
+        ${V.est ? `<div class="rbw-sub" style="white-space:normal">${plat === "instagram" ? "From ads = Instagram ad impressions of the brand's ad accounts; organic = the rest." : "From ads = Facebook ad impressions of the brand's ad accounts."}</div>` : ""}</div></div></div>`;
+}
 function paidBody(el, doc, c, w, h) {
   const k = el.props.kind;
+  if (k === "paidviews") return paidViewsBody(doc, c, w, h);
   const st = paidState(doc, c, k);
   if (!st.S) return `<div class="rbc-empty">${st.loading ? `<span class="rb-spin" style="width:14px;height:14px;margin-right:6px"></span>` : ""}${esc(st.msg)}</div>`;
   const { S, D, b, P } = st;
@@ -188,6 +212,7 @@ function paidFields(k) {
     paidtrend: [...brand, "pdaily", "pchart", ...per], paidplace: [...brand, "pplace", "pstyle", ...per],
     paidtable: [...brand, "plevel", "pq", "pobjs", "pcamps", "padsets", "psort", "pdir", "limit", "ptcols", "ptotal", "pcolw0", ...per], paidtopads: [...brand, "pq", "pobjs", "pcamps", "psort", "pdir", "limit", ...per], paidresults: [...brand, ...per],
     paidpreview: [...brand, "padid", "pq", "pobjs", "pcamps", "psort", "pdir", "pcount", "poffset", "ptext", "pstats", ...per],
+    paidviews: [...brand, "vplat", ...per],
     paidgeo: [...brand, "pdim", "pgm", "pgstyle", "plevel", "pq", "pobjs", "pcamps", "padsets", "limit", ...per]
   })[k] || brand;
 }
@@ -206,6 +231,7 @@ function paidFieldHTML(c, ck, k) {
     ptcols: `<div class="rb-f"><span>Columns</span>${chk("pcol", PAID_TCOLS.map(([v, l]) => [v, l]), c.cols || WIDGETS.paidtable.cfg.cols, "")}</div>`,
     ptotal: inChk(ck("total"), c.total !== false, "Total row (adds up the filtered rows)"),
     pcolw0: `<div class="rb-f"><span>Column widths</span><button type="button" class="btn" data-act="pcolw0" ${Object.keys(c.colw || {}).length ? "" : "disabled"}>Reset widths</button><em>Drag the right edge of a heading on the page to resize a column.</em></div>`,
+    vplat: F("Platform", inSel(ck("vplat"), [["instagram", "Instagram"], ["facebook", "Facebook"]], c.vplat), "Facebook uses Meta's own organic / ads split; Instagram's \"from ads\" is the ad impressions on Instagram from the brand's ad accounts."),
     pdim: F("Split by", inSel(ck("dim"), [["country", "Country"], ["region", "Region (state / province)"]], c.dim)),
     pgm: F("Metric", inSel(ck("gmetric"), ADS_GEO_M, c.gmetric)),
     pgstyle: F("Show as", inSel(ck("gstyle"), [["both", "Bars and table"], ["bars", "Bars"], ["table", "Table"]], c.gstyle)),
@@ -256,6 +282,8 @@ function paidTemplates(doc) {
           w("paidsummary", 48, 214, 698, 210, { showTitle: false }),
           w("paidtrend", 48, 440, 430, 280, { title: "Amount spent per day", showTitle: true }), w("paidplace", 492, 440, 254, 280, { title: "Where the ads ran", showTitle: true, pstyle: "bars" }),
           w("paidresults", 48, 736, 698, 200, { title: "Results by objective", showTitle: true })]),
+        page("Organic vs ads views", [H("Views: organic vs ads"), w("paidviews", 48, 146, 698, 400, { title: "Instagram", showTitle: true, vplat: "instagram" }),
+          w("paidviews", 48, 566, 698, 400, { title: "Facebook", showTitle: true, vplat: "facebook" })]),
         page("Campaigns", [H("Campaign performance"), w("paidtable", 48, 146, 698, 420, { title: "Campaigns", showTitle: true, limit: 12 }),
           w("paidtable", 48, 584, 698, 420, { title: "Ad sets", showTitle: true, plevel: "adset", limit: 12 })]),
         page("Ad previews", [H("Ad previews"), w("paidpreview", 48, 146, 698, 880, { showTitle: false, count: 2 })]),

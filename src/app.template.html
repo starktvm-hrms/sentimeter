@@ -2052,6 +2052,21 @@ function paidSum(D){if(!paidOK(D))return null;const A=D.accounts.filter(a=>a.tot
 const PAID_K=[["spend","Amount spent","6739F5",1],["reach","Reach","2563EB"],["impressions","Impressions","0EA5E9"],["link_clicks","Link clicks","16A34A"],["ctr","CTR (link)","EEA143",0,1],["cpc","CPC (link)","DB2777",1,0,1],["cpm","CPM","7C3AED",1,0,1],["freq","Frequency","64748B",0,2]];
 function paidFmt(S,k,short){const v=S[k];if(v==null)return "–";const d=PAID_K.find(x=>x[0]===k)||[];if(d[3])return adsMoney(v,S.cur,short&&k==="spend");if(d[4]===1)return (v*100).toFixed(2)+"%";if(d[4]===2)return (+v).toFixed(2);return short?compact(v):fmtInt(v);}
 function paidChg(S,Sp,k){if(!Sp||S[k]==null||Sp[k]==null||!Sp[k])return null;return (S[k]-Sp[k])/Math.abs(Sp[k]);}
+/* Views: organic vs from ads (as in Meta Business Suite). Facebook: Meta's own is_from_ads split of Page views.
+   Instagram (no split in the API): from ads = Instagram ad impressions from the brand's ad accounts, organic = total views − that. */
+function viewsSplit(b,P,plat){const md=SMA.meta[b.id]||{},daily=(plat==="facebook"?md.fb_daily:md.ig_daily)||{},days=P.allDays.filter(d=>d<=localDay(new Date()));
+  if(!days.some(d=>daily[d]&&daily[d].views!=null))return null;
+  const adsD=k=>{const D=ADS.data[paidKey(b.id,k[0],k[k.length-1],"campaign")];return D&&D.daily_plat?D.daily_plat:null;};
+  const part=(ds,rng)=>{const ap=ds.length?adsD(rng):null,official=plat==="facebook"&&ds.some(d=>daily[d]&&daily[d].views_ads!=null);
+    const tot=ds.map(d=>(daily[d]||{}).views??null),ads=ds.map((d,i)=>official?((daily[d]||{}).views_ads??null):ap?(((ap[d]||{})[plat]||{}).impressions||0):null);
+    const org=ds.map((d,i)=>official&&(daily[d]||{}).views_organic!=null?daily[d].views_organic:tot[i]==null||ads[i]==null?null:Math.max(0,tot[i]-ads[i]));
+    const S=a=>a.some(v=>v!=null)?a.reduce((x,v)=>x+(v||0),0):null;const sum=f=>S(ds.map(d=>(daily[d]||{})[f]??null));
+    return {tot,ads,org,T:S(tot),A:S(ads),O:S(org),reach:sum("reach"),inter:plat==="facebook"?sum("engagements"):sum("interactions"),official,hasAds:ads.some(v=>v!=null)};};
+  const cur=part(days,[P.from,P.to]),pv=(P.prevDays||[]).slice(0,days.length),prev=pv.length?part(pv,P.prevDays):null;
+  const other=plat==="instagram"?md.fb_daily:md.ig_daily,oT=other?days.reduce((a,d)=>a+((other[d]||{}).views||0),0):null;
+  return {plat,days,cur,prev,followers:plat==="facebook"?(md.page||{}).followers:(md.ig||{}).followers,otherViews:oT,est:plat==="instagram"||!cur.official};}
+const vsChg=(c,p)=>c==null||p==null||!p?null:(c-p)/Math.abs(p);
+function vsSlides(b,P,on){if(!on)return [];return ["instagram","facebook"].map(pl=>viewsSplit(b,P,pl)).filter(v=>v&&v.cur.hasAds&&v.cur.T).map(V=>({type:"vsplit",V}));}
 const GEO_PROM={};
 function paidGeoGet(b,a,z,lv,dim){const k=[b.id,a,z,lv,dim].join("|");if(ADS_GEO.data[k])return Promise.resolve(ADS_GEO.data[k]);
   return GEO_PROM[k]||(GEO_PROM[k]=smaApi(`/brands/${b.id}/ads/geo?since=${a}&until=${z}&level=${lv}&dim=${dim}`).then(j=>{ADS_GEO.data[k]=j;return j;}).catch(e=>{ADS_GEO.err[k]=e.message;return null;}).finally(()=>{delete GEO_PROM[k];}));}
@@ -2059,7 +2074,7 @@ async function paidPrefetch(b,P,withAds){if(!b.meta||!b.meta.can_read_ads)return
   await Promise.all([paidFetch(b,P.from,P.to,"campaign"),pv.length?paidFetch(b,pv[0],pv[pv.length-1],"campaign"):null,withAds?paidFetch(b,P.from,P.to,"ad"):null,withAds?paidGeoGet(b,P.from,P.to,"campaign","country"):null]);}
 function paidSlides(b,P,on=SMA.mrPaid!=="off"){if(!on||!b.meta||!b.meta.can_read_ads)return [];const D=ADS.data[paidKey(b.id,P.from,P.to,"campaign")];if(!paidOK(D))return [];
   const pv=P.prevDays||[],S=paidSum(D),Sp=pv.length?paidSum(ADS.data[paidKey(b.id,pv[0],pv[pv.length-1],"campaign")]):null;
-  const out=[{type:"paid",S,Sp,errors:D.errors||[]}];
+  const out=[{type:"paid",S,Sp,errors:D.errors||[]},...vsSlides(b,P,true)];
   const rows=[...D.rows].sort((x,y)=>(y.spend||0)-(x.spend||0)),per=10,n=Math.ceil(rows.length/per);
   for(let i=0;i<n;i++)out.push({type:"paidcamp",S,rows:rows.slice(i*per,i*per+per),page:i+1,pages:n});
   const G=ADS_GEO.data[[b.id,P.from,P.to,"campaign","country"].join("|")];
@@ -2651,6 +2666,17 @@ function slExtraHTML(b,M,s){
     <div class="sl-apb"><div class="sl-apm"><span class="d">${esc(r.objective||"")}</span></div><p class="sl-apt1">${esc((r.name||"").slice(0,70))}</p><p class="sl-apx">${esc((r.campaign||"").slice(0,90))}</p>
     <div class="sl-aps" style="flex-wrap:wrap;gap:.3cqw 1.2cqw"><span><b>${adsMoney(r.spend,r.currency,true)}</b> spent</span><span><b>${compact(r.reach||0)}</b> reach</span>${r.result_type&&r.result_type!=="Reach"?`<span><b>${r.results==null?"–":compact(r.results)}</b> ${esc(r.result_type.toLowerCase())}</span>`:""}</div></div></div>`).join("")}</div></div>
     <div class="sl-note">The four ads with the highest spend in this ${M.P.word}.</div></section>`;
+  if(s.type==="vsplit"){const V=s.V,c=V.cur,p=V.prev||{},ig=V.plat==="instagram",nm=ig?"Instagram":"Facebook",col=ig?"#d62976":"#1877f2";
+    const chg=(a,z)=>{const v=vsChg(a,z);if(v==null)return "";const [cl,t]=mrChg(v);return `<em class="sl-chg ${cl}" style="font-style:normal;font-size:.9cqw">${t}</em>`;};
+    const kpi=(l,v,z,sub)=>`<div class="sl-kc" style="--a:${col}"><i>${l}</i><b>${v==null?"–":compact(v)}</b><span>${chg(v,z)}${sub||""}</span></div>`;
+    return `<section class="sl">${slHead("06 / Paid media",`${nm} views: organic vs ads - ${b.name}`)}<div class="sl-body" style="display:grid;grid-template-columns:1fr 17cqw;grid-template-rows:auto 1fr;gap:1.4cqw 2cqw">
+      <div style="display:grid;grid-template-columns:1.25fr 1fr 1fr 1fr;gap:1.4cqw;align-items:stretch">
+        <div class="sl-kc" style="--a:${col};display:flex;align-items:center;gap:1.2cqw"><span class="sl-chip" style="background:${col};color:#fff;min-width:4cqw;height:4cqw;border-radius:1cqw;font-size:1.4cqw;margin:0">${ig?"IG":"FB"}</span><div><i>Followers</i><b style="margin:.3cqw 0 0">${V.followers==null?"–":fmtInt(V.followers)}</b></div></div>
+        ${kpi("Views",c.T,p.T,V.otherViews?` <span style="font-size:.85cqw">· ${ig?"Facebook":"Instagram"}: ${compact(V.otherViews)}</span>`:"")}${kpi("Reach",c.reach,p.reach)}${kpi("Content interactions",c.inter,p.inter)}</div>
+      <div class="sl-ch" style="grid-row:span 2;justify-content:center;gap:1.4cqw;padding:1.4cqw 1.6cqw"><h4 style="flex-direction:column;align-items:flex-start;gap:.2cqw">Views breakdown<span>${esc(spanLabel(V.days[0],V.days[V.days.length-1]))}</span></h4>
+        ${[["Total",c.T,p.T],["From organic",c.O,p.O],["From ads",c.A,p.A]].map(([l,v,z])=>`<div><div style="font-size:.95cqw;color:var(--mut);font-weight:700">${l}</div><div style="font-size:1.9cqw;font-weight:800">${v==null?"–":fmtInt(Math.round(v))} ${chg(v,z)}</div></div>`).join("")}</div>
+      <div class="sl-ch">${slChart({title:"Views",kind:"line",series:[{name:"Views",color:"3f6e73",values:c.tot.map(v=>v||0)},{name:"From organic",color:"7aa7d9",values:c.org.map(v=>v||0)},{name:"From ads",color:"b9d3ec",values:c.ads.map(v=>v||0)}]},V.days,1180,330)}</div></div>
+      <div class="sl-note">${V.est?(ig?"Instagram's API gives total views only: \"from ads\" is the Instagram ad impressions of the brand's Meta ad accounts and \"from organic\" is the rest, so they can differ slightly from Meta Business Suite.":"Facebook's organic / ads split wasn't available for this Page, so \"from ads\" is the Facebook ad impressions of the brand's ad accounts."):"Organic and ads views as reported by Meta for the Facebook Page."} Changes compare with the previous ${M.P.word}.</div></section>`;}
   if(s.type==="paidgeo"){const by=s.cur?"spend":"impressions",mx=s.list[0][by]||1;
     return `<section class="sl">${slHead("06 / Paid media","Paid by country - "+b.name)}<div class="sl-body" style="display:grid;grid-template-columns:1fr 1.35fr;gap:2.2cqw">
       <div style="display:flex;flex-direction:column;justify-content:center;gap:1cqw">${s.list.map(o=>`<div style="display:grid;grid-template-columns:11cqw 1fr 4.6cqw;align-items:center;gap:.8cqw;font-size:1cqw"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(countryName(o.key))}</span><span style="height:1.4cqw;background:#eef0f6;border-radius:.4cqw;overflow:hidden"><i style="display:block;height:100%;width:${(o[by]/mx*100).toFixed(1)}%;background:#6739F5"></i></span><b style="text-align:right">${(o[by]/s.tot*100).toFixed(1)}%</b></div>`).join("")}</div>
@@ -2773,6 +2799,20 @@ async function mrPPTExtra(pptx,s,sd,M,head,chip,imgs){
       s.addText(r.campaign||"",{x:x+.07,y:y+cw+.4,w:cw-.14,h:.2,fontFace:F,fontSize:6,color:C.mut,margin:0,fit:"shrink"});
       s.addText(`${adsMoney(r.spend,r.currency,true)} spent   ${compact(r.reach||0)} reach\n${r.results==null?"–":compact(r.results)} ${(r.result_type||"results").toLowerCase()}`,{x:x+.07,y:y+chh-.42,w:cw-.14,h:.36,fontFace:F,fontSize:6.5,color:C.mut,margin:0});}
     note(`The four ads with the highest spend in this ${M.P.word}.`);return true;}
+  if(sd.type==="vsplit"){const V=sd.V,c=V.cur,p=V.prev||{},ig=V.plat==="instagram",nm=ig?"Instagram":"Facebook",col=ig?"D62976":"1877F2";
+    head(s,"06 / Paid media",`${nm} views: organic vs ads - ${b.name}`);const ch=(a,z)=>{const v=vsChg(a,z);return v==null?"":mrChg(v)[1];};
+    const box=(x,w,l,v,sub)=>{s.addShape(pptx.shapes.ROUNDED_RECTANGLE,{x,y:1.0,w,h:.78,rectRadius:.06,fill:{color:C.card},line:{color:C.card,width:0}});s.addShape(pptx.shapes.RECTANGLE,{x,y:1.03,w:.045,h:.72,fill:{color:col},line:{color:col,width:0}});
+      s.addText(l.toUpperCase(),{x:x+.15,y:1.06,w:w-.2,h:.16,fontFace:F,fontSize:6.5,bold:true,color:"5F6661",margin:0});s.addText(v,{x:x+.15,y:1.25,w:w-.2,h:.3,fontFace:F,fontSize:15,bold:true,color:C.ink,margin:0});
+      if(sub)s.addText(sub,{x:x+.15,y:1.56,w:w-.2,h:.16,fontFace:F,fontSize:6.5,color:C.mut,margin:0});};
+    box(.43,1.75,`${nm} followers`,V.followers==null?"–":fmtInt(V.followers));box(2.3,1.45,"Views",compact(c.T||0),ch(c.T,p.T));box(3.87,1.45,"Reach",compact(c.reach||0),ch(c.reach,p.reach));box(5.44,1.75,"Content interactions",compact(c.inter||0),ch(c.inter,p.inter));
+    const ev=Math.max(1,Math.ceil(V.days.length/10)),lbs=V.days.map((d,k)=>k%ev===0?fmtDay(d):"");
+    s.addChart(pptx.charts.LINE,[{name:"Views",labels:lbs,values:c.tot.map(v=>v||0)},{name:"From organic",labels:lbs,values:c.org.map(v=>v||0)},{name:"From ads",labels:lbs,values:c.ads.map(v=>v||0)}],
+      {x:.43,y:1.95,w:6.8,h:3.1,chartColors:["3F6E73","7AA7D9","B9D3EC"],lineSize:1.5,lineDataSymbol:"none",showLegend:true,legendPos:"b",legendFontSize:7,...axis});
+    s.addShape(pptx.shapes.ROUNDED_RECTANGLE,{x:7.4,y:1.0,w:2.17,h:4.05,rectRadius:.06,fill:{color:"FFFFFF"},line:{color:C.ln,width:.75}});
+    s.addText("Views breakdown",{x:7.55,y:1.12,w:1.9,h:.2,fontFace:F,fontSize:8,bold:true,color:C.ink,margin:0});s.addText(spanLabel(V.days[0],V.days[V.days.length-1]),{x:7.55,y:1.32,w:1.9,h:.16,fontFace:F,fontSize:6.5,color:C.mut,margin:0});
+    [["Total",c.T,p.T],["From organic",c.O,p.O],["From ads",c.A,p.A]].forEach(([l,v,z],i)=>{const y=1.75+i*1.0;s.addText(l,{x:7.55,y,w:1.9,h:.18,fontFace:F,fontSize:7,bold:true,color:C.mut,margin:0});
+      s.addText(v==null?"–":fmtInt(Math.round(v)),{x:7.55,y:y+.2,w:1.9,h:.32,fontFace:F,fontSize:15,bold:true,color:C.ink,margin:0});const t=ch(v,z);if(t)s.addText(t,{x:7.55,y:y+.53,w:1.9,h:.16,fontFace:F,fontSize:7,color:vsChg(v,z)<0?"DC2626":"16A34A",margin:0});});
+    note(V.est?(ig?"Instagram's API gives total views only: \"from ads\" = Instagram ad impressions of the brand's ad accounts; \"from organic\" = the rest.":"\"From ads\" = Facebook ad impressions of the brand's ad accounts."):"Organic and ads views as reported by Meta for the Facebook Page.");return true;}
   if(sd.type==="paidgeo"){head(s,"06 / Paid media","Paid by country - "+b.name);const by=sd.cur?"spend":"impressions";
     s.addChart(pptx.charts.BAR,[{name:sd.cur?"Amount spent":"Impressions",labels:sd.list.map(o=>countryName(o.key)).reverse(),values:sd.list.map(o=>Math.round(o[by]/sd.tot*1000)/10).reverse()}],{x:.43,y:1.05,w:3.9,h:3.95,barDir:"bar",chartColors:["6739F5"],showValue:true,dataLabelFormatCode:'0.0"%"',dataLabelFontSize:7,showLegend:false,...axis,valAxisHidden:true,catAxisLabelFontSize:8,catAxisLabelColor:C.ink});
     const cell=(t,o={})=>({text:String(t),options:{fontSize:7.5,color:C.ink,valign:"middle",border:[{type:"none"},{type:"none"},{type:"solid",pt:.5,color:C.ln},{type:"none"}],...o}});

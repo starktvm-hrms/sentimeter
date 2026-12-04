@@ -195,6 +195,10 @@ def insights(bid, since, until, level="campaign", fresh=False):
                 d = out["daily"].setdefault(act, {})
                 d[r.get("date_start", "")[:10]] = {"spend": _f(r.get("spend")), "impressions": int(_f(r.get("impressions"))), "reach": int(_f(r.get("reach"))),
                                                    "link_clicks": int(_f(r.get("inline_link_clicks")))}
+            for r in _get_all(bid, f"{act}/insights", {"level": "account", "time_range": tr, "time_increment": 1, "breakdowns": "publisher_platform", "fields": "spend,impressions,reach", "limit": 500}, tok, cap=5000):
+                dp = out.setdefault("daily_plat", {}).setdefault(r.get("date_start", "")[:10], {})
+                o = dp.setdefault(r.get("publisher_platform") or "other", {"impressions": 0, "reach": 0, "spend": 0.0})
+                o["impressions"] += int(_f(r.get("impressions"))); o["reach"] += int(_f(r.get("reach"))); o["spend"] += _f(r.get("spend"))
             for r in _get_all(bid, f"{act}/insights", {"level": "account", "time_range": tr, "breakdowns": "publisher_platform", "fields": "spend,impressions,reach,inline_link_clicks"}, tok):
                 p = out["platforms"].setdefault(act, {})
                 p[r.get("publisher_platform") or "other"] = {"spend": _f(r.get("spend")), "impressions": int(_f(r.get("impressions"))), "reach": int(_f(r.get("reach"))),
