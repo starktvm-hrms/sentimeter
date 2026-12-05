@@ -135,7 +135,8 @@ function widgetPanel(e) {
     cols: c.layout === "table" ? "" : F("Cards per row", inSel(ck("cols"), [[1, "1"], [2, "2"], [3, "3"], [4, "4"], [5, "5"]], c.cols)),
     lsort: F("Order", inSel(ck("sort"), [["date_asc", "Date (oldest first)"], ["date_desc", "Date (newest first)"], ["eng", "Most engagements"], ["reach", "Most reach / views"]], c.sort)),
     offset: F("Start from post no.", inNum(ck("offset"), (+c.offset || 0) + 0, { min: 0, max: 2000 }), "0 = the first post. Follow-on pages set this for you."),
-    combine: inChk(ck("combine"), c.combine, "Combine the same post shared on several platforms")
+    combine: inChk(ck("combine"), c.combine, "Combine the same post shared on several platforms"),
+    xshow: F("Show", inSel(ck("xshow"), [["all", "Figures, views per day and top posts"], ["kpis", "Figures only"], ["chart", "Views per day only"], ["top", "Top posts only"]], c.xshow || "all"), "Only the brand's own X posts: no reposts or mentions.")
   };
   Object.assign(fld, paidFieldHTML(c, ck, k));
   const more = k === "postlist" ? (() => { const n = postList(ST.doc, c).length, from = (+c.offset || 0) + (+c.limit || 9); return n > from ? `<div class="rb-box"><b>${n - from} more post${n - from === 1 ? "" : "s"}</b> in this period don't fit here.<button type="button" class="btn primary" data-act="postpages">Add pages for the rest</button><span class="rb-note">Adds pages after this one with the same layout, continuing the list.</span></div>` : `<p class="rb-note">All ${n} post${n === 1 ? "" : "s"} in this period are shown${(+c.offset || 0) ? " (with the earlier pages)" : ""}.</p>`; })() : "";

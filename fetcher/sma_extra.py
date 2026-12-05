@@ -13,7 +13,7 @@ import fetch
 import sma
 
 ENV_FILE = os.environ.get("SENTIMETER_ENV", "/etc/sentimeter.env")
-X_ACTOR = "apidojo~tweet-scraper"
+X_ACTOR = fetch.X_ACTOR
 IG_PROFILE_ACTOR = "apify~instagram-profile-scraper"
 FB_PAGES_ACTOR = "apify~facebook-pages-scraper"
 SECTIONS = ("handles", "x", "listening", "competitors")
@@ -263,13 +263,13 @@ def _date(v):
         return ""
 
 
-def scrape_input(plat, h, cap, since, full):
+def scrape_input(plat, h, cap, since, full, actor=None):
     if plat == "facebook":
         return {"startUrls": [{"url": f"https://www.facebook.com/{h}"}], "resultsLimit": cap, "onlyPostsNewerThan": since}
     if plat == "instagram":
         return {"username": [h], "resultsLimit": cap, "onlyPostsNewerThan": since, "skipPinnedPosts": True}
     if plat == "x":
-        return {"twitterHandles": [h], "maxItems": cap, "sort": "Latest", "start": since, "includeSearchTerms": False}
+        return fetch.x_input(actor or X_ACTOR, handles=[h], since=since, total=cap, apidojo_extra={"includeSearchTerms": False})
     if plat == "linkedin":
         return {"targetUrls": [f"https://www.linkedin.com/company/{h}/"], "maxPosts": cap, "postedLimit": "month" if full else "week", "includeReposts": False}
     if plat == "youtube":
@@ -362,7 +362,7 @@ def sync_scrape(bid, plat, full=False):
         cap = 60 if first else 30
 
         def run(since_day):
-            return fetch.with_keys(TOKEN_GROUP[plat], lambda t: fetch.apify_run_capped(actor_for(plat), scrape_input(plat, handle, cap, since_day, first), t, cap),
+            return fetch.with_keys(TOKEN_GROUP[plat], lambda t: fetch.apify_run_capped(actor_for(plat), scrape_input(plat, handle, cap, since_day, first, actor_for(plat)), t, cap),
                                    key_env(), label=f"{sma.get_brand(bid)['name']} {plat} posts")
 
         def parse(items):

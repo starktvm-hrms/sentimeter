@@ -511,10 +511,11 @@ const WIDGETS = {
   topmentions: { label: "Top mentions", ic: "mentions", w: 520, h: 300, cfg: { sort: "reach", limit: 4, tone: "all", alert: "" } },
   hashtags: { label: "Top hashtags", ic: "tags", w: 360, h: 240, cfg: { source: "listening", limit: 15, style: "cloud", alert: "" } },
   growth: { label: "Audience growth", ic: "growth", w: 460, h: 260, cfg: {} },
-  geo: { label: "Geographic insights", ic: "geo", w: 360, h: 260, cfg: { limit: 8, alert: "" } }
+  geo: { label: "Geographic insights", ic: "geo", w: 360, h: 260, cfg: { limit: 8, alert: "" } },
+  xstats: { label: "X performance", ic: "kpi", w: 698, h: 440, cfg: { xshow: "all", limit: 5 } }
 };
 const WIDGET_GROUPS = [["Metrics", ["kpi", "table", "platcompare", "growth"]], ["Charts", ["line", "bar", "area", "pie", "donut"]],
-  ["Listening & competitors", ["sentiment", "topmentions", "hashtags", "geo", "competitor", "sov"]], ["Content", ["postlist", "topposts"]]];
+  ["Listening & competitors", ["sentiment", "topmentions", "hashtags", "geo", "competitor", "sov"]], ["Content", ["postlist", "topposts"]], ["X (public data)", ["xstats"]]];
 
 function manualRows(txt) {
   return String(txt || "").split(/\n/).map(l => l.split(/[,\t]/)).filter(a => a.length >= 2 && a[0].trim() && !isNaN(parseFloat(a[1]))).map(a => [a[0].trim(), parseFloat(a[1])]);
@@ -649,6 +650,7 @@ function widgetBody(el, doc, c, w, h) {
     const max = tags[0][1];
     return `<div class="rbw-cloud">${tags.map(([t, n]) => `<span style="font-size:${(11 + 13 * n / max).toFixed(1)}px;opacity:${(.55 + .45 * n / max).toFixed(2)};color:${doc.theme.accent}">${esc(t)}</span>`).join("")}</div>`;
   }
+  if (k === "xstats") return xstatsBody(doc, c, b, P, w, h);
   if (k === "growth") {
     const d = dailySeries(doc, c, "followers_gained", true);
     const ser = d.series.map(s => { let a = 0; return { ...s, values: s.values.map(v => v == null ? (a || null) : (a += v)) }; });
@@ -666,6 +668,30 @@ function widgetBody(el, doc, c, w, h) {
   return "";
 }
 
+/* X performance: the brand's own X posts (public data via Apify), the same figures as the X tab and the deck's X slide */
+function xstatsBody(doc, c, b, P, w, h) {
+  const xd = (SMA.extra[b.id] || {}).x || {};
+  if (!(xd.posts || []).length && (xd.profile || {}).followers == null) return `<div class="rbc-empty">No X data for ${esc(b.name)} yet: add the X handle in the brand's Settings › Apify integration and sync</div>`;
+  const today = iso(new Date()), days = P.allDays.filter(k => k <= today), Q = prevP(doc, P);
+  const X = xStats(b, days, Q ? Q.allDays : []), cc = X.cur, pp = X.prv, show = c.xshow || "all";
+  const chg = (a, z) => X.hasPrev && a != null && z ? chgHTML({ chg: (a - z) / Math.abs(z), metric: "x" }) : "";
+  const K = [["Followers", X.fNow == null ? "–" : compact(X.fNow), X.gained != null ? `<span class="rbw-sub" style="display:block">${X.gained >= 0 ? "+" : ""}${fmtInt(X.gained)} in period</span>` : ""],
+    ["Posts", fmtInt(cc.posts), chg(cc.posts, pp.posts)], ["Views", compact(cc.views), chg(cc.views, pp.views)], ["Engagements", compact(cc.engagements), chg(cc.engagements, pp.engagements)],
+    ["Engagement rate", X.er(cc) != null ? pctf(X.er(cc)) : "–", ""], ["Avg. views / post", cc.posts ? compact(cc.views / cc.posts) : "–", ""],
+    ["Likes", compact(cc.likes), chg(cc.likes, pp.likes)], ["Reposts", compact(cc.reposts), chg(cc.reposts, pp.reposts)], ["Replies", compact(cc.replies), chg(cc.replies, pp.replies)], ["Bookmarks", compact(cc.bookmarks), chg(cc.bookmarks, pp.bookmarks)]];
+  const kpis = `<div class="rbw-pgrid" style="--c:5;height:auto;align-content:start">${K.map(([l, v, x]) => `<div class="rbw-pcard" style="--a:#111"><i>${l}</i><b>${v}</b>${x || ""}</div>`).join("")}</div>`;
+  const top = X.top.slice(0, clamp(+c.limit || 5, 1, 15));
+  const table = top.length ? `<table class="rbw-tbl rbw-ptbl"><thead><tr><th>Post</th><th>Date</th><th>Views</th><th>Eng.</th><th>Rate</th></tr></thead><tbody>${top.map(t => `<tr><td class="t">${esc((t.text || "").slice(0, 90))}</td><td>${fmtD(localDay(new Date(t.published)))}</td><td>${t.views == null ? "–" : compact(t.views)}</td><td>${compact(t.eng)}</td><td>${t.views ? pctf(t.eng / t.views) : "–"}</td></tr>`).join("")}</tbody></table>` : `<div class="rbc-empty">No X posts in this period</div>`;
+  const chart = (hh, ww) => cc.views ? svgBars({ w: ww || w, h: hh, labels: days.map(x => fmtD(x)), series: [{ name: "Views (by post date)", values: days.map(k => (X.daily[k] || {}).views || 0), color: "#111111" }], legend: false }) : `<div class="rbc-empty" style="height:${hh}px">No views on posts from this period</div>`;
+  const handle = `<div class="rbw-sub" style="display:block;margin-bottom:6px">X · @${esc(X.prof.handle || "")} · the brand's own posts (public data)</div>`;
+  if (show === "kpis") return handle + kpis;
+  if (show === "chart") return handle + chart(Math.max(80, h - 22));
+  if (show === "top") return handle + table;
+  const kh = 150, rest = Math.max(120, h - kh - 34);
+  const cw = Math.floor((w - 12) / 2.2);
+  return handle + kpis + `<div style="display:grid;grid-template-columns:${cw}px 1fr;gap:12px;margin-top:10px;height:${rest}px"><div style="overflow:hidden">${chart(rest, cw)}</div><div style="overflow:hidden">${table}</div></div>`;
+}
+
 /* data settings shown in the right panel for each widget */
 function widgetFields(k) {
   if (isPaidW(k)) return paidFields(k);
@@ -678,7 +704,8 @@ function widgetFields(k) {
     competitor: [...brand, "net", "group", "limit"], sov: [...brand, "basis", "net", "group", "alert", "limit", ...per, "manual"],
     topposts: [...brand, "platform", "sort", "limit", "campaign", ...per],
     postlist: [...brand, "platform", "paidf", "layout", "cols", "lsort", "limit", "offset", "combine", "campaign", ...per], topmentions: [...brand, "alert", "tone", "msort", "limit", ...per],
-    hashtags: [...brand, "source", "platform", "alert", "style", "limit", ...per], growth: [...brand, "platform", ...per], geo: [...brand, "alert", "limit", ...per]
+    hashtags: [...brand, "source", "platform", "alert", "style", "limit", ...per], growth: [...brand, "platform", ...per], geo: [...brand, "alert", "limit", ...per],
+    xstats: [...brand, "xshow", "limit", ...per]
   };
   return F[k] || brand;
 }
@@ -721,6 +748,7 @@ function T(doc) {
         page("Top content", [H("Top performing posts"), w("topposts", 48, 146, 698, 380, { title: "Top posts by engagement", limit: 3 }),
           w("bar", 48, 542, 698, 270, { title: "Posts published per day", metric: "posts", mode: "daily", split: true })]),
         page("All posts", [H("All posts this month"), w("postlist", 48, 146, 698, 900, { showTitle: false, limit: 9, cols: 3 })]),
+        ...(b && ((((b.extra || {}).config || {}).apify || {}).x || ((((SMA.extra[b.id] || {}).x || {}).posts) || []).length) ? [page("X", [H("X performance"), w("xstats", 48, 146, 698, 470, { showTitle: false })])] : []),
         ...(b && b.meta && b.meta.can_read_ads ? [page("Paid performance", [H("Paid performance"), w("paidsummary", 48, 146, 698, 210, { showTitle: false }),
           w("paidtrend", 48, 372, 430, 270, { title: "Amount spent per day", showTitle: true }), w("paidplace", 492, 372, 254, 270, { title: "Where the ads ran", showTitle: true, pstyle: "bars" }),
           w("paidtable", 48, 658, 698, 330, { title: "Campaigns", showTitle: true, limit: 8 })])] : []),
@@ -824,7 +852,7 @@ function landscapeFlow(doc, pages) {
     els.forEach(e => { const r = rows[rows.length - 1]; if (r && e.y < r.bot - 4) { r.els.push(e); r.bot = Math.max(r.bot, e.y + e.h); } else rows.push({ top: e.y, bot: e.y + e.h, els: [e] }); });
     const top0 = head ? head.y + head.h + 10 : 92;
     /* charts may get shorter (to 65%) so a page still fits on one landscape page; text, KPI cards and post lists keep their size */
-    const fixedK = e => e.type !== "widget" || ["kpi", "paidkpi", "paidsummary", "postlist", "table", "paidtable", "paidresults", "topposts", "paidtopads", "paidpreview", "topmentions", "paidviews"].includes(e.props.kind);
+    const fixedK = e => e.type !== "widget" || ["kpi", "paidkpi", "paidsummary", "postlist", "table", "paidtable", "paidresults", "topposts", "paidtopads", "paidpreview", "topmentions", "paidviews", "xstats"].includes(e.props.kind);
     rows.forEach((r, i) => r.gap = i ? Math.max(12, Math.min(24, r.top - rows[i - 1].bot)) : 0);
     const gaps = rows.reduce((a, r) => a + r.gap, 0);
     const fixedH = rows.filter(r => r.els.some(fixedK)).reduce((a, r) => a + r.bot - r.top, 0);
@@ -1812,7 +1840,8 @@ function widgetPanel(e) {
     cols: c.layout === "table" ? "" : F("Cards per row", inSel(ck("cols"), [[1, "1"], [2, "2"], [3, "3"], [4, "4"], [5, "5"]], c.cols)),
     lsort: F("Order", inSel(ck("sort"), [["date_asc", "Date (oldest first)"], ["date_desc", "Date (newest first)"], ["eng", "Most engagements"], ["reach", "Most reach / views"]], c.sort)),
     offset: F("Start from post no.", inNum(ck("offset"), (+c.offset || 0) + 0, { min: 0, max: 2000 }), "0 = the first post. Follow-on pages set this for you."),
-    combine: inChk(ck("combine"), c.combine, "Combine the same post shared on several platforms")
+    combine: inChk(ck("combine"), c.combine, "Combine the same post shared on several platforms"),
+    xshow: F("Show", inSel(ck("xshow"), [["all", "Figures, views per day and top posts"], ["kpis", "Figures only"], ["chart", "Views per day only"], ["top", "Top posts only"]], c.xshow || "all"), "Only the brand's own X posts: no reposts or mentions.")
   };
   Object.assign(fld, paidFieldHTML(c, ck, k));
   const more = k === "postlist" ? (() => { const n = postList(ST.doc, c).length, from = (+c.offset || 0) + (+c.limit || 9); return n > from ? `<div class="rb-box"><b>${n - from} more post${n - from === 1 ? "" : "s"}</b> in this period don't fit here.<button type="button" class="btn primary" data-act="postpages">Add pages for the rest</button><span class="rb-note">Adds pages after this one with the same layout, continuing the list.</span></div>` : `<p class="rb-note">All ${n} post${n === 1 ? "" : "s"} in this period are shown${(+c.offset || 0) ? " (with the earlier pages)" : ""}.</p>`; })() : "";

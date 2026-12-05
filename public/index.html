@@ -1381,7 +1381,7 @@ const SAMPLE_ALERTS=[
 
 /* ---------- State ---------- */
 const KEY="murmur-v2";
-let S={extra:[],apify:{x:true,ig:true,max:100,xActor:"apidojo~tweet-scraper",igActor:"apify~instagram-hashtag-scraper"},forceSample:false,meta:{},blocked:[],alerts:JSON.parse(JSON.stringify(SAMPLE_ALERTS)),active:"a1",overrides:{},range:7,srcOff:[],imported:null,dataLabel:"Sample data"};
+let S={extra:[],apify:{x:true,ig:true,max:100,xActor:"kaitoeasyapi~twitter-x-data-tweet-scraper-pay-per-result-cheapest",igActor:"apify~instagram-hashtag-scraper"},forceSample:false,meta:{},blocked:[],alerts:JSON.parse(JSON.stringify(SAMPLE_ALERTS)),active:"a1",overrides:{},range:7,srcOff:[],imported:null,dataLabel:"Sample data"};
 let MENTIONS=[];let NOW_TS=Date.now();let LIVE=null;let SHARED=false;let SIMPORT=null;
 let SYNC=null,syncT=null,syncBusy=false,SHARED_UPDATED=0;
 function snapshot(){SYNC={alerts:JSON.stringify(S.alerts),meta:JSON.parse(JSON.stringify(S.meta||{})),overrides:Object.assign({},S.overrides),blocked:JSON.stringify(S.blocked||[])};}
@@ -1836,7 +1836,7 @@ function copyOut(text,btn,label){const out=$("r-out");const fb=()=>{out.hidden=f
 const ADM_KEY="sentimeter-admin-key";let admKey="",ADM=null,acctDraft=null,runPoll=null,runArm=false,SRC_BRAND="",SRC_AUTO=null;
 try{admKey=localStorage.getItem(ADM_KEY)||sessionStorage.getItem(ADM_KEY)||"";}catch(e){}
 const SOC=[["facebook","Facebook","Page URL or username, e.g. keralatourism"],["instagram","Instagram","Username, e.g. keralatourism"],["x","X","Handle, e.g. KeralaTourism"],["linkedin","LinkedIn","Company or profile URL"],["youtube","YouTube","Channel handle, e.g. @keralatourism"],["tiktok","TikTok","Username"],["snapchat","Snapchat","Username"]];
-const SOC_DEF={facebook:"apify~facebook-posts-scraper",instagram:"apify~instagram-post-scraper",x:"apidojo~tweet-scraper",linkedin:"harvestapi~linkedin-profile-posts",youtube:"youtube-data-api",tiktok:"clockworks~tiktok-scraper",snapchat:"parseforge~snapchat-scraper",x_search:"apidojo~tweet-scraper",instagram_hashtags:"apify~instagram-hashtag-scraper",facebook_search:"apify~facebook-search-scraper",linkedin_search:"harvestapi~linkedin-post-search",tiktok_hashtags:"clockworks~tiktok-scraper",snapchat_hashtags:"w3crawler~snapchat-hashtag-scraper"};
+const SOC_DEF={facebook:"apify~facebook-posts-scraper",instagram:"apify~instagram-post-scraper",x:"kaitoeasyapi~twitter-x-data-tweet-scraper-pay-per-result-cheapest",linkedin:"harvestapi~linkedin-profile-posts",youtube:"youtube-data-api",tiktok:"clockworks~tiktok-scraper",snapchat:"parseforge~snapchat-scraper",x_search:"kaitoeasyapi~twitter-x-data-tweet-scraper-pay-per-result-cheapest",instagram_hashtags:"apify~instagram-hashtag-scraper",facebook_search:"apify~facebook-search-scraper",linkedin_search:"harvestapi~linkedin-post-search",tiktok_hashtags:"clockworks~tiktok-scraper",snapchat_hashtags:"w3crawler~snapchat-hashtag-scraper"};
 const KWJOBS=[["x_search","X","X keyword search","Searches X posts"],["instagram_hashtags","Instagram","Instagram hashtags","Posts under the terms as hashtags"],["facebook_search","Facebook","Facebook post search","Searches public Facebook posts"],["linkedin_search","LinkedIn","LinkedIn post search","Searches LinkedIn posts from the last 24 hours"],["tiktok_hashtags","TikTok","TikTok search","Public videos matching the terms from the past 24 hours, newest first"],["snapchat_hashtags","Snapchat","Snapchat hashtags","Public Spotlight videos under the terms as hashtags (experimental: Snapchat has little public search, so results are often empty)"]];
 async function adm(path,opts={}){
   const r=await fetch("api"+path,Object.assign({},opts,{headers:Object.assign({"Authorization":"Bearer "+admKey},opts.body?{"Content-Type":"application/json"}:{})}));
@@ -1884,7 +1884,7 @@ function renderSources(){
   $("run-after").textContent=st.run_after||"09:00";if(document.activeElement!==$("run-time"))$("run-time").value=st.run_after||"09:00";
   $("acct-form").innerHTML=SOC.map(([k,name,hint])=>`<label class="f"><span class="src" style="background:${PCOLOR[name]};margin-right:6px">${ABBR[name]}</span>${name}</label>
     <div style="display:flex;flex-direction:column;gap:6px;min-width:0"><div class="chipbox loc" id="acc-${k}"></div>
-    <div class="toolbar"><span class="hint">Actor</span><input type="text" id="act-${k}" value="${esc(acctDraft.actors[k]||SOC_DEF[k])}" style="flex:1;min-width:200px" aria-label="${name} actor">${k==="youtube"?`<span class="hint">“youtube-data-api” uses your free YouTube key instead of Apify</span>`:k==="x"?`<span class="hint">Also used for brands' own X posts (Settings › Apify integration). The actor must take the same input as apidojo/tweet-scraper (twitterHandles, searchTerms, start, sort, maxItems).</span>`:""}</div></div>`).join("");
+    <div class="toolbar"><span class="hint">Actor</span><input type="text" id="act-${k}" value="${esc(acctDraft.actors[k]||SOC_DEF[k])}" style="flex:1;min-width:200px" aria-label="${name} actor">${k==="youtube"?`<span class="hint">“youtube-data-api” uses your free YouTube key instead of Apify</span>`:k==="x"?`<span class="hint">Also used for brands' own X posts (Settings › Apify integration). Supported: kaitoeasyapi/twitter-x-data-tweet-scraper-pay-per-result-cheapest (default) and apidojo/tweet-scraper or actors with the same input.</span>`:""}</div></div>`).join("");
   SOC.forEach(([k,,hint])=>{acctDraft.accounts[k]=acctDraft.accounts[k]||[];chipBox($("acc-"+k),acctDraft.accounts[k],hint,()=>{});});
   {const sb=SRC_BRAND&&(SMA.brands||[]).find(x=>x.name.trim().toLowerCase()===SRC_BRAND.trim().toLowerCase()),hx=sb&&(((sb.extra||{}).config||{}).handles||{}).x;
     if(hx&&$("acc-x")){const n=document.createElement("div");n.className="hint";n.style.fontSize="12.5px";
@@ -3112,8 +3112,8 @@ function renderBuilder(){const root=$("rb-root");
   if(AUTH_MODE!=="server"){root.innerHTML=`<div class="page-head"><div><h1>Custom Report Builder</h1><p class="sub">This needs the Sentimeter server and a login.</p></div></div>`;return;}
   if(window.RBX){window.RBX.render(root);return;}
   root.innerHTML=`<p class="hint" style="padding:24px">Loading the report builder…</p>`;
-  RB_LOAD=RB_LOAD||Promise.all([new Promise((ok,bad)=>{const l=document.createElement("link");l.rel="stylesheet";l.href="rb.css?v=a370fb649a";l.onload=ok;l.onerror=bad;document.head.appendChild(l);}),
-    fetch("rb.js?v=a370fb649a",{cache:"force-cache"}).then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.text();}).then(code=>{eval(code+"\n//# sourceURL=rb.js");})]);  // evaluated in the app's scope so the builder shares its live data
+  RB_LOAD=RB_LOAD||Promise.all([new Promise((ok,bad)=>{const l=document.createElement("link");l.rel="stylesheet";l.href="rb.css?v=f5548f91db";l.onload=ok;l.onerror=bad;document.head.appendChild(l);}),
+    fetch("rb.js?v=f5548f91db",{cache:"force-cache"}).then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.text();}).then(code=>{eval(code+"\n//# sourceURL=rb.js");})]);  // evaluated in the app's scope so the builder shares its live data
   const mine=RB_LOAD;if(RB_LOAD.waiting)return;RB_LOAD.waiting=true;
   mine.then(()=>{if(current()==="builder")window.RBX.render(root);}).catch(()=>{RB_LOAD=null;root.innerHTML=`<p class="neg-c" style="padding:24px">Could not load the report builder. Check the connection and reload.</p>`;});}
 

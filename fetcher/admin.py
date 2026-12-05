@@ -1186,6 +1186,11 @@ if __name__ == "__main__":
     ensure_nginx_snippet()
     migrate_public_data()
     try:
+        if fetch.migrate_x_actor():
+            print("X actor: moved the saved setting to", fetch.X_ACTOR, flush=True)
+    except Exception as e:
+        print("X actor migration:", e, flush=True)
+    try:
         sma.migrate_apps()
     except Exception as e:
         sys.stderr.write(f"apps: {e}\n")

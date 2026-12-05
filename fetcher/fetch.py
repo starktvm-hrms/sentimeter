@@ -284,7 +284,7 @@ def src_apify(cfg, kws):
     if x:
         terms = sorted({k for k in kws}, key=str.lower)
         try:
-            items = apify_run(x["actor"], {"searchTerms": terms, "maxItems": x.get("max_items", 200), "sort": "Latest"}, token)
+            items = apify_run(x["actor"], x_input(x["actor"], terms=terms, total=x.get("max_items", 200)), token)
             for t in items:
                 a = t.get("author") or {}
                 text = t.get("fullText") or t.get("text") or ""
@@ -321,12 +321,12 @@ PLATFORMS = ["facebook", "instagram", "x", "linkedin", "youtube", "tiktok", "sna
 DEFAULT_ACTORS = {
     "facebook": "apify~facebook-posts-scraper",
     "instagram": "apify~instagram-post-scraper",
-    "x": "apidojo~tweet-scraper",
+    "x": "kaitoeasyapi~twitter-x-data-tweet-scraper-pay-per-result-cheapest",
     "linkedin": "harvestapi~linkedin-profile-posts",
     "youtube": "youtube-data-api",
     "tiktok": "clockworks~tiktok-scraper",
     "snapchat": "parseforge~snapchat-scraper",
-    "x_search": "apidojo~tweet-scraper",
+    "x_search": "kaitoeasyapi~twitter-x-data-tweet-scraper-pay-per-result-cheapest",
     "instagram_hashtags": "apify~instagram-hashtag-scraper",
     "facebook_search": "apify~facebook-search-scraper",
     "linkedin_search": "harvestapi~linkedin-post-search",
@@ -361,6 +361,59 @@ DEFAULT_SETTINGS = {
     "run_after": "09:00",
     "timezone": "Asia/Kolkata",
 }
+
+
+X_ACTOR = DEFAULT_ACTORS["x"]
+OLD_X_ACTORS = {"apidojo~tweet-scraper", "apidojo/tweet-scraper"}
+
+
+def is_kaito(actor):
+    return "kaitoeasyapi" in str(actor or "").lower()
+
+
+def x_input(actor, handles=(), terms=(), since="", total=20, apidojo_extra=None):
+    """Input for the X actor in the format it expects.
+    kaitoeasyapi: X search syntax, one query per handle/term (from:handle, @handle -from:handle, since:YYYY-MM-DD), at least 20 items per query.
+    apidojo-style (and compatible actors): twitterHandles / searchTerms with start and sort."""
+    handles = [str(h).strip().lstrip("@").split("/")[-1] for h in handles if str(h).strip()]
+    terms = [str(t).strip() for t in terms if str(t).strip()]
+    if is_kaito(actor):
+        sd = f" since:{since[:10]}" if since else ""
+        q = [f"from:{h}{sd}" for h in handles]
+        q += [(f"{t} -from:{t.lstrip('@')}" if re.fullmatch(r"@\w{1,30}", t) else t) + sd for t in terms]
+        q = q[:15]
+        return {"searchTerms": q, "maxItems": max(20, -(-int(total) // max(1, len(q)))), "queryType": "Latest"}
+    if handles and not terms:
+        return {"twitterHandles": handles, "maxItems": total, "sort": "Latest", "start": since[:10], **(apidojo_extra or {})}
+    return {"searchTerms": terms[:15], "maxItems": total, "sort": "Latest", "start": since[:10]}
+
+
+def migrate_x_actor():
+    """Once: settings that still name the old default X actor (apidojo) move to the new default (kaitoeasyapi).
+    A marker file next to the settings records that this ran, so choosing apidojo again later is respected."""
+    mark = os.path.join(os.path.dirname(SETTINGS_PATH), ".x_actor_kaito")
+    if os.path.exists(mark):
+        return False
+    changed = False
+    try:
+        s = json.load(open(SETTINGS_PATH))
+        acts = s.get("actors") or {}
+        for k in ("x", "x_search"):
+            if acts.get(k) in OLD_X_ACTORS:
+                acts[k] = X_ACTOR
+                changed = True
+        if changed:
+            s["actors"] = acts
+            tmp = SETTINGS_PATH + ".tmp"
+            json.dump(s, open(tmp, "w"), indent=2)
+            os.replace(tmp, SETTINGS_PATH)
+    except FileNotFoundError:
+        pass
+    try:
+        open(mark, "w").write(iso(datetime.now(timezone.utc)) + "\n")
+    except OSError:
+        pass
+    return changed
 
 
 def load_settings():
@@ -693,14 +746,14 @@ MAPPERS = {
 }
 
 
-def platform_input(platform, accounts, keywords, per, total, today):
+def platform_input(platform, accounts, keywords, per, total, today, actor=None):
     if platform == "facebook":
         urls = [a if a.startswith("http") else f"https://www.facebook.com/{a.lstrip('@')}" for a in accounts]
         return {"startUrls": [{"url": u} for u in urls], "resultsLimit": per, "onlyPostsNewerThan": today}
     if platform == "instagram":
         return {"username": [a.lstrip("@") for a in accounts], "resultsLimit": per, "onlyPostsNewerThan": today, "skipPinnedPosts": True}
     if platform == "x":
-        return {"twitterHandles": [a.lstrip("@").split("/")[-1] for a in accounts], "maxItems": total, "sort": "Latest", "start": today}
+        return x_input(actor or DEFAULT_ACTORS["x"], handles=accounts, since=today, total=total)
     if platform == "linkedin":
         urls = [a if a.startswith("http") else f"https://www.linkedin.com/company/{a}/" for a in accounts]
         return {"targetUrls": urls, "maxPosts": per, "postedLimit": "24h", "includeReposts": False}
@@ -728,7 +781,7 @@ def platform_input(platform, accounts, keywords, per, total, today):
         return {"hashtags": tags, "resultsPerHashtag": max(1, total // max(1, len(tags))), "includeVideoUrls": False,
                 "includeLlmMetadata": False, "includeRelatedTopics": False}
     if platform == "x_search":
-        return {"searchTerms": keywords[:15], "maxItems": total, "sort": "Latest", "start": today}
+        return x_input(actor or DEFAULT_ACTORS["x_search"], terms=keywords, since=today, total=total)
     if platform == "instagram_hashtags":
         tags = sorted({k.lstrip("#").replace(" ", "").lower() for k in keywords if re.fullmatch(r"#?\w+", k)})[:20]
         return {"hashtags": tags, "resultsLimit": max(1, total // max(1, len(tags)))}
@@ -900,7 +953,7 @@ def src_social(cfg, kws, force=False):
             try:
                 base_terms = [] if (p == "x_search" and mention_only) else terms
                 jt = base_terms + [m for m in mention_terms.get(p, []) if m.lower() not in {x.lower() for x in base_terms}]
-                payload = platform_input(p, accounts.get(p, []), jt, per, total, since)
+                payload = platform_input(p, accounts.get(p, []), jt, per, total, since, actor)
                 (items, billed), used = with_keys(tgroup, lambda t: apify_run_capped(actor, payload, t, total), label=f"{label} {p}")
                 tgroup = f"{tgroup} key {key_mask(used)}"
             except Exception as e:

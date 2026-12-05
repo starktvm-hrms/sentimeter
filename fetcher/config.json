@@ -83,7 +83,7 @@
     "enabled": false,
     "every_hours": 6,
     "x": {
-      "actor": "apidojo~tweet-scraper",
+      "actor": "kaitoeasyapi~twitter-x-data-tweet-scraper-pay-per-result-cheapest",
       "max_items": 200
     },
     "instagram": {
