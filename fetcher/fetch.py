@@ -774,6 +774,21 @@ def social_groups(st):
     return out
 
 
+def brand_x_handles():
+    """{brand name (lower case): X handle} from each brand's Settings (Apify integration / Report handles).
+    Read straight from the brands file: the brand module imports this one, so it can't be imported here."""
+    try:
+        bs = json.load(open(os.path.join(os.environ.get("SENTIMETER_SMA_DIR", "/var/lib/sentimeter/sma"), "brands.json"))).get("brands") or []
+    except Exception:
+        return {}
+    out = {}
+    for b in bs:
+        h = str(((b.get("report") or {}).get("handles") or {}).get("x") or "").strip().lstrip("@")
+        if h and str(b.get("name") or "").strip():
+            out[b["name"].strip().lower()] = (b["name"].strip(), h)
+    return out
+
+
 def alert_keywords_by_brand():
     try:
         alerts = json.load(open(os.environ.get("SENTIMETER_SHARED", "/var/lib/sentimeter/shared.json"))).get("alerts") or []
@@ -812,12 +827,21 @@ def src_social(cfg, kws, force=False):
     handle = lambda a: a.rstrip("/").rsplit("/", 1)[-1].lstrip("@")
     out, any_billable, no_token_everywhere = [], False, True
 
-    for gname, gacc, gterms, glimit in social_groups(st):
+    groups = social_groups(st)
+    bxh = brand_x_handles()
+    have = {g[0].strip().lower() for g in groups if g[0]}
+    for low, (bname, h) in sorted(bxh.items()):   # brands with an X handle in Settings but no Sources list of their own
+        if low not in have:
+            groups.append((bname, {}, [], int(st.get("monthly_limit", 5000))))
+    for gname, gacc, gterms, glimit in groups:
         label = gname or "Shared"
         bu = mu["brands"].setdefault(gname, {"posts": 0})
         remaining = max(0, min(glimit, ceiling) - bu["posts"])
         allowance = remaining // days_left if days_left else 0
         accounts = {p: [a.strip() for a in gacc.get(p, []) if a.strip()] for p in PLATFORMS}
+        auto_x = (bxh.get(gname.strip().lower()) or (None, None))[1] if gname else None
+        if auto_x and auto_x.lower() not in {handle(a).lower() for a in accounts["x"]}:
+            accounts["x"].append(auto_x)   # the brand's X handle from its Settings counts for listening too
         terms = [s.strip() for s in gterms if s.strip()] or [k for k in kw_by_brand.get(gname.lower(), []) if k.strip()][:10]
         run_log = {"date": today, "time": now_l.strftime("%H:%M"), "group": label, "allowance": allowance, "limit": min(glimit, ceiling), "jobs": {}}
         yt_free = accounts["youtube"] and actors.get("youtube") == "youtube-data-api"
@@ -839,6 +863,12 @@ def src_social(cfg, kws, force=False):
         if st.get("include_mentions", True):
             mention_terms = {"x_search": [f"@{handle(a)}" for a in accounts["x"]], "instagram_hashtags": [handle(a) for a in accounts["instagram"]],
                              "tiktok_hashtags": [handle(a) for a in accounts["tiktok"]]}
+        mention_only = False
+        if auto_x and st.get("include_mentions", True) and "x_search" not in jobs:
+            jobs.append("x_search")   # tweets mentioning the brand's handle, even with X keyword search off
+            mention_only = True
+        if auto_x:
+            run_log["auto_x"] = auto_x
         if not jobs:
             continue
         any_billable = True
@@ -868,7 +898,8 @@ def src_social(cfg, kws, force=False):
                 run_log["jobs"][p] = {"skipped": "no Apify token for this platform"}
                 continue
             try:
-                jt = terms + [m for m in mention_terms.get(p, []) if m.lower() not in {x.lower() for x in terms}]
+                base_terms = [] if (p == "x_search" and mention_only) else terms
+                jt = base_terms + [m for m in mention_terms.get(p, []) if m.lower() not in {x.lower() for x in base_terms}]
                 payload = platform_input(p, accounts.get(p, []), jt, per, total, since)
                 (items, billed), used = with_keys(tgroup, lambda t: apify_run_capped(actor, payload, t, total), label=f"{label} {p}")
                 tgroup = f"{tgroup} key {key_mask(used)}"

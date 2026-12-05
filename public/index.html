@@ -1886,6 +1886,9 @@ function renderSources(){
     <div style="display:flex;flex-direction:column;gap:6px;min-width:0"><div class="chipbox loc" id="acc-${k}"></div>
     <div class="toolbar"><span class="hint">Actor</span><input type="text" id="act-${k}" value="${esc(acctDraft.actors[k]||SOC_DEF[k])}" style="flex:1;min-width:200px" aria-label="${name} actor">${k==="youtube"?`<span class="hint">“youtube-data-api” uses your free YouTube key instead of Apify</span>`:""}</div></div>`).join("");
   SOC.forEach(([k,,hint])=>{acctDraft.accounts[k]=acctDraft.accounts[k]||[];chipBox($("acc-"+k),acctDraft.accounts[k],hint,()=>{});});
+  {const sb=SRC_BRAND&&(SMA.brands||[]).find(x=>x.name.trim().toLowerCase()===SRC_BRAND.trim().toLowerCase()),hx=sb&&(((sb.extra||{}).config||{}).handles||{}).x;
+    if(hx&&$("acc-x")){const n=document.createElement("div");n.className="hint";n.style.fontSize="12.5px";
+      n.innerHTML=`Also tracked automatically: <b>@${esc(hx.replace(/^@/,""))}</b> from ${esc(sb.name)}'s Settings, with tweets that mention it.`;$("acc-x").after(n);}}
   $("kw-form").innerHTML=KWJOBS.map(([k,plat,name,hint])=>`<label class="f"><span class="src" style="background:${PCOLOR[plat]};margin-right:6px">${ABBR[plat]}</span>${name}</label>
     <div style="display:flex;flex-direction:column;gap:6px;min-width:0"><label style="display:inline-flex;gap:8px;align-items:center"><input type="checkbox" id="kw-${k}" ${acctDraft.keyword_search[k]?"checked":""} style="accent-color:var(--accent)"> ${hint}</label>
     <div class="toolbar"><span class="hint">Actor</span><input type="text" id="act-${k}" value="${esc(acctDraft.actors[k]||SOC_DEF[k])}" style="flex:1;min-width:200px" aria-label="${name} actor"></div></div>`).join("");
