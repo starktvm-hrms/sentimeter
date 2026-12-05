@@ -11,6 +11,8 @@
   - Changing the handle starts a fresh dataset.
   - Listening data (mentions, keyword search) belongs in the Listening & Sentiment views, not in the X analytics tab.
 
+- One X actor setting (Sources & keys) serves listening and brand posts (`sma_extra.actor_for`). Any replacement actor must match apidojo/tweet-scraper's input and output.
+
 ## Working on this repo
 - The app is built from `src/` by `python3 build.py`, which writes `public/` (commit both).
 - The live server pulls `main` about every 5 minutes. A deploy is confirmed when the live `index.html` matches the commit's `public/index.html`.

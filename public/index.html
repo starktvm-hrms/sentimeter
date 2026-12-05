@@ -1884,7 +1884,7 @@ function renderSources(){
   $("run-after").textContent=st.run_after||"09:00";if(document.activeElement!==$("run-time"))$("run-time").value=st.run_after||"09:00";
   $("acct-form").innerHTML=SOC.map(([k,name,hint])=>`<label class="f"><span class="src" style="background:${PCOLOR[name]};margin-right:6px">${ABBR[name]}</span>${name}</label>
     <div style="display:flex;flex-direction:column;gap:6px;min-width:0"><div class="chipbox loc" id="acc-${k}"></div>
-    <div class="toolbar"><span class="hint">Actor</span><input type="text" id="act-${k}" value="${esc(acctDraft.actors[k]||SOC_DEF[k])}" style="flex:1;min-width:200px" aria-label="${name} actor">${k==="youtube"?`<span class="hint">“youtube-data-api” uses your free YouTube key instead of Apify</span>`:""}</div></div>`).join("");
+    <div class="toolbar"><span class="hint">Actor</span><input type="text" id="act-${k}" value="${esc(acctDraft.actors[k]||SOC_DEF[k])}" style="flex:1;min-width:200px" aria-label="${name} actor">${k==="youtube"?`<span class="hint">“youtube-data-api” uses your free YouTube key instead of Apify</span>`:k==="x"?`<span class="hint">Also used for brands' own X posts (Settings › Apify integration). The actor must take the same input as apidojo/tweet-scraper (twitterHandles, searchTerms, start, sort, maxItems).</span>`:""}</div></div>`).join("");
   SOC.forEach(([k,,hint])=>{acctDraft.accounts[k]=acctDraft.accounts[k]||[];chipBox($("acc-"+k),acctDraft.accounts[k],hint,()=>{});});
   {const sb=SRC_BRAND&&(SMA.brands||[]).find(x=>x.name.trim().toLowerCase()===SRC_BRAND.trim().toLowerCase()),hx=sb&&(((sb.extra||{}).config||{}).handles||{}).x;
     if(hx&&$("acc-x")){const n=document.createElement("div");n.className="hint";n.style.fontSize="12.5px";
@@ -2656,7 +2656,7 @@ function mrModel(b,Pin){
   if(plats.some(p=>p.key==="facebook"||p.key==="instagram")||social.length)postSlides("Post-wise performance - Facebook & Instagram",social,"social");
   plats.filter(p=>p.key==="youtube").forEach(p=>slides.push({type:"plat",p}));
   if(plats.some(p=>p.key==="youtube"))postSlides("Post-wise performance - YouTube",yts,"yt");
-  plats.filter(p=>p.key==="x").forEach(p=>slides.push({type:"plat",p}));
+  plats.filter(p=>p.key==="x").forEach(p=>{const X=xStats(b,P.allDays.filter(k=>k<=localDay(new Date())),P.prevDays);slides.push(X.cur.posts||X.fNow!=null?{type:"xtab",X}:{type:"plat",p});});
   if(plats.some(p=>p.key==="x"))postSlides("Post-wise performance - X",xs,"x");
   plats.filter(p=>p.key==="linkedin").forEach(p=>slides.push({type:"plat",p}));
   if(plats.some(p=>p.key==="linkedin"))postSlides("Post-wise performance - LinkedIn",lis,"li");
@@ -2853,6 +2853,18 @@ function slExtraHTML(b,M,s){
     <div class="sl-apb"><div class="sl-apm"><span class="d">${esc(r.objective||"")}</span></div><p class="sl-apt1">${esc((r.name||"").slice(0,70))}</p><p class="sl-apx">${esc((r.campaign||"").slice(0,90))}</p>
     <div class="sl-aps" style="flex-wrap:wrap;gap:.3cqw 1.2cqw"><span><b>${adsMoney(r.spend,r.currency,true)}</b> spent</span><span><b>${compact(r.reach||0)}</b> reach</span>${r.result_type&&r.result_type!=="Reach"?`<span><b>${r.results==null?"–":compact(r.results)}</b> ${esc(r.result_type.toLowerCase())}</span>`:""}</div></div></div>`).join("")}</div></div>
     <div class="sl-note">The four ads with the highest spend in this ${M.P.word}.</div></section>`;
+  if(s.type==="xtab"){const X=s.X,c=X.cur,p=X.prv,ch=(a,z)=>{if(!X.hasPrev||a==null||z==null||!z)return "";const [cl,t]=mrChg((a-z)/Math.abs(z));return `<em class="sl-chg ${cl}" style="font-style:normal">${t}</em>`;};
+    const K=[["Followers",X.fNow==null?"–":compact(X.fNow),X.gained!=null?`<span>${X.gained>=0?"+":""}${fmtInt(X.gained)} in ${M.P.word}</span>`:""],["Posts",fmtInt(c.posts),ch(c.posts,p.posts)],["Views",compact(c.views),ch(c.views,p.views)],
+      ["Engagements",compact(c.engagements),ch(c.engagements,p.engagements)],["Engagement rate",X.er(c)!=null?pctf(X.er(c)):"–",""],["Avg. views / post",c.posts?compact(c.views/c.posts):"–",""],
+      ["Likes",compact(c.likes),ch(c.likes,p.likes)],["Reposts",compact(c.reposts),ch(c.reposts,p.reposts)],["Replies",compact(c.replies),ch(c.replies,p.replies)],["Bookmarks",compact(c.bookmarks),ch(c.bookmarks,p.bookmarks)]];
+    const days=M.P.allDays.filter(k=>k<=localDay(new Date())),top=X.top.slice(0,5);
+    return `<section class="sl">${slHead("03 / Channel analysis",`Platform-wise performance - X${X.prof.handle?" · @"+esc(X.prof.handle):""}`)}<div class="sl-body" style="display:grid;grid-template-rows:auto 1fr;gap:1.3cqw;bottom:5.6cqw">
+      <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:1cqw">${K.map(([l,v,x])=>`<div class="sl-kc" style="--a:#111;padding:.9cqw 1cqw .8cqw 1.4cqw"><i>${l}</i><b style="font-size:1.9cqw;margin:.35cqw 0 .2cqw">${v}</b><span>${x||"&nbsp;"}</span></div>`).join("")}</div>
+      <div style="display:grid;grid-template-columns:1fr 1.25fr;gap:1.6cqw;min-height:0">
+        <div class="sl-ch"><h4>Views per day<span>by post date</span></h4>${slChart({title:"Views",kind:"bar",series:[{name:"Views",color:"111111",values:days.map(k=>(X.daily[k]||{}).views||0)}]},days,900,330)}</div>
+        <div class="sl-ch" style="padding:.8cqw 1cqw"><h4>Top posts<span>by engagements</span></h4>${top.length?`<table class="sl-apt" style="font-size:.85cqw"><thead><tr><th style="width:5.5cqw">Date</th><th>Post</th><th style="width:5cqw;text-align:right">Views</th><th style="width:5cqw;text-align:right">Eng.</th><th style="width:4.6cqw;text-align:right">Rate</th></tr></thead><tbody>
+          ${top.map(t=>`<tr><td>${pubDay(t.published)}</td><td class="t">${esc((t.text||"").slice(0,70))}</td><td style="text-align:right">${t.views==null?"–":compact(t.views)}</td><td style="text-align:right">${compact(t.eng)}</td><td style="text-align:right">${t.views?pctf(t.eng/t.views):"–"}</td></tr>`).join("")}</tbody></table>`:`<div class="sl-empty" style="height:auto">No posts in this ${M.P.word}.</div>`}</div></div></div>
+      <div class="sl-note">Public data collected with Apify: the brand's own X posts only (no reposts or mentions), counted on the day they were posted, with views and engagements as of the last collection. Engagements = likes, reposts, replies, quotes and bookmarks; engagement rate = engagements ÷ views.${X.hasPrev?` Changes compare with the previous ${M.P.word}.`:""}</div></section>`;}
   if(s.type==="vsplit"){const V=s.V,c=V.cur,p=V.prev||{},ig=V.plat==="instagram",nm=ig?"Instagram":"Facebook",col=ig?"#d62976":"#1877f2";
     const chg=(a,z)=>{const v=vsChg(a,z);if(v==null)return "";const [cl,t]=mrChg(v);return `<em class="sl-chg ${cl}" style="font-style:normal;font-size:.9cqw">${t}</em>`;};
     const kpi=(l,v,z,sub)=>`<div class="sl-kc" style="--a:${col}"><i>${l}</i><b>${v==null?"–":compact(v)}</b><span>${chg(v,z)}${sub||""}</span></div>`;
@@ -2986,6 +2998,25 @@ async function mrPPTExtra(pptx,s,sd,M,head,chip,imgs){
       s.addText(r.campaign||"",{x:x+.07,y:y+cw+.4,w:cw-.14,h:.2,fontFace:F,fontSize:6,color:C.mut,margin:0,fit:"shrink"});
       s.addText(`${adsMoney(r.spend,r.currency,true)} spent   ${compact(r.reach||0)} reach\n${r.results==null?"–":compact(r.results)} ${(r.result_type||"results").toLowerCase()}`,{x:x+.07,y:y+chh-.42,w:cw-.14,h:.36,fontFace:F,fontSize:6.5,color:C.mut,margin:0});}
     note(`The four ads with the highest spend in this ${M.P.word}.`);return true;}
+  if(sd.type==="xtab"){const X=sd.X,c=X.cur,p=X.prv,chg=(a,z)=>!X.hasPrev||a==null||z==null||!z?"":mrChg((a-z)/Math.abs(z))[1];
+    head(s,"03 / Channel analysis",`Platform-wise performance - X${X.prof.handle?" · @"+X.prof.handle:""}`);
+    const K=[["Followers",X.fNow==null?"–":compact(X.fNow),X.gained!=null?`${X.gained>=0?"+":""}${fmtInt(X.gained)} in ${M.P.word}`:""],["Posts",fmtInt(c.posts),chg(c.posts,p.posts)],["Views",compact(c.views),chg(c.views,p.views)],
+      ["Engagements",compact(c.engagements),chg(c.engagements,p.engagements)],["Engagement rate",X.er(c)!=null?pctf(X.er(c)):"–",""],["Avg. views / post",c.posts?compact(c.views/c.posts):"–",""],
+      ["Likes",compact(c.likes),chg(c.likes,p.likes)],["Reposts",compact(c.reposts),chg(c.reposts,p.reposts)],["Replies",compact(c.replies),chg(c.replies,p.replies)],["Bookmarks",compact(c.bookmarks),chg(c.bookmarks,p.bookmarks)]];
+    const cw=(9.14-4*.12)/5;K.forEach(([l,v,x],i)=>{const xx=.43+(i%5)*(cw+.12),y=.98+Math.floor(i/5)*.7;
+      s.addShape(pptx.shapes.ROUNDED_RECTANGLE,{x:xx,y,w:cw,h:.6,rectRadius:.05,fill:{color:C.card},line:{color:C.card,width:0}});s.addShape(pptx.shapes.RECTANGLE,{x:xx,y:y+.03,w:.04,h:.54,fill:{color:"111111"},line:{color:"111111",width:0}});
+      s.addText(l.toUpperCase(),{x:xx+.12,y:y+.05,w:cw-.16,h:.14,fontFace:F,fontSize:6,bold:true,color:"5F6661",margin:0});s.addText(v,{x:xx+.12,y:y+.2,w:cw-.16,h:.24,fontFace:F,fontSize:12,bold:true,color:C.ink,margin:0});
+      if(x)s.addText(x,{x:xx+.12,y:y+.44,w:cw-.16,h:.12,fontFace:F,fontSize:5.5,color:C.mut,margin:0});});
+    const days=M.P.allDays.filter(k=>k<=localDay(new Date())),ev=Math.max(1,Math.ceil(days.length/8));
+    s.addShape(pptx.shapes.ROUNDED_RECTANGLE,{x:.43,y:2.45,w:4.0,h:2.6,rectRadius:.06,fill:{color:"FFFFFF"},line:{color:C.ln,width:.75}});
+    s.addText("Views per day (by post date)",{x:.55,y:2.5,w:3.7,h:.18,fontFace:F,fontSize:7,bold:true,color:C.ink,margin:0});
+    s.addChart(pptx.charts.BAR,[{name:"Views",labels:days.map((d,k)=>k%ev===0?fmtDay(d):""),values:days.map(k=>(X.daily[k]||{}).views||0)}],{x:.5,y:2.7,w:3.85,h:2.3,chartColors:["111111"],barGapWidthPct:40,showLegend:false,...axis});
+    const top=X.top.slice(0,5),cell=(t,o={})=>({text:String(t),options:{fontSize:6.5,color:C.ink,valign:"middle",border:[{type:"none"},{type:"none"},{type:"solid",pt:.5,color:C.ln},{type:"none"}],...o}});
+    if(top.length)s.addTable([["Date","Post","Views","Eng.","Rate"].map((t,i)=>cell(t.toUpperCase(),{bold:true,color:"FFFFFF",fill:{color:"141414"},fontSize:6,align:i>1?"right":"left"})),
+      ...top.map(t=>[cell(pubDay(t.published)),cell((t.text||"").slice(0,70)),cell(t.views==null?"–":compact(t.views),{align:"right"}),cell(compact(t.eng),{align:"right"}),cell(t.views?pctf(t.eng/t.views):"–",{align:"right"})])],
+      {x:4.6,y:2.45,w:4.97,colW:[.55,2.92,.5,.5,.5],rowH:.36,fontFace:F,margin:.04});
+    else s.addText(`No posts in this ${M.P.word}.`,{x:4.6,y:3.4,w:4.97,h:.3,fontFace:F,fontSize:9,color:C.mut,align:"center"});
+    note("Public data (Apify): the brand's own X posts only, counted on the day posted, with views and engagements as of the last collection. Engagement rate = engagements ÷ views.");return true;}
   if(sd.type==="vsplit"){const V=sd.V,c=V.cur,p=V.prev||{},ig=V.plat==="instagram",nm=ig?"Instagram":"Facebook",col=ig?"D62976":"1877F2";
     head(s,"06 / Paid media",`${nm} views: organic vs ads - ${b.name}`);const ch=(a,z)=>{const v=vsChg(a,z);return v==null?"":mrChg(v)[1];};
     const box=(x,w,l,v,sub)=>{s.addShape(pptx.shapes.ROUNDED_RECTANGLE,{x,y:1.0,w,h:.78,rectRadius:.06,fill:{color:C.card},line:{color:C.card,width:0}});s.addShape(pptx.shapes.RECTANGLE,{x,y:1.03,w:.045,h:.72,fill:{color:col},line:{color:col,width:0}});
@@ -3297,6 +3328,15 @@ function xDaily(b){const d=(SMA.extra[b.id]||{}).x||{},out={},t=localDay(new Dat
   for(let k=first;k<=t;k=addDays(k,1))out[k]={posts:0,views:0,likes:0,reposts:0,replies:0,quotes:0,bookmarks:0,engagements:0};
   ps.forEach(p=>{const k=localDay(new Date(p.published)),o=out[k];if(!o)return;o.posts++;["views","likes","reposts","replies","quotes","bookmarks"].forEach(f=>o[f]+=+p[f]||0);
     o.engagements+=(+p.likes||0)+(+p.reposts||0)+(+p.replies||0)+(+p.quotes||0)+(+p.bookmarks||0);});return out;}
+/* X stats for a period (same figures as the X tab): own tweets only, by post date */
+function xStats(b,days,prevDays){const d=(SMA.extra[b.id]||{}).x||{},prof=d.profile||{},ps=d.posts||[],daily=xDaily(b);
+  const F=["posts","views","likes","reposts","replies","quotes","bookmarks","engagements"],sum=(ds,f)=>ds.reduce((a,k)=>a+((daily[k]||{})[f]||0),0);
+  const cur={},prv={};F.forEach(f=>{cur[f]=sum(days,f);prv[f]=sum(prevDays||[],f);});
+  const fh=d.followers_hist||{},fk=Object.keys(fh).sort(),z=days[days.length-1],inP=fk.filter(k=>k>=days[0]&&k<=z),before=fk.filter(k=>k<days[0]);
+  const fNow=inP.length?fh[inP[inP.length-1]]:(z>=localDay(new Date())||!fk.length)?(prof.followers??(fk.length?fh[fk[fk.length-1]]:null)):fh[fk.filter(k=>k<=z).pop()]??null;
+  const fStart=before.length?fh[before[before.length-1]]:inP.length?fh[inP[0]]:null,gained=fStart!=null&&fNow!=null&&(before.length||inP.length>1)?fNow-fStart:null;
+  const top=ps.filter(p=>{const k=localDay(new Date(p.published));return k>=days[0]&&k<=z;}).map(p=>({...p,eng:(+p.likes||0)+(+p.reposts||0)+(+p.replies||0)+(+p.quotes||0)+(+p.bookmarks||0)})).sort((a,c)=>c.eng-a.eng);
+  return {d,prof,daily,cur,prv,hasPrev:(prevDays||[]).some(k=>daily[k]&&daily[k].posts),fNow,gained,top,er:o=>o.views?o.engagements/o.views:null};}
 function smaReportX(b){
   const d=(SMA.extra[b.id]||{}).x||{},prof=d.profile||{},ps=d.posts||[];
   if(!apOn(b,"x")&&!ps.length)return `<div class="card"><p class="empty">X isn't collected for ${esc(b.name)} yet. In <a href="#sma-${b.id}-settings">Settings › Apify integration</a>, add the X handle, tick <b>Collect with Apify</b>, save and click <b>Sync now</b>.</p></div>`;

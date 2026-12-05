@@ -330,6 +330,18 @@ def scrape_map(plat, i, h):
     return None, None
 
 
+def actor_for(plat):
+    """The Apify actor for a brand's own posts. X follows the X actor chosen on Sources & keys (one setting for listening and brand posts)."""
+    if plat == "x":
+        try:
+            a = str((fetch.load_settings().get("actors") or {}).get("x") or "").strip()
+            if re.fullmatch(r"[A-Za-z0-9_.\-]+[~/][A-Za-z0-9_.\-]+", a):
+                return a.replace("/", "~")
+        except Exception:
+            pass
+    return APIFY_ACTORS[plat]
+
+
 def sync_scrape(bid, plat, full=False):
     b = sma.get_brand(bid)
     handle = config(b)["handles"].get(plat, "")
@@ -350,7 +362,7 @@ def sync_scrape(bid, plat, full=False):
         cap = 60 if first else 30
 
         def run(since_day):
-            return fetch.with_keys(TOKEN_GROUP[plat], lambda t: fetch.apify_run_capped(APIFY_ACTORS[plat], scrape_input(plat, handle, cap, since_day, first), t, cap),
+            return fetch.with_keys(TOKEN_GROUP[plat], lambda t: fetch.apify_run_capped(actor_for(plat), scrape_input(plat, handle, cap, since_day, first), t, cap),
                                    key_env(), label=f"{sma.get_brand(bid)['name']} {plat} posts")
 
         def parse(items):
