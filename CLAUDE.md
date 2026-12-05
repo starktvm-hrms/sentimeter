@@ -1,0 +1,17 @@
+# Sentimeter: project rules
+
+## X (Twitter)
+- **Scrape both kinds of X data:**
+  - the brand's own handle data: its tweets, followers and engagement, from Brand › Settings › Apify integration;
+  - public data about the brand (listening): tweets that mention the handle, plus X keyword search when it's enabled on Sources & keys.
+  - The brand's X handle from Settings is always included in listening automatically (`fetcher/fetch.py`, `brand_x_handles` / `src_social`).
+- **The X analytics tab shows the brand's own handle only.** Analytics › Platform reports › X uses only tweets written by the brand's X handle.
+  - Never mix in mentions, keyword-search results, other accounts' tweets or retweets.
+  - The filter lives in `fetcher/sma_extra.py` (`scrape_map`: author must equal the handle, retweets dropped).
+  - Changing the handle starts a fresh dataset.
+  - Listening data (mentions, keyword search) belongs in the Listening & Sentiment views, not in the X analytics tab.
+
+## Working on this repo
+- The app is built from `src/` by `python3 build.py`, which writes `public/` (commit both).
+- The live server pulls `main` about every 5 minutes. A deploy is confirmed when the live `index.html` matches the commit's `public/index.html`.
+- `public/version.txt` names the commit the build started from, so it shows the previous commit.
