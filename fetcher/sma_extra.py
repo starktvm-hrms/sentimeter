@@ -163,7 +163,7 @@ def public(b):
     st = {}
     for k in APIFY_PLATFORMS:
         d = load(bid, fname(k))
-        st[k] = {"last_sync": d.get("last_sync"), "syncing": (bid, k) in BUSY, "last_error": d.get("last_error", ""),
+        st[k] = {"last_sync": d.get("last_sync"), "syncing": (bid, k) in BUSY, "last_error": d.get("last_error", ""), "last_note": d.get("last_note", ""),
                  "posts": len(d.get("posts") or []), "followers": (d.get("profile") or {}).get("followers"), "items_month": (d.get("billed") or {}).get(month, 0)}
     return {"config": config(b), "apify": st, "x": st["x"],
             "competitors": {"last_sync": c.get("last_sync"), "syncing": (bid, "competitors") in BUSY, "last_error": c.get("last_error", ""),
@@ -348,17 +348,57 @@ def sync_scrape(bid, plat, full=False):
         first = full or not last
         since = sma.iso(time.time() - 35 * 86400) if first else sma.iso(min(time.time() - 7 * 86400, datetime.strptime(last, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp() - 2 * 86400))
         cap = 60 if first else 30
-        (items, billed), tok = fetch.with_keys(TOKEN_GROUP[plat], lambda t: fetch.apify_run_capped(APIFY_ACTORS[plat], scrape_input(plat, handle, cap, since[:10], first), t, cap),
-                                               key_env(), label=f"{sma.get_brand(bid)['name']} {plat} posts")
-        posts, prof = [], {}
-        for i in items:
-            if not isinstance(i, dict) or i.get("noResults") or i.get("error"):
-                continue
-            post, pr = scrape_map(plat, i, handle)
-            if pr:
-                prof.update({k: v for k, v in pr.items() if v is not None})
-            if post and post.get("published"):
-                posts.append(post)
+
+        def run(since_day):
+            return fetch.with_keys(TOKEN_GROUP[plat], lambda t: fetch.apify_run_capped(APIFY_ACTORS[plat], scrape_input(plat, handle, cap, since_day, first), t, cap),
+                                   key_env(), label=f"{sma.get_brand(bid)['name']} {plat} posts")
+
+        def parse(items):
+            posts, prof, why = [], {}, {"items": len(items), "flagged": 0, "reposts": 0, "others": 0, "undated": 0, "msgs": [], "authors": set()}
+            for i in items:
+                if not isinstance(i, dict):
+                    continue
+                if i.get("noResults") or i.get("error") or i.get("demo"):
+                    why["flagged"] += 1
+                    m = str(i.get("error") or i.get("message") or i.get("errorDescription") or ("Apify found no results" if i.get("noResults") else "")).strip()
+                    if m and m not in why["msgs"]:
+                        why["msgs"].append(m[:200])
+                    continue
+                post, pr = scrape_map(plat, i, handle)
+                if pr:
+                    prof.update({k: v for k, v in pr.items() if v is not None})
+                if post and post.get("published"):
+                    posts.append(post)
+                elif post:
+                    why["undated"] += 1
+                elif plat == "x" and (i.get("isRetweet") or i.get("retweet")):
+                    why["reposts"] += 1
+                else:
+                    why["others"] += 1
+                    au = str(_first(i, "author.userName", "ownerUsername", "username") or "")
+                    if au:
+                        why["authors"].add(au)
+            return posts, prof, why
+
+        (items, billed), tok = run(since[:10])
+        posts, prof, why = parse(items)
+        if first and not posts:   # nothing in the last 35 days: look back a year once (accounts that post rarely)
+            since = sma.iso(time.time() - 365 * 86400)
+            (items2, b2), tok = run(since[:10])
+            billed += b2
+            posts, prof2, why = parse(items2)
+            prof.update(prof2)
+        if plat == "x" and tok and prof.get("followers") is None:
+            try:  # follower count from the profile when no own tweet carried it
+                its, b2 = fetch.apify_run_capped(X_USER_ACTOR, {"twitterHandles": [handle], "maxItems": 1, "getFollowers": False, "getFollowing": False}, tok, 3)
+                f = next((x for x in its if _key(_first(x, "userName", "username", "screen_name")) == _key(handle)), None)
+                if f:
+                    prof.update({"name": f.get("name") or prof.get("name"), "followers": _n(_first(f, "followers", "followersCount", "followers_count"))})
+                elif not its:
+                    why["msgs"].append(f"No X profile found for @{handle}: check the handle")
+                billed += b2
+            except Exception as e:
+                sma.log(f"x followers {bid}: {e}")
         if plat in ("facebook", "instagram") and tok:
             try:  # follower count: one profile lookup
                 if plat == "instagram":
@@ -382,7 +422,21 @@ def sync_scrape(bid, plat, full=False):
             d.setdefault("followers_hist", {})[datetime.now(timezone.utc).strftime("%Y-%m-%d")] = prof["followers"]
         d.setdefault("billed", {})[month] = (d.get("billed") or {}).get(month, 0) + billed
         d["last_sync"] = sma.iso()
-        _log(d, True, f"{len(posts)} posts", {"billed": billed})
+        note = ""
+        if not posts:
+            bits = []
+            if why["msgs"]:
+                bits.append("Apify said: " + "; ".join(why["msgs"][:3]))
+            if why["reposts"]:
+                bits.append(f"{why['reposts']} were reposts")
+            if why["others"]:
+                bits.append(f"{why['others']} were by other accounts" + (f" ({', '.join(sorted(why['authors'])[:3])})" if why["authors"] else ""))
+            if why["undated"]:
+                bits.append(f"{why['undated']} had no date")
+            note = (f"No posts by {handle} since {since[:10]}. " + (f"Apify returned {why['items']} item{'s' if why['items'] != 1 else ''}: " + "; ".join(bits) + "." if bits else
+                    "Apify returned nothing for this account: check the handle, and that the account is public."))[:600]
+        d["last_note"] = note
+        _log(d, True, f"{len(posts)} posts" + (f" ({note})" if note else ""), {"billed": billed})
     except Exception as e:
         _log(d, False, f"{plat}: {e}")
         sma.log(f"apify {plat} sync {bid}: {e}")
