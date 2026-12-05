@@ -515,6 +515,32 @@ def note_key(tok, ok, err="", label="", refused=False):
         log("apify key status:", e)
 
 
+def test_keys(env=None):
+    """Check every Apify key with Apify's read-only account endpoints (no actor runs, no credit used).
+    Returns masked results: account, plan and this month's usage against its limit."""
+    out = []
+    for g, toks in key_lists(env).items():
+        for t in toks:
+            r = {"group": g, "fp": key_fp(t), "mask": key_mask(t)}
+            try:
+                me = (apify_call("/users/me", t, timeout=20) or {}).get("data") or {}
+                r.update({"ok": True, "username": me.get("username") or "", "plan": ((me.get("plan") or {}).get("id") or "").replace("_", " ").title()})
+                try:
+                    lim = (apify_call("/users/me/limits", t, timeout=20) or {}).get("data") or {}
+                    used, cap = (lim.get("current") or {}).get("monthlyUsageUsd"), (lim.get("limits") or {}).get("maxMonthlyUsageUsd")
+                    r.update({"used_usd": used, "limit_usd": cap})
+                    if used is not None and cap and used >= cap:
+                        r.update({"ok": False, "error": "This account has used its whole monthly limit; Apify will refuse runs until it resets or the limit is raised."})
+                except Exception:
+                    pass
+                note_key(t, r["ok"], r.get("error", ""), "Key test")
+            except Exception as e:
+                r.update({"ok": False, "error": str(e)[:300]})
+                note_key(t, False, str(e), "Key test", refused=isinstance(e, ApifyRefused))
+            out.append(r)
+    return out
+
+
 def with_keys(group, fn, env=None, label=""):
     """Run fn(token) with this fetch's key; when Apify refuses a key, try the next one. Returns (result, token used)."""
     order = key_order(group, env)

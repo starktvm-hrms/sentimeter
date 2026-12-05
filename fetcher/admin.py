@@ -1010,6 +1010,8 @@ class H(BaseHTTPRequestHandler):
                 os.replace(tmp, path)
                 return self.send(200, {"ok": True, "rows": len(buf["rows"])})
             return self.send(400, {"error": "Unknown step"})
+        if self.path == "/api/keys/test":
+            return self.send(200, {"tests": fetch.test_keys(read_env()), "key_status": fetch.key_status(read_env())})
         if self.path == "/api/keys":
             try:
                 b = self.body()

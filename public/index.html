@@ -1897,12 +1897,21 @@ function renderSources(){
   {const el=$("key-apify-state");const n=+ADM.keys.apify||0;el.textContent=n?nk(n):"Not set";el.className="pill "+(n?"pos":"neu");}
   const grp=(id,own)=>{const el=$(id);own=+own||0;if(own){el.textContent=nk(own);el.className="pill pos";}else if(ADM.keys.apify){el.textContent="Uses default";el.className="pill neu";}else{el.textContent="Not set";el.className="pill neg";}};
   const KG={meta:"Facebook & Instagram",x_linkedin:"X & LinkedIn",other:"Other platforms",default:"Default"},ks=ADM.key_status||[];
-  $("key-status").innerHTML=ks.length?`<div class="eyebrow" style="margin:14px 0 6px">Apify keys (${ks.length}) · rotated on every fetch</div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Group</th><th>Key</th><th>Last used</th><th>Status</th><th class="r">Uses</th><th></th></tr></thead><tbody>${ks.map(k=>`<tr>
-      <td>${esc(KG[k.group]||k.group)}${k.next?` <span class="pill pos" title="The next fetch in this group starts with this key">Next</span>`:""}</td><td><code>${esc(k.mask)}</code></td>
+  const KT=ADM.keytest||{};const tst=k=>{const t=KT[k.group+":"+k.fp];if(!t)return `<span class="hint">–</span>`;
+    return t.ok?`<span class="pos-c">Works</span><div class="hint">${esc(t.username||"")}${t.plan?" · "+esc(t.plan):""}${t.limit_usd?` · $${(+t.used_usd||0).toFixed(2)} of $${(+t.limit_usd).toFixed(2)} used this month`:""}</div>`
+      :`<span class="neg-c">Doesn't work</span><div class="hint" style="max-width:380px">${esc(String(t.error||"").slice(0,200))}</div>`;};
+  $("key-status").innerHTML=ks.length?`<div class="toolbar" style="margin:14px 0 6px;align-items:center"><div class="eyebrow" style="margin:0">Apify keys (${ks.length}) · rotated on every fetch</div><span class="spacer" style="flex:1"></span><span class="${ADM.keytestBad?"neg-c":ADM.keytestAt?"pos-c":"hint"}" id="key-test-msg">${ADM.keytestMsg||"Checks each key with Apify (no runs, no credit used)"}</span><button class="btn" type="button" id="key-test">Test keys</button></div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Group</th><th>Key</th><th>Test</th><th>Last used</th><th>Status</th><th class="r">Uses</th><th></th></tr></thead><tbody>${ks.map(k=>`<tr>
+      <td>${esc(KG[k.group]||k.group)}${k.next?` <span class="pill pos" title="The next fetch in this group starts with this key">Next</span>`:""}</td><td><code>${esc(k.mask)}</code></td><td>${tst(k)}</td>
       <td>${k.last_used?relAgo(k.last_used)+(k.last_job?`<div class="hint">${esc(k.last_job)}</div>`:""):`<span class="hint">Not used yet</span>`}</td>
       <td>${k.last_error&&(!k.last_ok||k.last_error_at>k.last_ok)?`<span class="neg-c" title="${esc(k.last_error)}">Refused ${k.last_error_at?relAgo(k.last_error_at):""}</span><div class="hint" style="max-width:420px">${esc(k.last_error.slice(0,160))}${k.last_error.length>160?"…":""}</div>`:k.last_ok?`<span class="pos-c">OK ${relAgo(k.last_ok)}</span>`:"–"}</td>
       <td class="r">${fmtInt(k.uses||0)}${k.fails?`<div class="hint">${fmtInt(k.fails)} refused</div>`:""}</td>
       <td class="r"><button class="btn danger" type="button" data-keyrm="${esc(k.group)}:${esc(k.fp)}" style="padding:4px 10px;font-size:12.5px">Remove</button></td></tr>`).join("")}</tbody></table></div>`:"";
+  if($("key-test"))$("key-test").onclick=async e=>{const btn=e.currentTarget;btn.disabled=true;btn.textContent="Testing…";
+    try{const j=await adm("/keys/test",{method:"POST",body:"{}"});ADM.keytest={};(j.tests||[]).forEach(t=>ADM.keytest[t.group+":"+t.fp]=t);if(j.key_status)ADM.key_status=j.key_status;
+      const n=(j.tests||[]).length,bad=(j.tests||[]).filter(t=>!t.ok).length;ADM.keytestAt=Date.now();ADM.keytestBad=bad;
+      ADM.keytestMsg=!n?"No Apify keys to test":bad?`${bad} of ${n} key${n===1?"":"s"} don't work`:`All ${n} key${n===1?"":"s"} work`;renderSources();}
+    catch(err){btn.disabled=false;btn.textContent="Test keys";const m=$("key-test-msg");if(m){m.textContent=err.message;m.className="neg-c";}}};
   $("key-status").querySelectorAll("[data-keyrm]").forEach(btn=>btn.onclick=async()=>{if(btn.dataset.arm!=="1"){btn.dataset.arm="1";btn.textContent="Click again to remove";return;}
     const [g,fp]=btn.dataset.keyrm.split(":");try{ADM=await adm("/keys",{method:"POST",body:JSON.stringify({remove:{group:g,fp}})});$("key-msg").textContent="Key removed.";renderSources();}catch(e){$("key-msg").textContent=e.message;}});
   grp("key-apify-meta-state",ADM.keys.apify_meta);grp("key-apify-xli-state",ADM.keys.apify_x_linkedin);grp("key-apify-other-state",ADM.keys.apify_other);
