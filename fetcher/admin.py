@@ -618,7 +618,17 @@ class H(BaseHTTPRequestHandler):
                     try:
                         body = self.body()
                         if what == "x/sync" or what.startswith("apify/"):
-                            sma_extra.run_async(bid, ex.group(3) or "x", full=bool(body.get("full")))
+                            plat = ex.group(3) or "x"
+                            frm, to = str(body.get("from") or ""), str(body.get("to") or "")
+                            if frm or to:   # a past date range (X): e.g. a whole month for its report
+                                if plat != "x" or not (re.fullmatch(r"\d{4}-\d{2}-\d{2}", frm) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", to)) or frm > to:
+                                    return self.send(400, {"error": "Choose a valid date range (X only)."}) or True
+                                from datetime import date as _date
+                                if (_date.fromisoformat(to) - _date.fromisoformat(frm)).days > 92:
+                                    return self.send(400, {"error": "Fetch up to 3 months at a time."}) or True
+                                sma_extra.run_async(bid, plat, frm=frm, to=to)
+                            else:
+                                sma_extra.run_async(bid, plat, full=bool(body.get("full")))
                         else:
                             sma_extra.run_async(bid, "competitors")
                     except RuntimeError:

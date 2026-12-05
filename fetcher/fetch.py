@@ -371,20 +371,20 @@ def is_kaito(actor):
     return "kaitoeasyapi" in str(actor or "").lower()
 
 
-def x_input(actor, handles=(), terms=(), since="", total=20, apidojo_extra=None):
+def x_input(actor, handles=(), terms=(), since="", total=20, apidojo_extra=None, until=""):
     """Input for the X actor in the format it expects.
     kaitoeasyapi: X search syntax, one query per handle/term (from:handle, @handle -from:handle, since:YYYY-MM-DD), at least 20 items per query.
     apidojo-style (and compatible actors): twitterHandles / searchTerms with start and sort."""
     handles = [str(h).strip().lstrip("@").split("/")[-1] for h in handles if str(h).strip()]
     terms = [str(t).strip() for t in terms if str(t).strip()]
     if is_kaito(actor):
-        sd = f" since:{since[:10]}" if since else ""
+        sd = (f" since:{since[:10]}" if since else "") + (f" until:{until[:10]}" if until else "")
         q = [f"from:{h}{sd}" for h in handles]
         q += [(f"{t} -from:{t.lstrip('@')}" if re.fullmatch(r"@\w{1,30}", t) else t) + sd for t in terms]
         q = q[:15]
         return {"searchTerms": q, "maxItems": max(20, -(-int(total) // max(1, len(q)))), "queryType": "Latest"}
     if handles and not terms:
-        return {"twitterHandles": handles, "maxItems": total, "sort": "Latest", "start": since[:10], **(apidojo_extra or {})}
+        return {"twitterHandles": handles, "maxItems": total, "sort": "Latest", "start": since[:10], **({"end": until[:10]} if until else {}), **(apidojo_extra or {})}
     return {"searchTerms": terms[:15], "maxItems": total, "sort": "Latest", "start": since[:10]}
 
 

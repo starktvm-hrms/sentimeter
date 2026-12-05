@@ -12,7 +12,8 @@
   - Listening data (mentions, keyword search) belongs in the Listening & Sentiment views, not in the X analytics tab.
 
 - One X actor setting (Sources & keys) serves listening and brand posts (`sma_extra.actor_for`). The default is kaitoeasyapi/twitter-x-data-tweet-scraper-pay-per-result-cheapest. Build its input only through `fetch.x_input` (X search syntax, at least 20 items per query); apidojo-style input is kept for compatible actors.
-- X views (tab, deck slide, builder element) share `xStats` in `src/app.template.html`.
+- X views (tab, deck slide, group report, builder element) share `xStats` in `src/app.template.html`.
+- X is collected automatically every day (`sma_extra.daily_due`, failed runs retried every 3 h). Past months: `sync_scrape(..., frm, to)` / "Fetch month" (X only).
 
 ## Working on this repo
 - The app is built from `src/` by `python3 build.py`, which writes `public/` (commit both).

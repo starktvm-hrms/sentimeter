@@ -2960,7 +2960,7 @@ function mrAllPosts(b,M){const img=p=>p.thumb?thumbUrl(b.id,p.thumb):p.pic;
 function mrAllSlides(b,M,mode){if(!mode||mode==="off")return [];const all=mrAllPosts(b,M);if(!all.length)return [];
   const per=mode==="table"?12:8,pages=Math.ceil(all.length/per);
   return Array.from({length:pages},(_,i)=>({type:"allposts",mode,items:all.slice(i*per,i*per+per),from:i*per,total:all.length,page:i+1,pages}));}
-function grpModel(g,bs){const SOCIAL=["cover","handles","dash","table","plat","posts"];const mode=SMA.grpAll||"cards";
+function grpModel(g,bs){const SOCIAL=["cover","handles","dash","table","plat","xtab","posts"];const mode=SMA.grpAll||"cards";
   const parts=bs.map(b=>{const M=mrModel(b);return {b,M:{...M,slides:M.slides.filter(x=>SOCIAL.includes(x.type)).concat(mrAllSlides(b,M,mode),paidSlides(b,M.P,SMA.grpPaid!=="off"),mrPubSlides(b,M.P))}};});
   const P=parts[0].M.P,toDate=parts.some(x=>x.M.toDate);
   const file=`${g.name} - Social Media ${P.kind==="week"?"Weekly Report":P.kind==="quarter"?"Quarterly Report":"Report"} - ${P.label}`.replace(/[–—]/g,"-").replace(/[\\/:*?"<>|]+/g," ").replace(/\s+/g," ").trim();
@@ -3516,6 +3516,9 @@ function bindReport(b){
     document.querySelectorAll("#sma-root [data-aph]").forEach(i=>handles[i.dataset.aph]=i.value.trim());
     const miss=APK.filter(k=>apify[k]&&!handles[k]);if(miss.length){smaMsg("Add the handle for "+miss.map(k=>MRP[k].n).join(", ")+" first.",true);return;}
     try{await smaApi(`/brands/${b.id}`,{method:"PUT",body:JSON.stringify({report:{apify,handles}})});await smaRefresh();smaMsg("Apify settings saved. Click Sync now to collect the first posts, or wait for the 9:00 run.");}catch(err){smaMsg(err.message,true);}};
+  document.querySelectorAll("#sma-root [data-apback]").forEach(btn=>btn.onclick=async()=>{const k=btn.dataset.apback,m=document.querySelector(`#sma-root [data-apmonth="${k}"]`).value;
+    const [y,mo]=m.split("-").map(Number),last=new Date(Date.UTC(y,mo,0)).toISOString().slice(0,10),today=localDay(new Date()),to=last>today?today:last;btn.disabled=true;
+    try{await smaApi(`/brands/${b.id}/apify/${k}/sync`,{method:"POST",body:JSON.stringify({from:m+"-01",to})});smaMsg(`Fetching ${MRP[k].n} posts from ${m+"-01"} to ${to}…`);setTimeout(smaRefresh,1500);}catch(err){smaMsg(err.message,true);btn.disabled=false;}});
   document.querySelectorAll("#sma-root [data-apsync]").forEach(btn=>btn.onclick=async()=>{const k=btn.dataset.apsync;
     try{await smaApi(`/brands/${b.id}/apify/${k}/sync`,{method:"POST",body:JSON.stringify({full:!((b.extra.apify||{})[k]||{}).last_sync})});smaMsg(MRP[k].n+" collection started.");setTimeout(smaRefresh,1500);}catch(err){smaMsg(err.message,true);}});
   $("rep-csync").onclick=async()=>{try{await smaApi(`/brands/${b.id}/competitors/sync`,{method:"POST",body:"{}"});smaMsg("Competitor follower refresh started.");setTimeout(smaRefresh,1500);}catch(err){smaMsg(err.message,true);}};
@@ -3533,7 +3536,8 @@ function smaSettingsApify(b){const e=b.extra||{},c=e.config||{apify:{},handles:{
       <td><label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" data-apk="${k}" ${c.apify[k]?"checked":""} ${h?"":"disabled"} title="${h?"":"Type the handle first"}"> ${off&&c.apify[k]?`<span class="hint">backup only</span>`:""}</label>${tok?"":`<div class="hint neg-c">No ${gname[grp[k]]} token</div>`}</td>
       <td>${s.posts?`${fmtInt(s.posts)} posts`:(s.followers!=null?"0 posts":"–")}${s.followers!=null?` · ${compact(s.followers)} followers`:""}${s.last_note&&!s.last_error?`<div class="hint" style="font-size:12.5px;max-width:360px;color:#b45309">${esc(s.last_note)}</div>`:""}</td>
       <td>${s.syncing?"Running…":s.last_sync?relAgo(s.last_sync):"Never"}${s.last_error?`<div class="neg-c" style="font-size:12.5px">${esc(s.last_error)}</div>`:""}</td>
-      <td class="r"><button class="btn" type="button" style="font-family:inherit;padding:4px 10px;font-size:12.5px" data-apsync="${k}" ${s.syncing||!h||!c.apify[k]?"disabled":""} title="${!h||!c.apify[k]?"Add the handle, tick Collect with Apify and save first":""}">Sync now</button></td></tr>`;}).join("")}</tbody></table></div>
+      <td class="r"><button class="btn" type="button" style="font-family:inherit;padding:4px 10px;font-size:12.5px" data-apsync="${k}" ${s.syncing||!h||!c.apify[k]?"disabled":""} title="${!h||!c.apify[k]?"Add the handle, tick Collect with Apify and save first":""}">Sync now</button>
+        ${k==="x"&&h&&c.apify[k]?`<div style="display:flex;gap:6px;justify-content:flex-end;margin-top:6px"><select class="select" data-apmonth="x" aria-label="Month to fetch" style="padding:4px 8px;font-size:12.5px">${Array.from({length:7},(_,i)=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);const m=d.toISOString().slice(0,7);return `<option value="${m}" ${i===1?"selected":""}>${d.toLocaleDateString("en-IN",{month:"long",year:"numeric"})}</option>`;}).join("")}</select><button class="btn" type="button" data-apback="x" ${s.syncing?"disabled":""} style="font-family:inherit;padding:4px 10px;font-size:12.5px" title="Fetch every post from that month (for its report)">Fetch month</button></div>`:""}</td></tr>`;}).join("")}</tbody></table></div>
     <div class="form-actions"><span class="hint">Type a handle, tick <b>Collect with Apify</b>, save, then <b>Sync now</b>. ${fmtInt(items)} Apify results for this brand this month. Each run collects up to 30 new posts per platform (60 on the first run).</span><span class="spacer"></span><button class="btn primary" type="button" id="ap-save">Save Apify settings</button></div>
   </div></div>`;}
 function smaSettingsX(b){

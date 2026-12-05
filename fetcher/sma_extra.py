@@ -7,7 +7,7 @@ Report settings live in the brand record under "report":
 Data files: <brand>/x.json and <brand>/competitors.json.
 """
 import json, os, re, threading, time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import fetch
 import sma
@@ -263,13 +263,13 @@ def _date(v):
         return ""
 
 
-def scrape_input(plat, h, cap, since, full, actor=None):
+def scrape_input(plat, h, cap, since, full, actor=None, until=""):
     if plat == "facebook":
         return {"startUrls": [{"url": f"https://www.facebook.com/{h}"}], "resultsLimit": cap, "onlyPostsNewerThan": since}
     if plat == "instagram":
         return {"username": [h], "resultsLimit": cap, "onlyPostsNewerThan": since, "skipPinnedPosts": True}
     if plat == "x":
-        return fetch.x_input(actor or X_ACTOR, handles=[h], since=since, total=cap, apidojo_extra={"includeSearchTerms": False})
+        return fetch.x_input(actor or X_ACTOR, handles=[h], since=since, total=cap, apidojo_extra={"includeSearchTerms": False}, until=until)
     if plat == "linkedin":
         return {"targetUrls": [f"https://www.linkedin.com/company/{h}/"], "maxPosts": cap, "postedLimit": "month" if full else "week", "includeReposts": False}
     if plat == "youtube":
@@ -342,7 +342,8 @@ def actor_for(plat):
     return APIFY_ACTORS[plat]
 
 
-def sync_scrape(bid, plat, full=False):
+def sync_scrape(bid, plat, full=False, frm=None, to=None):
+    """Collect a brand's own posts with Apify. frm/to (YYYY-MM-DD, X only): fetch that date range instead of the newest posts (a past month)."""
     b = sma.get_brand(bid)
     handle = config(b)["handles"].get(plat, "")
     name = fname(plat)
@@ -357,13 +358,18 @@ def sync_scrape(bid, plat, full=False):
         if (d.get("profile") or {}).get("handle", "").lower() != handle.lower():
             d = {"followers_hist": {}, "posts": [], "billed": d.get("billed") or {}}
         last = max([p.get("published", "") for p in d.get("posts") or []] or [""])
-        first = full or not last
+        back = bool(frm and to and plat == "x")
+        first = (full or not last) and not back
         since = sma.iso(time.time() - 35 * 86400) if first else sma.iso(min(time.time() - 7 * 86400, datetime.strptime(last, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp() - 2 * 86400))
-        cap = 60 if first else 30
+        cap = 400 if back else 60 if first else 30
+        until = ""
+        if back:   # a past period: everything the account posted between frm and to
+            since = frm + "T00:00:00Z"
+            until = (datetime.strptime(to, "%Y-%m-%d") + timedelta(days=1)).strftime("%Y-%m-%d")
 
         def run(since_day):
-            return fetch.with_keys(TOKEN_GROUP[plat], lambda t: fetch.apify_run_capped(actor_for(plat), scrape_input(plat, handle, cap, since_day, first, actor_for(plat)), t, cap),
-                                   key_env(), label=f"{sma.get_brand(bid)['name']} {plat} posts")
+            return fetch.with_keys(TOKEN_GROUP[plat], lambda t: fetch.apify_run_capped(actor_for(plat), scrape_input(plat, handle, cap, since_day, first, actor_for(plat), until), t, cap),
+                                   key_env(), label=f"{sma.get_brand(bid)['name']} {plat} posts" + (f" {frm}..{to}" if back else ""))
 
         def parse(items):
             posts, prof, why = [], {}, {"items": len(items), "flagged": 0, "reposts": 0, "others": 0, "undated": 0, "msgs": [], "authors": set()}
@@ -447,12 +453,17 @@ def sync_scrape(bid, plat, full=False):
                 bits.append(f"{why['undated']} had no date")
             note = (f"No posts by {handle} since {since[:10]}. " + (f"Apify returned {why['items']} item{'s' if why['items'] != 1 else ''}: " + "; ".join(bits) + "." if bits else
                     "Apify returned nothing for this account: check the handle, and that the account is public."))[:600]
+        if back:
+            note = f"Fetched {frm} to {to}: {len(posts)} post{'s' if len(posts) != 1 else ''}." + (f" {note}" if note else "")
+            d.setdefault("backfills", {})[frm[:7] if frm[:7] == to[:7] else f"{frm}..{to}"] = {"at": sma.iso(), "posts": len(posts)}
         d["last_note"] = note
         _log(d, True, f"{len(posts)} posts" + (f" ({note})" if note else ""), {"billed": billed})
+        if not back:
+            d["last_sync_date"] = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     except Exception as e:
         _log(d, False, f"{plat}: {e}")
         sma.log(f"apify {plat} sync {bid}: {e}")
-    d["last_sync_date"] = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    d["last_attempt_at"] = sma.iso()
     save(bid, name, d)
 
 
@@ -659,8 +670,10 @@ def daily_due(today):
         bid = b["id"]
         try:
             for k in APIFY_PLATFORMS:
-                if cfg["apify"][k] and cfg["handles"].get(k) and load(bid, fname(k)).get("last_sync_date") != today and (bid, k) not in BUSY:
-                    run_async(bid, k)
+                st = load(bid, fname(k))
+                retry_ok = not st.get("last_attempt_at") or time.time() - datetime.strptime(st["last_attempt_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp() > 3 * 3600
+                if cfg["apify"][k] and cfg["handles"].get(k) and st.get("last_sync_date") != today and retry_ok and (bid, k) not in BUSY:
+                    run_async(bid, k)   # daily; a failed run is retried every 3 hours until one succeeds that day
             c = load(bid, "competitors.json")
             if c.get("last_attempt_month") != month and (bid, "competitors") not in BUSY and any(competitor_handles(b).values()):
                 run_async(bid, "competitors")
