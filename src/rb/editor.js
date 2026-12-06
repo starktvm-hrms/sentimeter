@@ -351,7 +351,7 @@ function addElement(e, opts = {}) {
 function addKind(kind, at) {
   const doc = ST.doc;
   if (kind === "pagebreak") { insertPage(ST.page + 1); return; }
-  if (kind === "header" || kind === "footer") { doc[kind].enabled = true; curPage()[kind] = "inherit"; commit(kind); ST.sel = []; ST.rtab = "hf"; renderAll(); return; }
+  if (kind === "header" || kind === "footer") { doc[kind].enabled = true; curPage()[kind] = "inherit"; commit(kind); ST.sel = []; ST.rtab = kind; renderAll(); return; }
   if (kind === "columns") {
     const n = 2, [pw] = pageDims(doc, curPage()), gap = 16, W = Math.min(698, pw - 96), cw = (W - gap * (n - 1)) / n, g = uid("g"), y = at ? at[1] - 100 : 160;
     const els = Array.from({ length: n }, (_, i) => { const c = makeEl("container", doc); Object.assign(c, { x: Math.round((pw - W) / 2 + i * (cw + gap)), y: Math.round(y), w: Math.round(cw), h: 200, group: g, name: "Column " + (i + 1) }); return c; });

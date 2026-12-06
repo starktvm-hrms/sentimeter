@@ -190,7 +190,8 @@ function advPanel(els) {
     ${one ? `<p class="rb-note">Element ID ${e.id}</p>` : ""}`;
 }
 function renderDocPanel(R) {
-  const tabs = [["page", "Page"], ["hf", "Header & footer"], ["report", "Report"]];
+  const tabs = [["page", "Page"], ["header", "Header"], ["footer", "Footer"], ["report", "Report"]];
+  if (ST.rtab === "hf") ST.rtab = "header";
   const tab = tabs.some(t => t[0] === ST.rtab) ? ST.rtab : "page";
   const doc = ST.doc, pg = curPage();
   let body = "";
@@ -202,23 +203,33 @@ function renderDocPanel(R) {
     ${F("Header text on this page", inTxt(PG("headerText"), pg.headerText, "Uses the report header text"))}
     <div class="rb-btnrow"><button type="button" class="btn" data-act="duppage">Duplicate page</button><button type="button" class="btn danger" data-act="delpage">Delete page</button></div>
     <p class="rb-note">Tip: click an empty spot and drag to select several elements; Shift-click adds to the selection.</p>`;
-  if (tab === "hf") {
-    const H = doc.header, Fo = doc.footer;
-    body = `<div class="rb-subh">Header</div>${inChk(D("header.enabled"), H.enabled, "Show a header")}
+  const pagesBox = kind => `<div class="rb-subh">Apply to pages</div><div class="rb-pagechk">${doc.pages.map((p, i) => `<label class="rb-chk"><input type="checkbox" data-hfpage="${i}" data-hfkind="${kind}" ${showHF(doc, i, kind) ? "checked" : ""}> ${i + 1}. ${esc(p.name)}</label>`).join("")}</div>
+      <div class="rb-btnrow"><button type="button" class="btn" data-act="hfall:${kind}">All pages follow the report setting</button></div><p class="rb-note">Ticks choose which pages show the ${kind}. Each page can also override it in its Page settings.</p>`;
+  const brandBox = kind => { const bid = doc.brand, bn = brandName(bid), st = BSTYLE[bid] || {}, has = !!st[kind];
+    return `<div class="rb-subh">${bid ? esc(bn) + "'s " + kind : "Brand " + kind}</div>${bid ? `<div class="rb-box">
+      <p class="rb-note" style="margin:0 0 8px">${has ? `${esc(bn)} has a saved ${kind}${st[kind + "_at"] ? ` (saved ${esc(relAgo(st[kind + "_at"]))}${st[kind + "_by"] ? " by " + esc(st[kind + "_by"]) : ""})` : ""}. New ${esc(bn)} reports start with it, and switching a report to ${esc(bn)} applies it.` : `Save this ${kind} for ${esc(bn)}: every new ${esc(bn)} report then starts with it. Each brand can have its own.`}</p>
+      <div class="rb-btnrow"><button type="button" class="btn primary" data-act="bsave:${kind}">${has ? "Update" : "Save as"} ${esc(bn)}'s ${kind}</button>${has ? `<button type="button" class="btn" data-act="bload:${kind}">Use saved ${kind}</button><button type="button" class="btn danger" data-act="bdel:${kind}">Remove saved</button>` : ""}</div></div>` : `<p class="rb-note">Choose the report's brand in the top bar to save a ${kind} for that brand.</p>`}`; };
+  if (tab === "header") {
+    const H = doc.header;
+    body = `${inChk(D("header.enabled"), H.enabled, "Show a header")}
       <div class="rb-2">${F("Height", inNum(D("header.height"), H.height, { min: 24, max: 240 }))}${F("Text colour", inCol(D("header.color"), H.color))}</div>
       ${F("Background", inCol(D("header.bg"), H.bg))}
       <div class="rb-chks">${inChk(D("header.clientLogo"), H.clientLogo, "Client logo")}${inChk(D("header.agencyLogo"), H.agencyLogo, "Agency logo")}${inChk(D("header.title"), H.title, "Report title")}${inChk(D("header.brand"), H.brand, "Brand name")}</div>
       ${F("Custom text", inTxt(D("header.text"), H.text, "e.g. Confidential · {{reporting_period}}"))}
       ${F("First page", inSel(D("header.firstPage"), [["same", "Same as other pages"], ["hide", "No header"], ["custom", "Different first-page header"]], H.firstPage))}
       ${H.firstPage === "custom" ? `<div class="rb-box">${F("First-page text", inTxt(D("header.first.text"), (H.first || {}).text, ""))}<div class="rb-2">${F("Height", inNum(D("header.first.height"), (H.first || {}).height || H.height, { min: 24, max: 400 }))}${F("Background", inCol(D("header.first.bg"), (H.first || {}).bg || H.bg))}</div></div>` : ""}
-      <div class="rb-subh">Footer</div>${inChk(D("footer.enabled"), Fo.enabled, "Show a footer")}
+      ${brandBox("header")}${pagesBox("header")}`;
+  }
+  if (tab === "footer") {
+    const Fo = doc.footer;
+    body = `${inChk(D("footer.enabled"), Fo.enabled, "Show a footer")}
       <div class="rb-2">${F("Height", inNum(D("footer.height"), Fo.height, { min: 20, max: 160 }))}${F("Text colour", inCol(D("footer.color"), Fo.color))}</div>
       ${F("Background", inCol(D("footer.bg"), Fo.bg))}
       <div class="rb-chks">${inChk(D("footer.pageNumber"), Fo.pageNumber, "Page number")}${inChk(D("footer.total"), Fo.total, "Total pages")}${inChk(D("footer.agency"), Fo.agency, "Agency name")}${inChk(D("footer.website"), Fo.website, "Website")}${inChk(D("footer.copyright"), Fo.copyright, "Copyright")}</div>
       ${F("Custom text", inTxt(D("footer.text"), Fo.text, ""))}
       ${F("First page", inSel(D("footer.firstPage"), [["same", "Same as other pages"], ["hide", "No footer"]], Fo.firstPage))}
-      <div class="rb-subh">Apply to pages</div><div class="rb-pagechk">${doc.pages.map((p, i) => `<label class="rb-chk"><input type="checkbox" data-hfpage="${i}" ${showHF(doc, i, "header") ? "checked" : ""}> ${i + 1}. ${esc(p.name)}</label>`).join("")}</div>
-      <div class="rb-btnrow"><button type="button" class="btn" data-act="hfall">All pages follow the report setting</button></div><p class="rb-note">Ticks choose which pages show the header and footer. Each page can also override them in its Page settings.</p>`;
+      <p class="rb-note">Agency name, website and copyright wording are set in the Report tab.</p>
+      ${brandBox("footer")}${pagesBox("footer")}`;
   }
   if (tab === "report") body = `${F("Report name", inTxt(D("name"), doc.name))}${F("Client name", inTxt(D("client"), doc.client))}
     ${F("Agency name", inTxt(D("agency"), doc.agency))}${F("Website", inTxt(D("website"), doc.website))}${F("Copyright", inTxt(D("copyright"), doc.copyright))}

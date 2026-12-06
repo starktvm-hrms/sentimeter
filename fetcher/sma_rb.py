@@ -90,6 +90,39 @@ def save_report(rid, raw, user):
     return doc
 
 
+HF_KEYS = {"header": {"enabled", "height", "bg", "color", "clientLogo", "agencyLogo", "title", "brand", "text", "firstPage", "first"},
+           "footer": {"enabled", "height", "bg", "color", "pageNumber", "total", "copyright", "agency", "website", "text", "firstPage"}}
+
+
+def brand_style(bid):
+    """A brand's saved report header and footer ({} when none): new reports for the brand start with them."""
+    return (sma._load(_dir("brand_styles.json"), {}) or {}).get(bid) or {}
+
+
+def set_brand_style(bid, part, value, user):
+    if part not in HF_KEYS:
+        raise ValueError("Unknown part.")
+    if value is not None:
+        if not isinstance(value, dict) or len(json.dumps(value)) > 20000:
+            raise ValueError("That header or footer can't be saved.")
+        value = {k: v for k, v in value.items() if k in HF_KEYS[part]}
+    with LOCK:
+        all_ = sma._load(_dir("brand_styles.json"), {}) or {}
+        cur = all_.get(bid) or {}
+        if value is None:
+            cur.pop(part, None)
+        else:
+            cur[part] = value
+            cur[part + "_by"], cur[part + "_at"] = user, sma.iso()
+        if any(k in cur for k in HF_KEYS):
+            all_[bid] = cur
+        else:
+            all_.pop(bid, None)
+        os.makedirs(_dir(), exist_ok=True)
+        sma._save(_dir("brand_styles.json"), all_, 0o640)
+    return cur
+
+
 def delete_report(rid):
     if not re.fullmatch(r"r[0-9a-f]{10}", rid or ""):
         raise KeyError("Report not found")

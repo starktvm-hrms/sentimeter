@@ -26,6 +26,19 @@ async function rbRender(root) {
   if (m[2]) { ST.step = 3; root.className = "rb-pv-root"; root.innerHTML = `<div class="rb-shell">${stepsHTML(3)}<div id="rb-prev"></div></div><div id="rb-toast" class="rb-toast"></div>`; renderPreview($q("#rb-prev")); $q("#rb-status").innerHTML = saveStatus(); return; }
   ST.step = 2; renderEditor(root, seq);
 }
+/* brand header/footer styles (saved per brand on the server) */
+const BSTYLE = {};
+async function brandStyle(bid, fresh) {
+  if (!bid) return {};
+  if (!fresh && BSTYLE[bid]) return BSTYLE[bid];
+  try { BSTYLE[bid] = (await smaApi(`/rb/brandstyle/${bid}`)).style || {}; } catch (e) { BSTYLE[bid] = BSTYLE[bid] || {}; }
+  return BSTYLE[bid];
+}
+function applyBrandStyle(doc, st) {
+  let n = 0;
+  ["header", "footer"].forEach(k => { if (st && st[k]) { doc[k] = Object.assign({}, doc[k], clone(st[k])); n++; } });
+  return n;
+}
 function openDoc(d, rid) {
   ST = { doc: d, rid, page: 0, sel: [], zoom: 1, fit: true, grid: 8, snap: true, showGrid: false, hist: [], fut: [], dirty: false, editing: null, etab: "content", rtab: "page", ltab: "el", savedAt: d.updated ? Date.parse(d.updated) : null };
   d.assets = d.assets || []; d.theme = d.theme || { font: "Inter", accent: "#6739F5", ink: "#17132B" };
@@ -107,6 +120,7 @@ async function renderStep1(root) {
       else { doc = newDoc({ brand: NEWR.brand, orientation: NEWR.orient }); if (isPaidList()) doc.type = "paid"; if (NEWR.tpl.startsWith("b:")) applyBuiltin(doc, NEWR.tpl.slice(2)); }
       if (isPaidList()) doc.type = "paid";
       doc.client = NEWR.client || (b2 ? b2.name : ""); doc.compare = NEWR.compare;
+      if (!NEWR.tpl.startsWith("s:")) applyBrandStyle(doc, await brandStyle(NEWR.brand, true));   // the brand's own header and footer (saved templates keep theirs)
       doc.period = NEWR.preset === "custom" ? { preset: "custom", from: NEWR.from, to: NEWR.to } : { preset: NEWR.preset };
       doc.name = NEWR.name.trim() || `${b2 ? b2.name + " – " : ""}${NEWR.tpl.startsWith("b:") ? tplList().find(x => "b:" + x[0] === NEWR.tpl)[1] : NEWR.tpl.startsWith("s:") ? doc.name : isPaidList() ? "Paid Media Report" : "Social Media Report"}`;
       const j = await putDoc("new", doc); doc.id = j.id; LIST.items = null;
@@ -134,6 +148,7 @@ async function renderEditor(root, seq) {
   $q("#rb-stage-host").innerHTML = `<div class="rb-loading"><span class="rb-spin"></span>Loading analytics data…</div>`;
   if (!LIST.items) loadList().then(() => ST.ltab === "tpl" && renderLeft());
   try { await ensureData(ST.doc); } catch (e) { toast("Some analytics could not be loaded: " + e.message, 6000, true); }
+  brandStyle(ST.doc.brand).then(() => { if (ST && ["header", "footer"].includes(ST.rtab) && !selEls().length) renderRight(); });
   if (current() !== "builder" || !$q("#rb-stage-host") || seq !== RSEQ) return;   // a newer render took over
   if (ST.fit) ST.zoom = fitZoom();
   renderTop(); renderNav(); renderStage(); renderRight();
@@ -216,7 +231,8 @@ function bindEditor(root) {
   top.addEventListener("change", ev => {
     const id = ev.target.id;
     if (id === "rb-name") { ST.doc.name = ev.target.value.trim() || "Untitled report"; commit("name"); renderStage(); }
-    if (id === "rb-brand") { ST.doc.brand = ev.target.value; if (ST.doc.brand) try { setCurBrand(ST.doc.brand); renderBrandNav("builder"); } catch (e) {} const b = SMA.brands.find(x => x.id === ST.doc.brand); if (b && !ST.doc.client) ST.doc.client = b.name; MODELS.clear(); commit("brand"); ensureData(ST.doc).then(() => { renderAll(); }); }
+    if (id === "rb-brand") { const nb = ev.target.value; if (nb) brandStyle(nb).then(st => { if (ST && ST.doc.brand === nb && applyBrandStyle(ST.doc, st)) { commit("brand header/footer"); renderStage(); renderNavSoon(); renderRight(); toast(`Using ${brandName(nb)}'s header and footer (Ctrl+Z to undo)`, 4000); } });
+      ST.doc.brand = ev.target.value; if (ST.doc.brand) try { setCurBrand(ST.doc.brand); renderBrandNav("builder"); } catch (e) {} const b = SMA.brands.find(x => x.id === ST.doc.brand); if (b && !ST.doc.client) ST.doc.client = b.name; MODELS.clear(); commit("brand"); ensureData(ST.doc).then(() => { renderAll(); }); }
     if (id === "rb-preset") setPeriod(ev.target.value === "custom" ? { preset: "custom", from: rbPeriod(ST.doc).from, to: rbPeriod(ST.doc).to } : { preset: ev.target.value });
     if (id === "rb-from" || id === "rb-to") { const f = $q("#rb-from").value, t = $q("#rb-to").value; if (f && t && f <= t) setPeriod({ preset: "custom", from: f, to: t }); else toast("The start date must be before the end date", 3000, true); }
     if (id === "rb-zoomsel") { if (ev.target.value === "fit") { ST.fit = true; ST.zoom = fitZoom(); } else { ST.fit = false; ST.zoom = +ev.target.value || 1; } renderStage(); renderTop(); }
@@ -312,7 +328,7 @@ function onField(ev, final) {
   if (act === "snapchk") ST.snap = v;
   if (act === "gridchk") { ST.showGrid = v; renderStage(); }
   if (act === "gridsize" && final) { ST.grid = clamp(+v || 0, 0, 64); renderStage(); }
-  if (t.dataset.hfpage != null && final) { const i = +t.dataset.hfpage; doc.pages[i].header = v ? "show" : "hide"; doc.pages[i].footer = v ? "show" : "hide"; commit("hf pages"); renderStage(); renderNavSoon(); }
+  if (t.dataset.hfpage != null && final) { const i = +t.dataset.hfpage, kd = t.dataset.hfkind || "both"; if (kd !== "footer") doc.pages[i].header = v ? "show" : "hide"; if (kd !== "header") doc.pages[i].footer = v ? "show" : "hide"; commit("hf pages"); renderStage(); renderNavSoon(); }
 }
 
 /* ----- actions ----- */
@@ -356,6 +372,17 @@ async function doAct(a, btn) {
     case "pgbg": return pickFile("image", async f => { toast("Uploading…", 30000); try { const r = await uploadFile(f); curPage().bgImage = r.src; commit("bg"); renderStage(); renderNavSoon(); renderRight(); toast("Background set"); } catch (e) { toast(e.message, 6000, true); } });
     case "pgbgclear": curPage().bgImage = ""; commit("bg"); renderStage(); renderNavSoon(); return renderRight();
     case "hfall": doc.pages.forEach(p => { p.header = "inherit"; p.footer = "inherit"; }); commit("hf"); renderStage(); renderNavSoon(); return renderRight();
+    case "hfall:header": case "hfall:footer": { const kd = a.slice(6); doc.pages.forEach(p => { p[kd] = "inherit"; }); commit(kd); renderStage(); renderNavSoon(); return renderRight(); }
+    case "bsave:header": case "bsave:footer": case "bload:header": case "bload:footer": case "bdel:header": case "bdel:footer": {
+      const [op, part] = a.split(":"), bid = doc.brand, bn = brandName(bid);
+      if (!bid) return toast("Choose the report's brand first (top bar)", 4000, true);
+      try {
+        if (op === "bsave") { BSTYLE[bid] = (await smaApi(`/rb/brandstyle/${bid}`, { method: "PUT", body: JSON.stringify({ part, value: doc[part] }) })).style; toast(`Saved as ${bn}'s ${part}: new ${bn} reports start with it`, 4500); }
+        else if (op === "bdel") { BSTYLE[bid] = (await smaApi(`/rb/brandstyle/${bid}`, { method: "PUT", body: JSON.stringify({ part, value: null }) })).style; toast(`${bn}'s saved ${part} removed`); }
+        else { const st = await brandStyle(bid, true); if (!st[part]) return toast(`${bn} has no saved ${part} yet`, 3500, true); doc[part] = Object.assign({}, doc[part], clone(st[part])); commit(part); renderStage(); renderNavSoon(); toast(`${bn}'s ${part} applied`); }
+      } catch (e) { toast(e.message, 5000, true); }
+      return renderRight();
+    }
     case "clearfmt": {
       if (ST.editing) {   // while typing: clear just the selected words, or the whole box when nothing is selected
         const sel = window.getSelection(), node = $q(`#rb-stage-host .rb-el[data-id="${ST.editing}"] .rb-txt`);

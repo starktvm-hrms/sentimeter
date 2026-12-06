@@ -1646,7 +1646,7 @@ function addElement(e, opts = {}) {
 function addKind(kind, at) {
   const doc = ST.doc;
   if (kind === "pagebreak") { insertPage(ST.page + 1); return; }
-  if (kind === "header" || kind === "footer") { doc[kind].enabled = true; curPage()[kind] = "inherit"; commit(kind); ST.sel = []; ST.rtab = "hf"; renderAll(); return; }
+  if (kind === "header" || kind === "footer") { doc[kind].enabled = true; curPage()[kind] = "inherit"; commit(kind); ST.sel = []; ST.rtab = kind; renderAll(); return; }
   if (kind === "columns") {
     const n = 2, [pw] = pageDims(doc, curPage()), gap = 16, W = Math.min(698, pw - 96), cw = (W - gap * (n - 1)) / n, g = uid("g"), y = at ? at[1] - 100 : 160;
     const els = Array.from({ length: n }, (_, i) => { const c = makeEl("container", doc); Object.assign(c, { x: Math.round((pw - W) / 2 + i * (cw + gap)), y: Math.round(y), w: Math.round(cw), h: 200, group: g, name: "Column " + (i + 1) }); return c; });
@@ -2024,7 +2024,8 @@ function advPanel(els) {
     ${one ? `<p class="rb-note">Element ID ${e.id}</p>` : ""}`;
 }
 function renderDocPanel(R) {
-  const tabs = [["page", "Page"], ["hf", "Header & footer"], ["report", "Report"]];
+  const tabs = [["page", "Page"], ["header", "Header"], ["footer", "Footer"], ["report", "Report"]];
+  if (ST.rtab === "hf") ST.rtab = "header";
   const tab = tabs.some(t => t[0] === ST.rtab) ? ST.rtab : "page";
   const doc = ST.doc, pg = curPage();
   let body = "";
@@ -2036,23 +2037,33 @@ function renderDocPanel(R) {
     ${F("Header text on this page", inTxt(PG("headerText"), pg.headerText, "Uses the report header text"))}
     <div class="rb-btnrow"><button type="button" class="btn" data-act="duppage">Duplicate page</button><button type="button" class="btn danger" data-act="delpage">Delete page</button></div>
     <p class="rb-note">Tip: click an empty spot and drag to select several elements; Shift-click adds to the selection.</p>`;
-  if (tab === "hf") {
-    const H = doc.header, Fo = doc.footer;
-    body = `<div class="rb-subh">Header</div>${inChk(D("header.enabled"), H.enabled, "Show a header")}
+  const pagesBox = kind => `<div class="rb-subh">Apply to pages</div><div class="rb-pagechk">${doc.pages.map((p, i) => `<label class="rb-chk"><input type="checkbox" data-hfpage="${i}" data-hfkind="${kind}" ${showHF(doc, i, kind) ? "checked" : ""}> ${i + 1}. ${esc(p.name)}</label>`).join("")}</div>
+      <div class="rb-btnrow"><button type="button" class="btn" data-act="hfall:${kind}">All pages follow the report setting</button></div><p class="rb-note">Ticks choose which pages show the ${kind}. Each page can also override it in its Page settings.</p>`;
+  const brandBox = kind => { const bid = doc.brand, bn = brandName(bid), st = BSTYLE[bid] || {}, has = !!st[kind];
+    return `<div class="rb-subh">${bid ? esc(bn) + "'s " + kind : "Brand " + kind}</div>${bid ? `<div class="rb-box">
+      <p class="rb-note" style="margin:0 0 8px">${has ? `${esc(bn)} has a saved ${kind}${st[kind + "_at"] ? ` (saved ${esc(relAgo(st[kind + "_at"]))}${st[kind + "_by"] ? " by " + esc(st[kind + "_by"]) : ""})` : ""}. New ${esc(bn)} reports start with it, and switching a report to ${esc(bn)} applies it.` : `Save this ${kind} for ${esc(bn)}: every new ${esc(bn)} report then starts with it. Each brand can have its own.`}</p>
+      <div class="rb-btnrow"><button type="button" class="btn primary" data-act="bsave:${kind}">${has ? "Update" : "Save as"} ${esc(bn)}'s ${kind}</button>${has ? `<button type="button" class="btn" data-act="bload:${kind}">Use saved ${kind}</button><button type="button" class="btn danger" data-act="bdel:${kind}">Remove saved</button>` : ""}</div></div>` : `<p class="rb-note">Choose the report's brand in the top bar to save a ${kind} for that brand.</p>`}`; };
+  if (tab === "header") {
+    const H = doc.header;
+    body = `${inChk(D("header.enabled"), H.enabled, "Show a header")}
       <div class="rb-2">${F("Height", inNum(D("header.height"), H.height, { min: 24, max: 240 }))}${F("Text colour", inCol(D("header.color"), H.color))}</div>
       ${F("Background", inCol(D("header.bg"), H.bg))}
       <div class="rb-chks">${inChk(D("header.clientLogo"), H.clientLogo, "Client logo")}${inChk(D("header.agencyLogo"), H.agencyLogo, "Agency logo")}${inChk(D("header.title"), H.title, "Report title")}${inChk(D("header.brand"), H.brand, "Brand name")}</div>
       ${F("Custom text", inTxt(D("header.text"), H.text, "e.g. Confidential · {{reporting_period}}"))}
       ${F("First page", inSel(D("header.firstPage"), [["same", "Same as other pages"], ["hide", "No header"], ["custom", "Different first-page header"]], H.firstPage))}
       ${H.firstPage === "custom" ? `<div class="rb-box">${F("First-page text", inTxt(D("header.first.text"), (H.first || {}).text, ""))}<div class="rb-2">${F("Height", inNum(D("header.first.height"), (H.first || {}).height || H.height, { min: 24, max: 400 }))}${F("Background", inCol(D("header.first.bg"), (H.first || {}).bg || H.bg))}</div></div>` : ""}
-      <div class="rb-subh">Footer</div>${inChk(D("footer.enabled"), Fo.enabled, "Show a footer")}
+      ${brandBox("header")}${pagesBox("header")}`;
+  }
+  if (tab === "footer") {
+    const Fo = doc.footer;
+    body = `${inChk(D("footer.enabled"), Fo.enabled, "Show a footer")}
       <div class="rb-2">${F("Height", inNum(D("footer.height"), Fo.height, { min: 20, max: 160 }))}${F("Text colour", inCol(D("footer.color"), Fo.color))}</div>
       ${F("Background", inCol(D("footer.bg"), Fo.bg))}
       <div class="rb-chks">${inChk(D("footer.pageNumber"), Fo.pageNumber, "Page number")}${inChk(D("footer.total"), Fo.total, "Total pages")}${inChk(D("footer.agency"), Fo.agency, "Agency name")}${inChk(D("footer.website"), Fo.website, "Website")}${inChk(D("footer.copyright"), Fo.copyright, "Copyright")}</div>
       ${F("Custom text", inTxt(D("footer.text"), Fo.text, ""))}
       ${F("First page", inSel(D("footer.firstPage"), [["same", "Same as other pages"], ["hide", "No footer"]], Fo.firstPage))}
-      <div class="rb-subh">Apply to pages</div><div class="rb-pagechk">${doc.pages.map((p, i) => `<label class="rb-chk"><input type="checkbox" data-hfpage="${i}" ${showHF(doc, i, "header") ? "checked" : ""}> ${i + 1}. ${esc(p.name)}</label>`).join("")}</div>
-      <div class="rb-btnrow"><button type="button" class="btn" data-act="hfall">All pages follow the report setting</button></div><p class="rb-note">Ticks choose which pages show the header and footer. Each page can also override them in its Page settings.</p>`;
+      <p class="rb-note">Agency name, website and copyright wording are set in the Report tab.</p>
+      ${brandBox("footer")}${pagesBox("footer")}`;
   }
   if (tab === "report") body = `${F("Report name", inTxt(D("name"), doc.name))}${F("Client name", inTxt(D("client"), doc.client))}
     ${F("Agency name", inTxt(D("agency"), doc.agency))}${F("Website", inTxt(D("website"), doc.website))}${F("Copyright", inTxt(D("copyright"), doc.copyright))}
@@ -2359,6 +2370,19 @@ async function rbRender(root) {
   if (m[2]) { ST.step = 3; root.className = "rb-pv-root"; root.innerHTML = `<div class="rb-shell">${stepsHTML(3)}<div id="rb-prev"></div></div><div id="rb-toast" class="rb-toast"></div>`; renderPreview($q("#rb-prev")); $q("#rb-status").innerHTML = saveStatus(); return; }
   ST.step = 2; renderEditor(root, seq);
 }
+/* brand header/footer styles (saved per brand on the server) */
+const BSTYLE = {};
+async function brandStyle(bid, fresh) {
+  if (!bid) return {};
+  if (!fresh && BSTYLE[bid]) return BSTYLE[bid];
+  try { BSTYLE[bid] = (await smaApi(`/rb/brandstyle/${bid}`)).style || {}; } catch (e) { BSTYLE[bid] = BSTYLE[bid] || {}; }
+  return BSTYLE[bid];
+}
+function applyBrandStyle(doc, st) {
+  let n = 0;
+  ["header", "footer"].forEach(k => { if (st && st[k]) { doc[k] = Object.assign({}, doc[k], clone(st[k])); n++; } });
+  return n;
+}
 function openDoc(d, rid) {
   ST = { doc: d, rid, page: 0, sel: [], zoom: 1, fit: true, grid: 8, snap: true, showGrid: false, hist: [], fut: [], dirty: false, editing: null, etab: "content", rtab: "page", ltab: "el", savedAt: d.updated ? Date.parse(d.updated) : null };
   d.assets = d.assets || []; d.theme = d.theme || { font: "Inter", accent: "#6739F5", ink: "#17132B" };
@@ -2440,6 +2464,7 @@ async function renderStep1(root) {
       else { doc = newDoc({ brand: NEWR.brand, orientation: NEWR.orient }); if (isPaidList()) doc.type = "paid"; if (NEWR.tpl.startsWith("b:")) applyBuiltin(doc, NEWR.tpl.slice(2)); }
       if (isPaidList()) doc.type = "paid";
       doc.client = NEWR.client || (b2 ? b2.name : ""); doc.compare = NEWR.compare;
+      if (!NEWR.tpl.startsWith("s:")) applyBrandStyle(doc, await brandStyle(NEWR.brand, true));   // the brand's own header and footer (saved templates keep theirs)
       doc.period = NEWR.preset === "custom" ? { preset: "custom", from: NEWR.from, to: NEWR.to } : { preset: NEWR.preset };
       doc.name = NEWR.name.trim() || `${b2 ? b2.name + " – " : ""}${NEWR.tpl.startsWith("b:") ? tplList().find(x => "b:" + x[0] === NEWR.tpl)[1] : NEWR.tpl.startsWith("s:") ? doc.name : isPaidList() ? "Paid Media Report" : "Social Media Report"}`;
       const j = await putDoc("new", doc); doc.id = j.id; LIST.items = null;
@@ -2467,6 +2492,7 @@ async function renderEditor(root, seq) {
   $q("#rb-stage-host").innerHTML = `<div class="rb-loading"><span class="rb-spin"></span>Loading analytics data…</div>`;
   if (!LIST.items) loadList().then(() => ST.ltab === "tpl" && renderLeft());
   try { await ensureData(ST.doc); } catch (e) { toast("Some analytics could not be loaded: " + e.message, 6000, true); }
+  brandStyle(ST.doc.brand).then(() => { if (ST && ["header", "footer"].includes(ST.rtab) && !selEls().length) renderRight(); });
   if (current() !== "builder" || !$q("#rb-stage-host") || seq !== RSEQ) return;   // a newer render took over
   if (ST.fit) ST.zoom = fitZoom();
   renderTop(); renderNav(); renderStage(); renderRight();
@@ -2549,7 +2575,8 @@ function bindEditor(root) {
   top.addEventListener("change", ev => {
     const id = ev.target.id;
     if (id === "rb-name") { ST.doc.name = ev.target.value.trim() || "Untitled report"; commit("name"); renderStage(); }
-    if (id === "rb-brand") { ST.doc.brand = ev.target.value; if (ST.doc.brand) try { setCurBrand(ST.doc.brand); renderBrandNav("builder"); } catch (e) {} const b = SMA.brands.find(x => x.id === ST.doc.brand); if (b && !ST.doc.client) ST.doc.client = b.name; MODELS.clear(); commit("brand"); ensureData(ST.doc).then(() => { renderAll(); }); }
+    if (id === "rb-brand") { const nb = ev.target.value; if (nb) brandStyle(nb).then(st => { if (ST && ST.doc.brand === nb && applyBrandStyle(ST.doc, st)) { commit("brand header/footer"); renderStage(); renderNavSoon(); renderRight(); toast(`Using ${brandName(nb)}'s header and footer (Ctrl+Z to undo)`, 4000); } });
+      ST.doc.brand = ev.target.value; if (ST.doc.brand) try { setCurBrand(ST.doc.brand); renderBrandNav("builder"); } catch (e) {} const b = SMA.brands.find(x => x.id === ST.doc.brand); if (b && !ST.doc.client) ST.doc.client = b.name; MODELS.clear(); commit("brand"); ensureData(ST.doc).then(() => { renderAll(); }); }
     if (id === "rb-preset") setPeriod(ev.target.value === "custom" ? { preset: "custom", from: rbPeriod(ST.doc).from, to: rbPeriod(ST.doc).to } : { preset: ev.target.value });
     if (id === "rb-from" || id === "rb-to") { const f = $q("#rb-from").value, t = $q("#rb-to").value; if (f && t && f <= t) setPeriod({ preset: "custom", from: f, to: t }); else toast("The start date must be before the end date", 3000, true); }
     if (id === "rb-zoomsel") { if (ev.target.value === "fit") { ST.fit = true; ST.zoom = fitZoom(); } else { ST.fit = false; ST.zoom = +ev.target.value || 1; } renderStage(); renderTop(); }
@@ -2645,7 +2672,7 @@ function onField(ev, final) {
   if (act === "snapchk") ST.snap = v;
   if (act === "gridchk") { ST.showGrid = v; renderStage(); }
   if (act === "gridsize" && final) { ST.grid = clamp(+v || 0, 0, 64); renderStage(); }
-  if (t.dataset.hfpage != null && final) { const i = +t.dataset.hfpage; doc.pages[i].header = v ? "show" : "hide"; doc.pages[i].footer = v ? "show" : "hide"; commit("hf pages"); renderStage(); renderNavSoon(); }
+  if (t.dataset.hfpage != null && final) { const i = +t.dataset.hfpage, kd = t.dataset.hfkind || "both"; if (kd !== "footer") doc.pages[i].header = v ? "show" : "hide"; if (kd !== "header") doc.pages[i].footer = v ? "show" : "hide"; commit("hf pages"); renderStage(); renderNavSoon(); }
 }
 
 /* ----- actions ----- */
@@ -2689,6 +2716,17 @@ async function doAct(a, btn) {
     case "pgbg": return pickFile("image", async f => { toast("Uploading…", 30000); try { const r = await uploadFile(f); curPage().bgImage = r.src; commit("bg"); renderStage(); renderNavSoon(); renderRight(); toast("Background set"); } catch (e) { toast(e.message, 6000, true); } });
     case "pgbgclear": curPage().bgImage = ""; commit("bg"); renderStage(); renderNavSoon(); return renderRight();
     case "hfall": doc.pages.forEach(p => { p.header = "inherit"; p.footer = "inherit"; }); commit("hf"); renderStage(); renderNavSoon(); return renderRight();
+    case "hfall:header": case "hfall:footer": { const kd = a.slice(6); doc.pages.forEach(p => { p[kd] = "inherit"; }); commit(kd); renderStage(); renderNavSoon(); return renderRight(); }
+    case "bsave:header": case "bsave:footer": case "bload:header": case "bload:footer": case "bdel:header": case "bdel:footer": {
+      const [op, part] = a.split(":"), bid = doc.brand, bn = brandName(bid);
+      if (!bid) return toast("Choose the report's brand first (top bar)", 4000, true);
+      try {
+        if (op === "bsave") { BSTYLE[bid] = (await smaApi(`/rb/brandstyle/${bid}`, { method: "PUT", body: JSON.stringify({ part, value: doc[part] }) })).style; toast(`Saved as ${bn}'s ${part}: new ${bn} reports start with it`, 4500); }
+        else if (op === "bdel") { BSTYLE[bid] = (await smaApi(`/rb/brandstyle/${bid}`, { method: "PUT", body: JSON.stringify({ part, value: null }) })).style; toast(`${bn}'s saved ${part} removed`); }
+        else { const st = await brandStyle(bid, true); if (!st[part]) return toast(`${bn} has no saved ${part} yet`, 3500, true); doc[part] = Object.assign({}, doc[part], clone(st[part])); commit(part); renderStage(); renderNavSoon(); toast(`${bn}'s ${part} applied`); }
+      } catch (e) { toast(e.message, 5000, true); }
+      return renderRight();
+    }
     case "clearfmt": {
       if (ST.editing) {   // while typing: clear just the selected words, or the whole box when nothing is selected
         const sel = window.getSelection(), node = $q(`#rb-stage-host .rb-el[data-id="${ST.editing}"] .rb-txt`);
