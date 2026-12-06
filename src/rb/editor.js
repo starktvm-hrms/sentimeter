@@ -23,7 +23,9 @@ function footerHTML(doc, pi, vals) {
   const F = doc.footer;
   const left = [F.agency && doc.agency ? esc(doc.agency) : "", F.website && doc.website ? esc(doc.website) : "", F.copyright && doc.copyright ? esc(doc.copyright) : ""].filter(Boolean).join(" · ");
   const num = F.pageNumber ? `Page ${vals.page_number}${F.total ? " of " + vals.total_pages : ""}` : "";
-  return `<div class="rb-ftr" style="height:${F.height}px;background:${F.bg};color:${F.color}"><span>${left}</span><span class="c">${fillFields(esc(F.text || ""), vals)}</span><span class="r">${num}</span></div>`;
+  const lh = +F.logoH || Math.max(12, Math.round(F.height * .62)), pos = F.logoPos || "left";
+  const lg = s => F.logo && pos === s ? `<img class="rb-flogo" src="${esc(F.logo)}" alt="" style="height:${lh}px;max-height:${lh}px">` : "";
+  return `<div class="rb-ftr" style="height:${F.height}px;background:${F.bg};color:${F.color}"><span>${lg("left")}${left}</span><span class="c">${lg("center")}${fillFields(esc(F.text || ""), vals)}</span><span class="r">${num}${lg("right")}</span></div>`;
 }
 
 /* ----- elements ----- */

@@ -1318,7 +1318,9 @@ function footerHTML(doc, pi, vals) {
   const F = doc.footer;
   const left = [F.agency && doc.agency ? esc(doc.agency) : "", F.website && doc.website ? esc(doc.website) : "", F.copyright && doc.copyright ? esc(doc.copyright) : ""].filter(Boolean).join(" · ");
   const num = F.pageNumber ? `Page ${vals.page_number}${F.total ? " of " + vals.total_pages : ""}` : "";
-  return `<div class="rb-ftr" style="height:${F.height}px;background:${F.bg};color:${F.color}"><span>${left}</span><span class="c">${fillFields(esc(F.text || ""), vals)}</span><span class="r">${num}</span></div>`;
+  const lh = +F.logoH || Math.max(12, Math.round(F.height * .62)), pos = F.logoPos || "left";
+  const lg = s => F.logo && pos === s ? `<img class="rb-flogo" src="${esc(F.logo)}" alt="" style="height:${lh}px;max-height:${lh}px">` : "";
+  return `<div class="rb-ftr" style="height:${F.height}px;background:${F.bg};color:${F.color}"><span>${lg("left")}${left}</span><span class="c">${lg("center")}${fillFields(esc(F.text || ""), vals)}</span><span class="r">${num}${lg("right")}</span></div>`;
 }
 
 /* ----- elements ----- */
@@ -1841,7 +1843,7 @@ const opt = (v, l, cur) => `<option value="${esc(v)}" ${String(cur) === String(v
 function F(label, ctl, hint) { return `<label class="rb-f"><span>${label}</span>${ctl}${hint ? `<em>${hint}</em>` : ""}</label>`; }
 function inNum(attr, v, o = {}) { return `<input type="number" ${attr} value="${v ?? ""}" ${o.min != null ? `min="${o.min}"` : ""} ${o.max != null ? `max="${o.max}"` : ""} step="${o.step || 1}">`; }
 function inTxt(attr, v, ph) { return `<input type="text" ${attr} value="${esc(v || "")}" placeholder="${esc(ph || "")}">`; }
-function inCol(attr, v) { return `<span class="rb-col"><input type="color" ${attr} value="${/^#[0-9a-f]{6}$/i.test(v || "") ? v : "#ffffff"}"><input type="text" ${attr} value="${esc(v || "")}" placeholder="none" class="hex"></span>`; }
+function inCol(attr, v) { return `<span class="rb-col${v === "transparent" ? " is-transp" : ""}"><input type="color" ${attr} value="${/^#[0-9a-f]{6}$/i.test(v || "") ? v : "#ffffff"}"><input type="text" ${attr} value="${esc(v || "")}" placeholder="none" class="hex"><button type="button" class="rb-transp" title="Transparent (no colour)" aria-label="Transparent"></button></span>`; }
 function inSel(attr, opts, v) { return `<select ${attr}>${opts.map(([a, b]) => opt(a, b, v)).join("")}</select>`; }
 function inChk(attr, v, label) { return `<label class="rb-chk"><input type="checkbox" ${attr} ${v ? "checked" : ""}> ${label}</label>`; }
 function inRange(attr, v, min, max, step) { return `<span class="rb-rng"><input type="range" ${attr} value="${v}" min="${min}" max="${max}" step="${step}"><output>${v}</output></span>`; }
@@ -2041,10 +2043,15 @@ function hfHeaderFields(H, A, pre) {
     ${F("First page", inSel(A("firstPage"), [["same", "Same as other pages"], ["hide", "No header"], ["custom", "Different first-page header"]], H.firstPage))}
     ${H.firstPage === "custom" ? `<div class="rb-box">${F("First-page text", inTxt(A("first.text"), (H.first || {}).text, ""))}<div class="rb-2">${F("Height", inNum(A("first.height"), (H.first || {}).height || H.height, { min: 24, max: 400 }))}${F("Background", inCol(A("first.bg"), (H.first || {}).bg || H.bg))}</div></div>` : ""}`;
 }
-function hfFooterFields(Fo, A) {
+function hfFooterFields(Fo, A, pre) {
   return `${inChk(A("enabled"), Fo.enabled, "Show a footer")}
     <div class="rb-2">${F("Height", inNum(A("height"), Fo.height, { min: 20, max: 160 }))}${F("Text colour", inCol(A("color"), Fo.color))}</div>
     ${F("Background", inCol(A("bg"), Fo.bg))}
+    <div class="rb-subh">Logo</div>
+    <div class="rb-f"><span>Footer logo</span><div class="rb-hlrow">${Fo.logo ? `<img src="${esc(Fo.logo)}" alt="">` : `<span class="rb-note" style="margin:0">No logo</span>`}
+      <button type="button" class="btn" data-act="${pre}:up">${Fo.logo ? "Replace" : "Upload logo"}</button><button type="button" class="btn" data-act="${pre}:brand">Use brand logo</button>${Fo.logo ? `<button type="button" class="btn" data-act="${pre}:clear">Remove</button>` : ""}</div></div>
+    ${Fo.logo ? `<div class="rb-2">${F("Position", inSel(A("logoPos"), [["left", "Left"], ["center", "Centre"], ["right", "Right"]], Fo.logoPos || "left"))}${F("Logo height", inNum(A("logoH"), Fo.logoH || 0, { min: 0, max: 150 }), "0 = automatic")}</div>` : ""}
+    <div class="rb-subh">Text</div>
     <div class="rb-chks">${inChk(A("pageNumber"), Fo.pageNumber, "Page number")}${inChk(A("total"), Fo.total, "Total pages")}${inChk(A("agency"), Fo.agency, "Agency name")}${inChk(A("website"), Fo.website, "Website")}${inChk(A("copyright"), Fo.copyright, "Copyright")}</div>
     ${F("Custom text", inTxt(A("text"), Fo.text, ""))}
     ${F("First page", inSel(A("firstPage"), [["same", "Same as other pages"], ["hide", "No footer"]], Fo.firstPage))}`;
@@ -2073,7 +2080,7 @@ function renderDocPanel(R) {
       <p class="rb-note" style="margin:0 0 8px">${has ? `${esc(bn)} has a saved ${kind}${st[kind + "_at"] ? ` (saved ${esc(relAgo(st[kind + "_at"]))}${st[kind + "_by"] ? " by " + esc(st[kind + "_by"]) : ""})` : ""}. New ${esc(bn)} reports start with it, and switching a report to ${esc(bn)} applies it.` : `Save this ${kind} for ${esc(bn)}: every new ${esc(bn)} report then starts with it. Each brand can have its own.`}</p>
       <div class="rb-btnrow"><button type="button" class="btn primary" data-act="bsave:${kind}">${has ? "Update" : "Save as"} ${esc(bn)}'s ${kind}</button>${has ? `<button type="button" class="btn" data-act="bload:${kind}">Use saved ${kind}</button><button type="button" class="btn danger" data-act="bdel:${kind}">Remove saved</button>` : ""}</div></div>` : `<p class="rb-note">Choose the report's brand in the top bar to save a ${kind} for that brand.</p>`}`; };
   if (tab === "header") body = hfHeaderFields(doc.header, k => D("header." + k), "hl") + brandBox("header") + pagesBox("header");
-  if (tab === "footer") body = hfFooterFields(doc.footer, k => D("footer." + k)) + `<p class="rb-note">Agency name, website and copyright wording are set in the Report tab.</p>` + brandBox("footer") + pagesBox("footer");
+  if (tab === "footer") body = hfFooterFields(doc.footer, k => D("footer." + k), "fl") + `<p class="rb-note">Agency name, website and copyright wording are set in the Report tab.</p>` + brandBox("footer") + pagesBox("footer");
   if (tab === "report") body = `${F("Report name", inTxt(D("name"), doc.name))}${F("Client name", inTxt(D("client"), doc.client))}
     ${F("Agency name", inTxt(D("agency"), doc.agency))}${F("Website", inTxt(D("website"), doc.website))}${F("Copyright", inTxt(D("copyright"), doc.copyright))}
     <div class="rb-2">${F("Font", inSel(D("theme.font"), FONTS.map(f => [f, f]), doc.theme.font))}${F("Accent colour", inCol(D("theme.accent"), doc.theme.accent))}</div>
@@ -2387,6 +2394,11 @@ async function brandStyle(bid, fresh) {
   try { BSTYLE[bid] = (await smaApi(`/rb/brandstyle/${bid}`)).style || {}; } catch (e) { BSTYLE[bid] = BSTYLE[bid] || {}; }
   return BSTYLE[bid];
 }
+function brandLogoFor(bid) { const b = SMA.brands.find(x => x.id === bid); const u = b && b.logo ? logoUrl(b) : ""; if (!u) toast(bid ? "This brand has no logo yet: add one in Brand › Settings, or upload one here" : "Choose the report's brand first", 4500, true); return u; }
+/* a colour input's "transparent" button */
+if (!document.__rbTransp) { document.__rbTransp = 1; document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest(".rb-transp"); if (!b) return; ev.preventDefault();
+  const hx = b.parentElement.querySelector(".hex"); if (!hx) return; hx.value = "transparent"; b.parentElement.classList.add("is-transp");
+  hx.dispatchEvent(new Event("input", { bubbles: true })); hx.dispatchEvent(new Event("change", { bubbles: true })); }); }
 function applyBrandStyle(doc, st) {
   let n = 0;
   ["header", "footer"].forEach(k => { if (st && st[k]) { doc[k] = Object.assign({}, doc[k], clone(st[k])); n++; } });
@@ -2418,7 +2430,7 @@ async function renderBrandStyles(root) {
       ${st.header || st.footer ? `<button type="button" class="btn danger" data-bse="reset">Back to default</button>` : ""}<button type="button" class="btn primary" data-bse="save" ${dirty || !(st.header && st.footer) ? "" : "disabled"}>Save ${esc(bn)}'s header & footer</button></div>
     <div class="rb-bse-grid"><div class="rb-bse-form card"><div class="card-body">
         <div class="rb-libtabs" style="margin:0 0 10px"><button type="button" data-bsetab="header" class="${BSE.tab !== "footer" ? "on" : ""}">Header</button><button type="button" data-bsetab="footer" class="${BSE.tab === "footer" ? "on" : ""}">Footer</button></div>
-        ${BSE.tab === "footer" ? hfFooterFields(d.footer, AF) + `<p class="rb-note">Agency name, website and copyright wording are set per report in its Report tab.</p>` : hfHeaderFields(d.header, A, "bse")}</div></div>
+        ${BSE.tab === "footer" ? hfFooterFields(d.footer, AF, "bsef") + `<p class="rb-note">Agency name, website and copyright wording are set per report in its Report tab.</p>` : hfHeaderFields(d.header, A, "bse")}</div></div>
       <div class="rb-bse-prev"><div class="rb-bse-scale" id="bse-prev"></div><p class="hint">Preview: page 2 of a ${esc(bn)} report (the first page follows the “First page” setting). Reports already made keep their own header and footer (open one and use “Use saved header / footer” to update it).</p></div></div>`;
   if (!box) return html;
   box.innerHTML = html; bseBind(root); bsePreview();
@@ -2436,13 +2448,16 @@ function bseBind(root) {
   $q("#bse-brand").onchange = e => { BSE.bid = e.target.value; BSE.doc = null; renderBrandStyles(root); };
   const onIn = (ev, final) => { const t = ev.target, k = t.dataset && t.dataset.bsk; if (!k) return;
     let v = t.type === "checkbox" ? t.checked : t.value; if (t.type === "number") v = t.value === "" ? 0 : +t.value;
-    if (t.classList.contains("hex") && v && !/^#[0-9a-f]{3,8}$/i.test(v)) return;
-    if (t.type === "color") { const hx = t.parentElement.querySelector(".hex"); if (hx) hx.value = v; }
+    if (t.classList.contains("hex") && v && !/^#[0-9a-f]{3,8}$/i.test(v) && v !== "transparent") return;
+    if (t.type === "color") { const hx = t.parentElement.querySelector(".hex"); if (hx) hx.value = v; t.parentElement.classList.remove("is-transp"); }
     setPath(BSE.doc, k, v); bsePreview(); if (final && /firstPage$/.test(k)) renderBrandStyles(root); };
   box.oninput = ev => onIn(ev, false); box.onchange = ev => onIn(ev, true);
   box.onclick = async ev => {
     const tb = ev.target.closest("[data-bsetab]"); if (tb) { BSE.tab = tb.dataset.bsetab; return renderBrandStyles(root); }
     const ac = ev.target.closest("[data-act]");
+    if (ac && /^bsef:(up|brand|clear)$/.test(ac.dataset.act)) { const m = ac.dataset.act.slice(5);
+      if (m === "clear") delete BSE.doc.footer.logo; else { const url = m === "brand" ? brandLogoFor(BSE.bid) : await pickLogo().catch(() => null); if (!url) return; BSE.doc.footer.logo = url; }
+      return renderBrandStyles(root); }
     if (ac && /^bse2?:(up|clear)$/.test(ac.dataset.act)) { const two = ac.dataset.act.startsWith("bse2"), k = two ? "logo2" : "logo";
       if (ac.dataset.act.endsWith("clear")) delete BSE.doc.header[k]; else { const url = await pickLogo().catch(() => null); if (!url) return; BSE.doc.header[k] = url; BSE.doc.header[two ? "agencyLogo" : "clientLogo"] = true; }
       return renderBrandStyles(root); }
@@ -2708,14 +2723,14 @@ function onField(ev, final) {
   if (t.type === "number" || t.type === "range") v = t.value === "" ? (t.dataset.k && /override/.test(t.dataset.k) ? "" : 0) : +t.value;
   if (t.type === "range" && t.nextElementSibling) t.nextElementSibling.textContent = t.value;
   if (t.classList.contains("hex") && v && !/^#[0-9a-f]{3,8}$/i.test(v) && v !== "transparent") { if (final) toast("Use a colour like #6739F5", 2500, true); return; }
-  if (t.type === "color") { const hx = t.parentElement.querySelector(".hex"); if (hx) hx.value = v; }
+  if (t.type === "color") { const hx = t.parentElement.querySelector(".hex"); if (hx) hx.value = v; t.parentElement.classList.remove("is-transp"); }
   if (t.dataset.k) {
     const els = selEls(); if (!els.length) return;
     els.forEach(e => { if (e.locked && /^(x|y|w|h)$/.test(t.dataset.k)) return; setPath(e, t.dataset.k, v); });
     if (t.dataset.k.startsWith("props.font") && v) loadGoogleFont(v);
     if (t.dataset.k.startsWith("props.cfg")) { const e = els[0]; if (t.dataset.k === "props.cfg.brand") ensureData(doc).then(() => { renderStage(); renderNavSoon(); }); }
     renderStage(); renderNavSoon();
-    if (final) { commit("edit"); if (/cfg\.(mode|source|basis|period|brand|layout|offset|limit|paid|platform|combine|campaign|plevel|adid|q|dim|gmetric)|ratio/.test(t.dataset.k)) renderRight(); }
+    if (final) { commit("edit"); if (/cfg\.(mode|source|basis|period|brand|layout|offset|limit|paid|platform|combine|campaign|plevel|adid|q|dim|gmetric)|ratio|^props\.(bgShape|mode)$/.test(t.dataset.k)) renderRight(); }
     return;
   }
   if (t.dataset.pg) { setPath(curPage(), t.dataset.pg, v); renderStage(); renderNavSoon(); if (final) { commit("page"); if (t.dataset.pg === "orientation" && ST.fit) { ST.zoom = fitZoom(); renderStage(); } if (t.dataset.pg === "name") renderNav(); } return; }
@@ -2802,6 +2817,8 @@ async function doAct(a, btn) {
       return renderRight();
     }
     case "hl:up": case "hl2:up": { const url = await pickLogo().catch(() => null); if (!url) return; doc.header[a.startsWith("hl2") ? "logo2" : "logo"] = url; if (a.startsWith("hl2")) doc.header.agencyLogo = true; else doc.header.clientLogo = true; commit("header logo"); renderStage(); renderNavSoon(); return renderRight(); }
+    case "fl:up": case "fl:brand": { const url = a === "fl:brand" ? brandLogoFor(doc.brand) : await pickLogo().catch(() => null); if (!url) return; doc.footer.logo = url; commit("footer logo"); renderStage(); renderNavSoon(); return renderRight(); }
+    case "fl:clear": { delete doc.footer.logo; commit("footer logo"); renderStage(); renderNavSoon(); return renderRight(); }
     case "hl:clear": case "hl2:clear": { delete doc.header[a.startsWith("hl2") ? "logo2" : "logo"]; commit("header logo"); renderStage(); renderNavSoon(); return renderRight(); }
     case "clearfmt": {
       if (ST.editing) {   // while typing: clear just the selected words, or the whole box when nothing is selected

@@ -91,7 +91,7 @@ def save_report(rid, raw, user):
 
 
 HF_KEYS = {"header": {"enabled", "height", "bg", "color", "clientLogo", "agencyLogo", "title", "brand", "text", "firstPage", "first", "logo", "logo2", "logoH"},
-           "footer": {"enabled", "height", "bg", "color", "pageNumber", "total", "copyright", "agency", "website", "text", "firstPage"}}
+           "footer": {"enabled", "height", "bg", "color", "pageNumber", "total", "copyright", "agency", "website", "text", "firstPage", "logo", "logoPos", "logoH"}}
 
 
 def brand_style(bid):

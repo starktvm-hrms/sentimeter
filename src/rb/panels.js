@@ -7,7 +7,7 @@ const opt = (v, l, cur) => `<option value="${esc(v)}" ${String(cur) === String(v
 function F(label, ctl, hint) { return `<label class="rb-f"><span>${label}</span>${ctl}${hint ? `<em>${hint}</em>` : ""}</label>`; }
 function inNum(attr, v, o = {}) { return `<input type="number" ${attr} value="${v ?? ""}" ${o.min != null ? `min="${o.min}"` : ""} ${o.max != null ? `max="${o.max}"` : ""} step="${o.step || 1}">`; }
 function inTxt(attr, v, ph) { return `<input type="text" ${attr} value="${esc(v || "")}" placeholder="${esc(ph || "")}">`; }
-function inCol(attr, v) { return `<span class="rb-col"><input type="color" ${attr} value="${/^#[0-9a-f]{6}$/i.test(v || "") ? v : "#ffffff"}"><input type="text" ${attr} value="${esc(v || "")}" placeholder="none" class="hex"></span>`; }
+function inCol(attr, v) { return `<span class="rb-col${v === "transparent" ? " is-transp" : ""}"><input type="color" ${attr} value="${/^#[0-9a-f]{6}$/i.test(v || "") ? v : "#ffffff"}"><input type="text" ${attr} value="${esc(v || "")}" placeholder="none" class="hex"><button type="button" class="rb-transp" title="Transparent (no colour)" aria-label="Transparent"></button></span>`; }
 function inSel(attr, opts, v) { return `<select ${attr}>${opts.map(([a, b]) => opt(a, b, v)).join("")}</select>`; }
 function inChk(attr, v, label) { return `<label class="rb-chk"><input type="checkbox" ${attr} ${v ? "checked" : ""}> ${label}</label>`; }
 function inRange(attr, v, min, max, step) { return `<span class="rb-rng"><input type="range" ${attr} value="${v}" min="${min}" max="${max}" step="${step}"><output>${v}</output></span>`; }
@@ -207,10 +207,15 @@ function hfHeaderFields(H, A, pre) {
     ${F("First page", inSel(A("firstPage"), [["same", "Same as other pages"], ["hide", "No header"], ["custom", "Different first-page header"]], H.firstPage))}
     ${H.firstPage === "custom" ? `<div class="rb-box">${F("First-page text", inTxt(A("first.text"), (H.first || {}).text, ""))}<div class="rb-2">${F("Height", inNum(A("first.height"), (H.first || {}).height || H.height, { min: 24, max: 400 }))}${F("Background", inCol(A("first.bg"), (H.first || {}).bg || H.bg))}</div></div>` : ""}`;
 }
-function hfFooterFields(Fo, A) {
+function hfFooterFields(Fo, A, pre) {
   return `${inChk(A("enabled"), Fo.enabled, "Show a footer")}
     <div class="rb-2">${F("Height", inNum(A("height"), Fo.height, { min: 20, max: 160 }))}${F("Text colour", inCol(A("color"), Fo.color))}</div>
     ${F("Background", inCol(A("bg"), Fo.bg))}
+    <div class="rb-subh">Logo</div>
+    <div class="rb-f"><span>Footer logo</span><div class="rb-hlrow">${Fo.logo ? `<img src="${esc(Fo.logo)}" alt="">` : `<span class="rb-note" style="margin:0">No logo</span>`}
+      <button type="button" class="btn" data-act="${pre}:up">${Fo.logo ? "Replace" : "Upload logo"}</button><button type="button" class="btn" data-act="${pre}:brand">Use brand logo</button>${Fo.logo ? `<button type="button" class="btn" data-act="${pre}:clear">Remove</button>` : ""}</div></div>
+    ${Fo.logo ? `<div class="rb-2">${F("Position", inSel(A("logoPos"), [["left", "Left"], ["center", "Centre"], ["right", "Right"]], Fo.logoPos || "left"))}${F("Logo height", inNum(A("logoH"), Fo.logoH || 0, { min: 0, max: 150 }), "0 = automatic")}</div>` : ""}
+    <div class="rb-subh">Text</div>
     <div class="rb-chks">${inChk(A("pageNumber"), Fo.pageNumber, "Page number")}${inChk(A("total"), Fo.total, "Total pages")}${inChk(A("agency"), Fo.agency, "Agency name")}${inChk(A("website"), Fo.website, "Website")}${inChk(A("copyright"), Fo.copyright, "Copyright")}</div>
     ${F("Custom text", inTxt(A("text"), Fo.text, ""))}
     ${F("First page", inSel(A("firstPage"), [["same", "Same as other pages"], ["hide", "No footer"]], Fo.firstPage))}`;
@@ -239,7 +244,7 @@ function renderDocPanel(R) {
       <p class="rb-note" style="margin:0 0 8px">${has ? `${esc(bn)} has a saved ${kind}${st[kind + "_at"] ? ` (saved ${esc(relAgo(st[kind + "_at"]))}${st[kind + "_by"] ? " by " + esc(st[kind + "_by"]) : ""})` : ""}. New ${esc(bn)} reports start with it, and switching a report to ${esc(bn)} applies it.` : `Save this ${kind} for ${esc(bn)}: every new ${esc(bn)} report then starts with it. Each brand can have its own.`}</p>
       <div class="rb-btnrow"><button type="button" class="btn primary" data-act="bsave:${kind}">${has ? "Update" : "Save as"} ${esc(bn)}'s ${kind}</button>${has ? `<button type="button" class="btn" data-act="bload:${kind}">Use saved ${kind}</button><button type="button" class="btn danger" data-act="bdel:${kind}">Remove saved</button>` : ""}</div></div>` : `<p class="rb-note">Choose the report's brand in the top bar to save a ${kind} for that brand.</p>`}`; };
   if (tab === "header") body = hfHeaderFields(doc.header, k => D("header." + k), "hl") + brandBox("header") + pagesBox("header");
-  if (tab === "footer") body = hfFooterFields(doc.footer, k => D("footer." + k)) + `<p class="rb-note">Agency name, website and copyright wording are set in the Report tab.</p>` + brandBox("footer") + pagesBox("footer");
+  if (tab === "footer") body = hfFooterFields(doc.footer, k => D("footer." + k), "fl") + `<p class="rb-note">Agency name, website and copyright wording are set in the Report tab.</p>` + brandBox("footer") + pagesBox("footer");
   if (tab === "report") body = `${F("Report name", inTxt(D("name"), doc.name))}${F("Client name", inTxt(D("client"), doc.client))}
     ${F("Agency name", inTxt(D("agency"), doc.agency))}${F("Website", inTxt(D("website"), doc.website))}${F("Copyright", inTxt(D("copyright"), doc.copyright))}
     <div class="rb-2">${F("Font", inSel(D("theme.font"), FONTS.map(f => [f, f]), doc.theme.font))}${F("Accent colour", inCol(D("theme.accent"), doc.theme.accent))}</div>

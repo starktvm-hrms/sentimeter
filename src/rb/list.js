@@ -34,6 +34,11 @@ async function brandStyle(bid, fresh) {
   try { BSTYLE[bid] = (await smaApi(`/rb/brandstyle/${bid}`)).style || {}; } catch (e) { BSTYLE[bid] = BSTYLE[bid] || {}; }
   return BSTYLE[bid];
 }
+function brandLogoFor(bid) { const b = SMA.brands.find(x => x.id === bid); const u = b && b.logo ? logoUrl(b) : ""; if (!u) toast(bid ? "This brand has no logo yet: add one in Brand › Settings, or upload one here" : "Choose the report's brand first", 4500, true); return u; }
+/* a colour input's "transparent" button */
+if (!document.__rbTransp) { document.__rbTransp = 1; document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest(".rb-transp"); if (!b) return; ev.preventDefault();
+  const hx = b.parentElement.querySelector(".hex"); if (!hx) return; hx.value = "transparent"; b.parentElement.classList.add("is-transp");
+  hx.dispatchEvent(new Event("input", { bubbles: true })); hx.dispatchEvent(new Event("change", { bubbles: true })); }); }
 function applyBrandStyle(doc, st) {
   let n = 0;
   ["header", "footer"].forEach(k => { if (st && st[k]) { doc[k] = Object.assign({}, doc[k], clone(st[k])); n++; } });
@@ -65,7 +70,7 @@ async function renderBrandStyles(root) {
       ${st.header || st.footer ? `<button type="button" class="btn danger" data-bse="reset">Back to default</button>` : ""}<button type="button" class="btn primary" data-bse="save" ${dirty || !(st.header && st.footer) ? "" : "disabled"}>Save ${esc(bn)}'s header & footer</button></div>
     <div class="rb-bse-grid"><div class="rb-bse-form card"><div class="card-body">
         <div class="rb-libtabs" style="margin:0 0 10px"><button type="button" data-bsetab="header" class="${BSE.tab !== "footer" ? "on" : ""}">Header</button><button type="button" data-bsetab="footer" class="${BSE.tab === "footer" ? "on" : ""}">Footer</button></div>
-        ${BSE.tab === "footer" ? hfFooterFields(d.footer, AF) + `<p class="rb-note">Agency name, website and copyright wording are set per report in its Report tab.</p>` : hfHeaderFields(d.header, A, "bse")}</div></div>
+        ${BSE.tab === "footer" ? hfFooterFields(d.footer, AF, "bsef") + `<p class="rb-note">Agency name, website and copyright wording are set per report in its Report tab.</p>` : hfHeaderFields(d.header, A, "bse")}</div></div>
       <div class="rb-bse-prev"><div class="rb-bse-scale" id="bse-prev"></div><p class="hint">Preview: page 2 of a ${esc(bn)} report (the first page follows the “First page” setting). Reports already made keep their own header and footer (open one and use “Use saved header / footer” to update it).</p></div></div>`;
   if (!box) return html;
   box.innerHTML = html; bseBind(root); bsePreview();
@@ -83,13 +88,16 @@ function bseBind(root) {
   $q("#bse-brand").onchange = e => { BSE.bid = e.target.value; BSE.doc = null; renderBrandStyles(root); };
   const onIn = (ev, final) => { const t = ev.target, k = t.dataset && t.dataset.bsk; if (!k) return;
     let v = t.type === "checkbox" ? t.checked : t.value; if (t.type === "number") v = t.value === "" ? 0 : +t.value;
-    if (t.classList.contains("hex") && v && !/^#[0-9a-f]{3,8}$/i.test(v)) return;
-    if (t.type === "color") { const hx = t.parentElement.querySelector(".hex"); if (hx) hx.value = v; }
+    if (t.classList.contains("hex") && v && !/^#[0-9a-f]{3,8}$/i.test(v) && v !== "transparent") return;
+    if (t.type === "color") { const hx = t.parentElement.querySelector(".hex"); if (hx) hx.value = v; t.parentElement.classList.remove("is-transp"); }
     setPath(BSE.doc, k, v); bsePreview(); if (final && /firstPage$/.test(k)) renderBrandStyles(root); };
   box.oninput = ev => onIn(ev, false); box.onchange = ev => onIn(ev, true);
   box.onclick = async ev => {
     const tb = ev.target.closest("[data-bsetab]"); if (tb) { BSE.tab = tb.dataset.bsetab; return renderBrandStyles(root); }
     const ac = ev.target.closest("[data-act]");
+    if (ac && /^bsef:(up|brand|clear)$/.test(ac.dataset.act)) { const m = ac.dataset.act.slice(5);
+      if (m === "clear") delete BSE.doc.footer.logo; else { const url = m === "brand" ? brandLogoFor(BSE.bid) : await pickLogo().catch(() => null); if (!url) return; BSE.doc.footer.logo = url; }
+      return renderBrandStyles(root); }
     if (ac && /^bse2?:(up|clear)$/.test(ac.dataset.act)) { const two = ac.dataset.act.startsWith("bse2"), k = two ? "logo2" : "logo";
       if (ac.dataset.act.endsWith("clear")) delete BSE.doc.header[k]; else { const url = await pickLogo().catch(() => null); if (!url) return; BSE.doc.header[k] = url; BSE.doc.header[two ? "agencyLogo" : "clientLogo"] = true; }
       return renderBrandStyles(root); }
@@ -355,14 +363,14 @@ function onField(ev, final) {
   if (t.type === "number" || t.type === "range") v = t.value === "" ? (t.dataset.k && /override/.test(t.dataset.k) ? "" : 0) : +t.value;
   if (t.type === "range" && t.nextElementSibling) t.nextElementSibling.textContent = t.value;
   if (t.classList.contains("hex") && v && !/^#[0-9a-f]{3,8}$/i.test(v) && v !== "transparent") { if (final) toast("Use a colour like #6739F5", 2500, true); return; }
-  if (t.type === "color") { const hx = t.parentElement.querySelector(".hex"); if (hx) hx.value = v; }
+  if (t.type === "color") { const hx = t.parentElement.querySelector(".hex"); if (hx) hx.value = v; t.parentElement.classList.remove("is-transp"); }
   if (t.dataset.k) {
     const els = selEls(); if (!els.length) return;
     els.forEach(e => { if (e.locked && /^(x|y|w|h)$/.test(t.dataset.k)) return; setPath(e, t.dataset.k, v); });
     if (t.dataset.k.startsWith("props.font") && v) loadGoogleFont(v);
     if (t.dataset.k.startsWith("props.cfg")) { const e = els[0]; if (t.dataset.k === "props.cfg.brand") ensureData(doc).then(() => { renderStage(); renderNavSoon(); }); }
     renderStage(); renderNavSoon();
-    if (final) { commit("edit"); if (/cfg\.(mode|source|basis|period|brand|layout|offset|limit|paid|platform|combine|campaign|plevel|adid|q|dim|gmetric)|ratio/.test(t.dataset.k)) renderRight(); }
+    if (final) { commit("edit"); if (/cfg\.(mode|source|basis|period|brand|layout|offset|limit|paid|platform|combine|campaign|plevel|adid|q|dim|gmetric)|ratio|^props\.(bgShape|mode)$/.test(t.dataset.k)) renderRight(); }
     return;
   }
   if (t.dataset.pg) { setPath(curPage(), t.dataset.pg, v); renderStage(); renderNavSoon(); if (final) { commit("page"); if (t.dataset.pg === "orientation" && ST.fit) { ST.zoom = fitZoom(); renderStage(); } if (t.dataset.pg === "name") renderNav(); } return; }
@@ -449,6 +457,8 @@ async function doAct(a, btn) {
       return renderRight();
     }
     case "hl:up": case "hl2:up": { const url = await pickLogo().catch(() => null); if (!url) return; doc.header[a.startsWith("hl2") ? "logo2" : "logo"] = url; if (a.startsWith("hl2")) doc.header.agencyLogo = true; else doc.header.clientLogo = true; commit("header logo"); renderStage(); renderNavSoon(); return renderRight(); }
+    case "fl:up": case "fl:brand": { const url = a === "fl:brand" ? brandLogoFor(doc.brand) : await pickLogo().catch(() => null); if (!url) return; doc.footer.logo = url; commit("footer logo"); renderStage(); renderNavSoon(); return renderRight(); }
+    case "fl:clear": { delete doc.footer.logo; commit("footer logo"); renderStage(); renderNavSoon(); return renderRight(); }
     case "hl:clear": case "hl2:clear": { delete doc.header[a.startsWith("hl2") ? "logo2" : "logo"]; commit("header logo"); renderStage(); renderNavSoon(); return renderRight(); }
     case "clearfmt": {
       if (ST.editing) {   // while typing: clear just the selected words, or the whole box when nothing is selected
