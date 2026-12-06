@@ -1998,6 +1998,8 @@ async function renderSMA(){
   const stale=SMA.dataFor[b.id]!==(b.linkedin.last_sync||"");const mstale=SMA.metaFor[b.id]!==(b.meta.last_sync||"");const ystale=SMA.ytFor[b.id]!==((b.youtube.channel_id||"")+"|"+(b.youtube.last_sync||""));
   if((r.tab==="report"||r.tab==="source")&&(!SMA.data[b.id]||stale||!SMA.meta[b.id]||mstale||!SMA.yt[b.id]||ystale)){if(!SMA.data[b.id])root.innerHTML=`<p class="hint">Loading ${esc(b.name)}…</p>`;await Promise.all([smaLoadData(b),smaLoadMeta(b),smaLoadYT(b)]);}
   if(r.tab==="monthly"&&(!SMA.data[b.id]||stale||!SMA.meta[b.id]||mstale||SMA.ytAllFor[b.id]!==ytAllKey(b)||SMA.extraFor[b.id]!==extraKey(b))){if(!SMA.data[b.id]||!SMA.ytAll[b.id])root.innerHTML=`<p class="hint">Loading ${esc(b.name)}…</p>`;await Promise.all([smaLoadData(b),smaLoadMeta(b),smaLoadYTAll(b),smaLoadExtra(b)]);}
+  if(r.tab==="monthly"&&((b.extra||{}).config||{sections:{}}).sections.pages!==false){const need=PAGE_NETS.map(x=>x[0]).filter(n=>!PG_TRIED[b.id+n]&&pageNeeds(b,n));
+    if(need.length){root.innerHTML=`<p class="hint">Reading ${esc(b.name)}'s pages…</p>`;await Promise.race([pageEnsure(b,need),new Promise(r=>setTimeout(r,8000))]);}}
   if(r.tab==="monthly"&&SMA.mrPaid!=="off"&&b.meta.can_read_ads){const P=mrPeriod(b),pv=P.prevDays||[];
     if(!ADS.data[paidKey(b.id,P.from,P.to,"campaign")]&&!ADS.err[paidKey(b.id,P.from,P.to,"campaign")])root.innerHTML=`<p class="hint">Loading ${esc(b.name)}'s paid results…</p>`;await paidPrefetch(b,P,true);}
   if(r.tab==="report"&&(!SMA.extra[b.id]||SMA.extraFor[b.id]!==extraKey(b)))await smaLoadExtra(b);
@@ -3254,6 +3256,24 @@ function pageProfile(b, net) {
       : ap.name || ap.handle ? { name: ap.name || ap.handle, handle: ap.handle ? "@" + ap.handle : "", followers: ap.followers, bio: ap.bio, pic: T(ap.pic), cover: T(ap.cover) } : null; }
   if (net === "x" || net === "linkedin") return ap.handle || ap.name ? { name: ap.name || ap.handle, handle: net === "x" && ap.handle ? "@" + ap.handle : "", followers: ap.followers, following: ap.following, bio: ap.bio, verified: ap.verified, pic: T(ap.pic), cover: T(ap.cover) } : null;
   return null;
+}
+/* fetch a page's current look from the platform when the stored one has no picture or cover yet (once per session; force = the panel's Refresh button) */
+const PG_TRIED = {};
+function pageNeeds(b, net) {
+  const md = SMA.meta[b.id] || {};
+  if (net === "facebook") return !!b.meta.page_connected && !((md.page || {}).pic && (md.page || {}).cover !== undefined);
+  if (net === "instagram") return !!(b.meta.page_connected && b.meta.ig_id) && !(md.ig || {}).pic;
+  if (net === "youtube") { const chs = Object.values(SMA.ytAll[b.id] || {}).map(y => y.channel).filter(Boolean); return chs.length > 0 && chs.some(c => !c.pic); }
+  if (net === "x") { const pr = (apData(b, "x") || {}).profile || {}, h = (((b.extra || {}).config || {}).handles || {}).x; return !!(h || pr.handle) && !pr.pic; }
+  return false;
+}
+async function pageEnsure(b, nets, force) {
+  let changed = false; const reload = new Set();
+  await Promise.all(nets.filter(n => force || (!PG_TRIED[b.id + n] && pageNeeds(b, n))).map(async n => { PG_TRIED[b.id + n] = 1;
+    try { const r = await smaApi(`/brands/${b.id}/pageprofile`, { method: "POST", body: JSON.stringify({ net: n }) }); if (r.refreshed) { changed = true; reload.add(n === "youtube" ? "yt" : n === "x" ? "extra" : "meta"); } }
+    catch (e) { if (force) throw e; } }));
+  if (reload.has("meta")) await smaLoadMeta(b); if (reload.has("yt")) await smaLoadYTAll(b); if (reload.has("extra")) await smaLoadExtra(b);
+  return changed;
 }
 function pageCardHTML(b, c, w, h, o) {
   o = o || {};

@@ -711,6 +711,17 @@ class H(BaseHTTPRequestHandler):
                 except RuntimeError as e:
                     return self.send(502, {"error": "Meta: " + str(e)[:300]}) or True
                 return self.send(405, {"error": "Method not allowed"}) or True
+            pp = re.fullmatch(r"/api/sma/brands/(b[0-9a-f]{8})/pageprofile", path)
+            if pp and m == "POST":
+                import sma_pages
+                net = str(self.body().get("net", ""))
+                try:
+                    return self.send(200, sma_pages.refresh(pp.group(1), net)) or True
+                except ValueError as e:
+                    return self.send(400, {"error": str(e)}) or True
+                except Exception as e:
+                    sma.log(f"page profile {pp.group(1)} {net}: {e}")
+                    return self.send(502, {"error": f"Could not read the page: {str(e)[:200]}"}) or True
             mt = re.fullmatch(r"/api/sma/brands/(b[0-9a-f]{8})/meta(?:/(sync|page|disconnect))?", path)
             if mt:
                 bid, action = mt.group(1), mt.group(2)

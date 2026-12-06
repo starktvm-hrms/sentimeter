@@ -206,6 +206,8 @@ function widgetBody(el, doc, c, w, h) {
 
 /* Brand page preview: the shared pageCardHTML (app) drawn at the element's size, with the platform mark */
 function pagecardBody(doc, c, b, w, h) {
+  const net = c.net || "facebook";
+  if (!PG_TRIED[b.id + net] && pageNeeds(b, net)) pageEnsure(b, [net]).then(ch => { if (ch && ST && ST.doc) { renderStage(); renderNavSoon(); } });
   return pageCardHTML(b, c, w, h, { accent: doc.theme.accent, mark: (net, px) => { const I = SOCIAL_ICONS[net];
     return I ? `<svg viewBox="0 0 ${I.w} ${I.h}" style="position:absolute;top:${px(10)};right:${px(10)};width:${px(20)};height:${px(20)};z-index:2"><path fill="${I.c === "#000000" ? "#111" : I.c}" d="${I.d}"/></svg>` : ""; } });
 }

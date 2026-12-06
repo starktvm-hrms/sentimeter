@@ -459,6 +459,9 @@ async function doAct(a, btn) {
     case "hl:up": case "hl2:up": { const url = await pickLogo().catch(() => null); if (!url) return; doc.header[a.startsWith("hl2") ? "logo2" : "logo"] = url; if (a.startsWith("hl2")) doc.header.agencyLogo = true; else doc.header.clientLogo = true; commit("header logo"); renderStage(); renderNavSoon(); return renderRight(); }
     case "fl:up": case "fl:brand": { const url = a === "fl:brand" ? brandLogoFor(doc.brand) : await pickLogo().catch(() => null); if (!url) return; doc.footer.logo = url; commit("footer logo"); renderStage(); renderNavSoon(); return renderRight(); }
     case "pc:cover": case "pc:pic": { const e = selEls()[0]; if (!e) return; const url = await pickLogo().catch(() => null); if (!url) return; e.props.cfg[a === "pc:cover" ? "coverImg" : "picImg"] = url; commit("page preview image"); renderStage(); return renderRight(); }
+    case "pc:live": { const e = selEls()[0], b = e && brandOf(doc, e.props.cfg); if (!b) return; toast("Reading the live page…", 30000);
+      try { await pageEnsure(b, [e.props.cfg.net || "facebook"], true); toast("Updated from the live page"); renderStage(); renderNavSoon(); }
+      catch (err) { toast(err.message || String(err), 6000, true); } return; }
     case "pc:reset": { const e = selEls()[0]; if (!e) return; e.props.cfg.coverImg = ""; e.props.cfg.picImg = ""; commit("page preview image"); renderStage(); return renderRight(); }
     case "fl:clear": { delete doc.footer.logo; commit("footer logo"); renderStage(); renderNavSoon(); return renderRight(); }
     case "hl:clear": case "hl2:clear": { delete doc.header[a.startsWith("hl2") ? "logo2" : "logo"]; commit("header logo"); renderStage(); renderNavSoon(); return renderRight(); }

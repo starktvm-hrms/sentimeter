@@ -740,6 +740,8 @@ function widgetBody(el, doc, c, w, h) {
 
 /* Brand page preview: the shared pageCardHTML (app) drawn at the element's size, with the platform mark */
 function pagecardBody(doc, c, b, w, h) {
+  const net = c.net || "facebook";
+  if (!PG_TRIED[b.id + net] && pageNeeds(b, net)) pageEnsure(b, [net]).then(ch => { if (ch && ST && ST.doc) { renderStage(); renderNavSoon(); } });
   return pageCardHTML(b, c, w, h, { accent: doc.theme.accent, mark: (net, px) => { const I = SOCIAL_ICONS[net];
     return I ? `<svg viewBox="0 0 ${I.w} ${I.h}" style="position:absolute;top:${px(10)};right:${px(10)};width:${px(20)};height:${px(20)};z-index:2"><path fill="${I.c === "#000000" ? "#111" : I.c}" d="${I.d}"/></svg>` : ""; } });
 }
@@ -2000,7 +2002,8 @@ function widgetPanel(e) {
     cstyle: F("Show as", inSel(ck("cstyle"), [["bars", "Bar chart"], ["table", "Table"]], c.cstyle)),
     pnet: F("Page", inSel(ck("net"), PAGE_NETS, PAGE_NETS.some(x => x[0] === c.net) ? c.net : "facebook"), "The page as it is now: picture, cover, name, followers and intro from the latest sync."),
     pparts: `<div class="rb-chks">${inChk(ck("pcover"), c.pcover !== false, "Cover image")}${inChk(ck("pstats"), c.pstats !== false, "Followers")}${inChk(ck("pbio"), c.pbio !== false, "Intro / bio")}${inChk(ck("pmeta"), c.pmeta !== false, "Category & website")}</div>`,
-    pimgs: `<div class="rb-subh">Replace (optional)</div><div class="rb-btnrow"><button type="button" class="btn" data-act="pc:cover">${c.coverImg ? "Change" : "Upload"} cover</button><button type="button" class="btn" data-act="pc:pic">${c.picImg ? "Change" : "Upload"} picture</button>${c.coverImg || c.picImg ? `<button type="button" class="btn" data-act="pc:reset">Use the page's own</button>` : ""}</div>
+    pimgs: `<div class="rb-btnrow"><button type="button" class="btn" data-act="pc:live">↻ Refresh from the live page</button></div><p class="rb-note" style="margin-top:4px">Also refreshed by every sync. Facebook, Instagram and YouTube come from the connected accounts; X from one Apify profile lookup.</p>
+      <div class="rb-subh">Replace (optional)</div><div class="rb-btnrow"><button type="button" class="btn" data-act="pc:cover">${c.coverImg ? "Change" : "Upload"} cover</button><button type="button" class="btn" data-act="pc:pic">${c.picImg ? "Change" : "Upload"} picture</button>${c.coverImg || c.picImg ? `<button type="button" class="btn" data-act="pc:reset">Use the page's own</button>` : ""}</div>
       ${F("Intro text", `<textarea ${ck("bioText")} rows="2" placeholder="Leave empty to use the page's own intro">${esc(c.bioText || "")}</textarea>`)}`,
     xshow: F("Show", inSel(ck("xshow"), [["all", "Figures, views per day and top posts"], ["kpis", "Figures only"], ["chart", "Views per day only"], ["top", "Top posts only"]], c.xshow || "all"), "Only the brand's own X posts: no reposts or mentions.")
   };
@@ -2839,6 +2842,9 @@ async function doAct(a, btn) {
     case "hl:up": case "hl2:up": { const url = await pickLogo().catch(() => null); if (!url) return; doc.header[a.startsWith("hl2") ? "logo2" : "logo"] = url; if (a.startsWith("hl2")) doc.header.agencyLogo = true; else doc.header.clientLogo = true; commit("header logo"); renderStage(); renderNavSoon(); return renderRight(); }
     case "fl:up": case "fl:brand": { const url = a === "fl:brand" ? brandLogoFor(doc.brand) : await pickLogo().catch(() => null); if (!url) return; doc.footer.logo = url; commit("footer logo"); renderStage(); renderNavSoon(); return renderRight(); }
     case "pc:cover": case "pc:pic": { const e = selEls()[0]; if (!e) return; const url = await pickLogo().catch(() => null); if (!url) return; e.props.cfg[a === "pc:cover" ? "coverImg" : "picImg"] = url; commit("page preview image"); renderStage(); return renderRight(); }
+    case "pc:live": { const e = selEls()[0], b = e && brandOf(doc, e.props.cfg); if (!b) return; toast("Reading the live page…", 30000);
+      try { await pageEnsure(b, [e.props.cfg.net || "facebook"], true); toast("Updated from the live page"); renderStage(); renderNavSoon(); }
+      catch (err) { toast(err.message || String(err), 6000, true); } return; }
     case "pc:reset": { const e = selEls()[0]; if (!e) return; e.props.cfg.coverImg = ""; e.props.cfg.picImg = ""; commit("page preview image"); renderStage(); return renderRight(); }
     case "fl:clear": { delete doc.footer.logo; commit("footer logo"); renderStage(); renderNavSoon(); return renderRight(); }
     case "hl:clear": case "hl2:clear": { delete doc.header[a.startsWith("hl2") ? "logo2" : "logo"]; commit("header logo"); renderStage(); renderNavSoon(); return renderRight(); }
