@@ -245,3 +245,12 @@
 .rbw-ptbl th{position:relative}.rbw-grip{position:absolute;top:0;right:-6px;bottom:0;width:12px;cursor:col-resize;display:none;z-index:2}
 .m-edit .rbw-grip{display:block}.m-edit .rbw-grip:hover{background:rgba(103,57,245,.35)}
 .rbw-ptbl tfoot td{background:#F4F2FB}
+
+/* brand headers & footers tab */
+.rb-bse-top{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin:0 0 12px}
+.rb-bse-grid{display:grid;grid-template-columns:minmax(300px,380px) 1fr;gap:16px;align-items:start}
+.rb-bse-form .card-body{display:flex;flex-direction:column;gap:8px}
+.rb-bse-prev{position:sticky;top:12px;min-width:0}
+.rb-bse-scale{width:100%;overflow:hidden;border-radius:10px;box-shadow:0 8px 28px rgba(23,19,43,.14);background:#fff}
+.rb-hlrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.rb-hlrow img{height:34px;max-width:120px;object-fit:contain;background:#F4F2FB;border-radius:6px;padding:3px}
+@media (max-width:900px){.rb-bse-grid{grid-template-columns:1fr}.rb-bse-prev{position:static}}

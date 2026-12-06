@@ -14,10 +14,10 @@ function headerHTML(doc, pi, vals, pw) {
   const b = SMA.brands.find(x => x.id === doc.brand);
   const text = fillFields(esc(pg.headerText || first.text || ""), vals);
   return `<div class="rb-hdr" style="height:${first.height}px;background:${first.bg};color:${first.color}">
-    ${first.clientLogo && b && b.logo ? `<img class="rb-hlogo" src="${logoUrl(b)}" alt="">` : ""}
+    ${first.clientLogo && (H.logo || (b && b.logo)) ? `<img class="rb-hlogo" src="${esc(H.logo || logoUrl(b))}" alt="" style="${H.logoH ? `max-height:${+H.logoH}px;height:${+H.logoH}px` : ""}">` : ""}
     <div class="rb-htxt">${first.title ? `<b>${esc(doc.name)}</b>` : ""}${first.brand && b ? `<span>${esc(b.name)}${doc.client && doc.client !== b.name ? " · " + esc(doc.client) : ""}</span>` : ""}</div>
     ${text ? `<div class="rb-hcustom">${text}</div>` : ""}
-    ${first.agencyLogo ? `<img class="rb-hlogo agency" src="stark-logo.png" alt="">` : ""}</div>`;
+    ${first.agencyLogo ? `<img class="rb-hlogo agency" src="${esc(H.logo2 || "stark-logo.png")}" alt="" style="${H.logoH ? `max-height:${+H.logoH}px;height:${+H.logoH}px` : ""}">` : ""}</div>`;
 }
 function footerHTML(doc, pi, vals) {
   const F = doc.footer;

@@ -90,7 +90,7 @@ def save_report(rid, raw, user):
     return doc
 
 
-HF_KEYS = {"header": {"enabled", "height", "bg", "color", "clientLogo", "agencyLogo", "title", "brand", "text", "firstPage", "first"},
+HF_KEYS = {"header": {"enabled", "height", "bg", "color", "clientLogo", "agencyLogo", "title", "brand", "text", "firstPage", "first", "logo", "logo2", "logoH"},
            "footer": {"enabled", "height", "bg", "color", "pageNumber", "total", "copyright", "agency", "website", "text", "firstPage"}}
 
 

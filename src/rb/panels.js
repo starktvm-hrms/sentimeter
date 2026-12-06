@@ -189,6 +189,35 @@ function advPanel(els) {
     <div class="rb-btnrow" style="margin-top:14px"><button type="button" class="btn" data-act="dup">Duplicate</button><button type="button" class="btn" data-act="copy">Copy</button><button type="button" class="btn danger" data-act="del">Delete</button></div>
     ${one ? `<p class="rb-note">Element ID ${e.id}</p>` : ""}`;
 }
+/* header / footer controls. A(key) gives the input's binding attribute; logo buttons use data-act="<pre>:up|:clear|2:up|2:clear" */
+function hfHeaderFields(H, A, pre) {
+  const lg = (k, label, def, defLabel) => `<div class="rb-f"><span>${label}</span><div class="rb-hlrow">${H[k] ? `<img src="${esc(H[k])}" alt="">` : `<span class="rb-note" style="margin:0">${defLabel}</span>`}
+      <button type="button" class="btn" data-act="${pre}${k === "logo2" ? "2" : ""}:up">${H[k] ? "Replace" : "Upload logo"}</button>${H[k] ? `<button type="button" class="btn" data-act="${pre}${k === "logo2" ? "2" : ""}:clear">Use ${def}</button>` : ""}</div></div>`;
+  return `${inChk(A("enabled"), H.enabled, "Show a header")}
+    <div class="rb-2">${F("Height", inNum(A("height"), H.height, { min: 24, max: 240 }))}${F("Text colour", inCol(A("color"), H.color))}</div>
+    ${F("Background", inCol(A("bg"), H.bg))}
+    <div class="rb-subh">Logos</div>
+    <div class="rb-chks">${inChk(A("clientLogo"), H.clientLogo, "Left logo")}${inChk(A("agencyLogo"), H.agencyLogo, "Right logo")}</div>
+    ${lg("logo", "Left logo", "the brand logo", "Brand logo from the brand's Settings")}
+    ${lg("logo2", "Right logo", "the agency logo", "Agency (Stark) logo")}
+    ${F("Logo height", inNum(A("logoH"), H.logoH || 0, { min: 0, max: 200 }), "0 = automatic (fits the header)")}
+    <div class="rb-subh">Text</div>
+    <div class="rb-chks">${inChk(A("title"), H.title, "Report title")}${inChk(A("brand"), H.brand, "Brand name")}</div>
+    ${F("Custom text", inTxt(A("text"), H.text, "e.g. Confidential · {{reporting_period}}"))}
+    ${F("First page", inSel(A("firstPage"), [["same", "Same as other pages"], ["hide", "No header"], ["custom", "Different first-page header"]], H.firstPage))}
+    ${H.firstPage === "custom" ? `<div class="rb-box">${F("First-page text", inTxt(A("first.text"), (H.first || {}).text, ""))}<div class="rb-2">${F("Height", inNum(A("first.height"), (H.first || {}).height || H.height, { min: 24, max: 400 }))}${F("Background", inCol(A("first.bg"), (H.first || {}).bg || H.bg))}</div></div>` : ""}`;
+}
+function hfFooterFields(Fo, A) {
+  return `${inChk(A("enabled"), Fo.enabled, "Show a footer")}
+    <div class="rb-2">${F("Height", inNum(A("height"), Fo.height, { min: 20, max: 160 }))}${F("Text colour", inCol(A("color"), Fo.color))}</div>
+    ${F("Background", inCol(A("bg"), Fo.bg))}
+    <div class="rb-chks">${inChk(A("pageNumber"), Fo.pageNumber, "Page number")}${inChk(A("total"), Fo.total, "Total pages")}${inChk(A("agency"), Fo.agency, "Agency name")}${inChk(A("website"), Fo.website, "Website")}${inChk(A("copyright"), Fo.copyright, "Copyright")}</div>
+    ${F("Custom text", inTxt(A("text"), Fo.text, ""))}
+    ${F("First page", inSel(A("firstPage"), [["same", "Same as other pages"], ["hide", "No footer"]], Fo.firstPage))}`;
+}
+async function pickLogo() {
+  return new Promise((ok, bad) => pickFile("image", async f => { try { toast("Uploading logo…", 60000); const blob = await shrinkImage(f); const url = await uploadAsset(blob, blob.type || f.type); toast("Logo uploaded"); ok(url); } catch (e) { toast(e.message, 6000, true); bad(e); } }));
+}
 function renderDocPanel(R) {
   const tabs = [["page", "Page"], ["header", "Header"], ["footer", "Footer"], ["report", "Report"]];
   if (ST.rtab === "hf") ST.rtab = "header";
@@ -209,28 +238,8 @@ function renderDocPanel(R) {
     return `<div class="rb-subh">${bid ? esc(bn) + "'s " + kind : "Brand " + kind}</div>${bid ? `<div class="rb-box">
       <p class="rb-note" style="margin:0 0 8px">${has ? `${esc(bn)} has a saved ${kind}${st[kind + "_at"] ? ` (saved ${esc(relAgo(st[kind + "_at"]))}${st[kind + "_by"] ? " by " + esc(st[kind + "_by"]) : ""})` : ""}. New ${esc(bn)} reports start with it, and switching a report to ${esc(bn)} applies it.` : `Save this ${kind} for ${esc(bn)}: every new ${esc(bn)} report then starts with it. Each brand can have its own.`}</p>
       <div class="rb-btnrow"><button type="button" class="btn primary" data-act="bsave:${kind}">${has ? "Update" : "Save as"} ${esc(bn)}'s ${kind}</button>${has ? `<button type="button" class="btn" data-act="bload:${kind}">Use saved ${kind}</button><button type="button" class="btn danger" data-act="bdel:${kind}">Remove saved</button>` : ""}</div></div>` : `<p class="rb-note">Choose the report's brand in the top bar to save a ${kind} for that brand.</p>`}`; };
-  if (tab === "header") {
-    const H = doc.header;
-    body = `${inChk(D("header.enabled"), H.enabled, "Show a header")}
-      <div class="rb-2">${F("Height", inNum(D("header.height"), H.height, { min: 24, max: 240 }))}${F("Text colour", inCol(D("header.color"), H.color))}</div>
-      ${F("Background", inCol(D("header.bg"), H.bg))}
-      <div class="rb-chks">${inChk(D("header.clientLogo"), H.clientLogo, "Client logo")}${inChk(D("header.agencyLogo"), H.agencyLogo, "Agency logo")}${inChk(D("header.title"), H.title, "Report title")}${inChk(D("header.brand"), H.brand, "Brand name")}</div>
-      ${F("Custom text", inTxt(D("header.text"), H.text, "e.g. Confidential · {{reporting_period}}"))}
-      ${F("First page", inSel(D("header.firstPage"), [["same", "Same as other pages"], ["hide", "No header"], ["custom", "Different first-page header"]], H.firstPage))}
-      ${H.firstPage === "custom" ? `<div class="rb-box">${F("First-page text", inTxt(D("header.first.text"), (H.first || {}).text, ""))}<div class="rb-2">${F("Height", inNum(D("header.first.height"), (H.first || {}).height || H.height, { min: 24, max: 400 }))}${F("Background", inCol(D("header.first.bg"), (H.first || {}).bg || H.bg))}</div></div>` : ""}
-      ${brandBox("header")}${pagesBox("header")}`;
-  }
-  if (tab === "footer") {
-    const Fo = doc.footer;
-    body = `${inChk(D("footer.enabled"), Fo.enabled, "Show a footer")}
-      <div class="rb-2">${F("Height", inNum(D("footer.height"), Fo.height, { min: 20, max: 160 }))}${F("Text colour", inCol(D("footer.color"), Fo.color))}</div>
-      ${F("Background", inCol(D("footer.bg"), Fo.bg))}
-      <div class="rb-chks">${inChk(D("footer.pageNumber"), Fo.pageNumber, "Page number")}${inChk(D("footer.total"), Fo.total, "Total pages")}${inChk(D("footer.agency"), Fo.agency, "Agency name")}${inChk(D("footer.website"), Fo.website, "Website")}${inChk(D("footer.copyright"), Fo.copyright, "Copyright")}</div>
-      ${F("Custom text", inTxt(D("footer.text"), Fo.text, ""))}
-      ${F("First page", inSel(D("footer.firstPage"), [["same", "Same as other pages"], ["hide", "No footer"]], Fo.firstPage))}
-      <p class="rb-note">Agency name, website and copyright wording are set in the Report tab.</p>
-      ${brandBox("footer")}${pagesBox("footer")}`;
-  }
+  if (tab === "header") body = hfHeaderFields(doc.header, k => D("header." + k), "hl") + brandBox("header") + pagesBox("header");
+  if (tab === "footer") body = hfFooterFields(doc.footer, k => D("footer." + k)) + `<p class="rb-note">Agency name, website and copyright wording are set in the Report tab.</p>` + brandBox("footer") + pagesBox("footer");
   if (tab === "report") body = `${F("Report name", inTxt(D("name"), doc.name))}${F("Client name", inTxt(D("client"), doc.client))}
     ${F("Agency name", inTxt(D("agency"), doc.agency))}${F("Website", inTxt(D("website"), doc.website))}${F("Copyright", inTxt(D("copyright"), doc.copyright))}
     <div class="rb-2">${F("Font", inSel(D("theme.font"), FONTS.map(f => [f, f]), doc.theme.font))}${F("Accent colour", inCol(D("theme.accent"), doc.theme.accent))}</div>

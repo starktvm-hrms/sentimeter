@@ -1309,10 +1309,10 @@ function headerHTML(doc, pi, vals, pw) {
   const b = SMA.brands.find(x => x.id === doc.brand);
   const text = fillFields(esc(pg.headerText || first.text || ""), vals);
   return `<div class="rb-hdr" style="height:${first.height}px;background:${first.bg};color:${first.color}">
-    ${first.clientLogo && b && b.logo ? `<img class="rb-hlogo" src="${logoUrl(b)}" alt="">` : ""}
+    ${first.clientLogo && (H.logo || (b && b.logo)) ? `<img class="rb-hlogo" src="${esc(H.logo || logoUrl(b))}" alt="" style="${H.logoH ? `max-height:${+H.logoH}px;height:${+H.logoH}px` : ""}">` : ""}
     <div class="rb-htxt">${first.title ? `<b>${esc(doc.name)}</b>` : ""}${first.brand && b ? `<span>${esc(b.name)}${doc.client && doc.client !== b.name ? " · " + esc(doc.client) : ""}</span>` : ""}</div>
     ${text ? `<div class="rb-hcustom">${text}</div>` : ""}
-    ${first.agencyLogo ? `<img class="rb-hlogo agency" src="stark-logo.png" alt="">` : ""}</div>`;
+    ${first.agencyLogo ? `<img class="rb-hlogo agency" src="${esc(H.logo2 || "stark-logo.png")}" alt="" style="${H.logoH ? `max-height:${+H.logoH}px;height:${+H.logoH}px` : ""}">` : ""}</div>`;
 }
 function footerHTML(doc, pi, vals) {
   const F = doc.footer;
@@ -2023,6 +2023,35 @@ function advPanel(els) {
     <div class="rb-btnrow" style="margin-top:14px"><button type="button" class="btn" data-act="dup">Duplicate</button><button type="button" class="btn" data-act="copy">Copy</button><button type="button" class="btn danger" data-act="del">Delete</button></div>
     ${one ? `<p class="rb-note">Element ID ${e.id}</p>` : ""}`;
 }
+/* header / footer controls. A(key) gives the input's binding attribute; logo buttons use data-act="<pre>:up|:clear|2:up|2:clear" */
+function hfHeaderFields(H, A, pre) {
+  const lg = (k, label, def, defLabel) => `<div class="rb-f"><span>${label}</span><div class="rb-hlrow">${H[k] ? `<img src="${esc(H[k])}" alt="">` : `<span class="rb-note" style="margin:0">${defLabel}</span>`}
+      <button type="button" class="btn" data-act="${pre}${k === "logo2" ? "2" : ""}:up">${H[k] ? "Replace" : "Upload logo"}</button>${H[k] ? `<button type="button" class="btn" data-act="${pre}${k === "logo2" ? "2" : ""}:clear">Use ${def}</button>` : ""}</div></div>`;
+  return `${inChk(A("enabled"), H.enabled, "Show a header")}
+    <div class="rb-2">${F("Height", inNum(A("height"), H.height, { min: 24, max: 240 }))}${F("Text colour", inCol(A("color"), H.color))}</div>
+    ${F("Background", inCol(A("bg"), H.bg))}
+    <div class="rb-subh">Logos</div>
+    <div class="rb-chks">${inChk(A("clientLogo"), H.clientLogo, "Left logo")}${inChk(A("agencyLogo"), H.agencyLogo, "Right logo")}</div>
+    ${lg("logo", "Left logo", "the brand logo", "Brand logo from the brand's Settings")}
+    ${lg("logo2", "Right logo", "the agency logo", "Agency (Stark) logo")}
+    ${F("Logo height", inNum(A("logoH"), H.logoH || 0, { min: 0, max: 200 }), "0 = automatic (fits the header)")}
+    <div class="rb-subh">Text</div>
+    <div class="rb-chks">${inChk(A("title"), H.title, "Report title")}${inChk(A("brand"), H.brand, "Brand name")}</div>
+    ${F("Custom text", inTxt(A("text"), H.text, "e.g. Confidential · {{reporting_period}}"))}
+    ${F("First page", inSel(A("firstPage"), [["same", "Same as other pages"], ["hide", "No header"], ["custom", "Different first-page header"]], H.firstPage))}
+    ${H.firstPage === "custom" ? `<div class="rb-box">${F("First-page text", inTxt(A("first.text"), (H.first || {}).text, ""))}<div class="rb-2">${F("Height", inNum(A("first.height"), (H.first || {}).height || H.height, { min: 24, max: 400 }))}${F("Background", inCol(A("first.bg"), (H.first || {}).bg || H.bg))}</div></div>` : ""}`;
+}
+function hfFooterFields(Fo, A) {
+  return `${inChk(A("enabled"), Fo.enabled, "Show a footer")}
+    <div class="rb-2">${F("Height", inNum(A("height"), Fo.height, { min: 20, max: 160 }))}${F("Text colour", inCol(A("color"), Fo.color))}</div>
+    ${F("Background", inCol(A("bg"), Fo.bg))}
+    <div class="rb-chks">${inChk(A("pageNumber"), Fo.pageNumber, "Page number")}${inChk(A("total"), Fo.total, "Total pages")}${inChk(A("agency"), Fo.agency, "Agency name")}${inChk(A("website"), Fo.website, "Website")}${inChk(A("copyright"), Fo.copyright, "Copyright")}</div>
+    ${F("Custom text", inTxt(A("text"), Fo.text, ""))}
+    ${F("First page", inSel(A("firstPage"), [["same", "Same as other pages"], ["hide", "No footer"]], Fo.firstPage))}`;
+}
+async function pickLogo() {
+  return new Promise((ok, bad) => pickFile("image", async f => { try { toast("Uploading logo…", 60000); const blob = await shrinkImage(f); const url = await uploadAsset(blob, blob.type || f.type); toast("Logo uploaded"); ok(url); } catch (e) { toast(e.message, 6000, true); bad(e); } }));
+}
 function renderDocPanel(R) {
   const tabs = [["page", "Page"], ["header", "Header"], ["footer", "Footer"], ["report", "Report"]];
   if (ST.rtab === "hf") ST.rtab = "header";
@@ -2043,28 +2072,8 @@ function renderDocPanel(R) {
     return `<div class="rb-subh">${bid ? esc(bn) + "'s " + kind : "Brand " + kind}</div>${bid ? `<div class="rb-box">
       <p class="rb-note" style="margin:0 0 8px">${has ? `${esc(bn)} has a saved ${kind}${st[kind + "_at"] ? ` (saved ${esc(relAgo(st[kind + "_at"]))}${st[kind + "_by"] ? " by " + esc(st[kind + "_by"]) : ""})` : ""}. New ${esc(bn)} reports start with it, and switching a report to ${esc(bn)} applies it.` : `Save this ${kind} for ${esc(bn)}: every new ${esc(bn)} report then starts with it. Each brand can have its own.`}</p>
       <div class="rb-btnrow"><button type="button" class="btn primary" data-act="bsave:${kind}">${has ? "Update" : "Save as"} ${esc(bn)}'s ${kind}</button>${has ? `<button type="button" class="btn" data-act="bload:${kind}">Use saved ${kind}</button><button type="button" class="btn danger" data-act="bdel:${kind}">Remove saved</button>` : ""}</div></div>` : `<p class="rb-note">Choose the report's brand in the top bar to save a ${kind} for that brand.</p>`}`; };
-  if (tab === "header") {
-    const H = doc.header;
-    body = `${inChk(D("header.enabled"), H.enabled, "Show a header")}
-      <div class="rb-2">${F("Height", inNum(D("header.height"), H.height, { min: 24, max: 240 }))}${F("Text colour", inCol(D("header.color"), H.color))}</div>
-      ${F("Background", inCol(D("header.bg"), H.bg))}
-      <div class="rb-chks">${inChk(D("header.clientLogo"), H.clientLogo, "Client logo")}${inChk(D("header.agencyLogo"), H.agencyLogo, "Agency logo")}${inChk(D("header.title"), H.title, "Report title")}${inChk(D("header.brand"), H.brand, "Brand name")}</div>
-      ${F("Custom text", inTxt(D("header.text"), H.text, "e.g. Confidential · {{reporting_period}}"))}
-      ${F("First page", inSel(D("header.firstPage"), [["same", "Same as other pages"], ["hide", "No header"], ["custom", "Different first-page header"]], H.firstPage))}
-      ${H.firstPage === "custom" ? `<div class="rb-box">${F("First-page text", inTxt(D("header.first.text"), (H.first || {}).text, ""))}<div class="rb-2">${F("Height", inNum(D("header.first.height"), (H.first || {}).height || H.height, { min: 24, max: 400 }))}${F("Background", inCol(D("header.first.bg"), (H.first || {}).bg || H.bg))}</div></div>` : ""}
-      ${brandBox("header")}${pagesBox("header")}`;
-  }
-  if (tab === "footer") {
-    const Fo = doc.footer;
-    body = `${inChk(D("footer.enabled"), Fo.enabled, "Show a footer")}
-      <div class="rb-2">${F("Height", inNum(D("footer.height"), Fo.height, { min: 20, max: 160 }))}${F("Text colour", inCol(D("footer.color"), Fo.color))}</div>
-      ${F("Background", inCol(D("footer.bg"), Fo.bg))}
-      <div class="rb-chks">${inChk(D("footer.pageNumber"), Fo.pageNumber, "Page number")}${inChk(D("footer.total"), Fo.total, "Total pages")}${inChk(D("footer.agency"), Fo.agency, "Agency name")}${inChk(D("footer.website"), Fo.website, "Website")}${inChk(D("footer.copyright"), Fo.copyright, "Copyright")}</div>
-      ${F("Custom text", inTxt(D("footer.text"), Fo.text, ""))}
-      ${F("First page", inSel(D("footer.firstPage"), [["same", "Same as other pages"], ["hide", "No footer"]], Fo.firstPage))}
-      <p class="rb-note">Agency name, website and copyright wording are set in the Report tab.</p>
-      ${brandBox("footer")}${pagesBox("footer")}`;
-  }
+  if (tab === "header") body = hfHeaderFields(doc.header, k => D("header." + k), "hl") + brandBox("header") + pagesBox("header");
+  if (tab === "footer") body = hfFooterFields(doc.footer, k => D("footer." + k)) + `<p class="rb-note">Agency name, website and copyright wording are set in the Report tab.</p>` + brandBox("footer") + pagesBox("footer");
   if (tab === "report") body = `${F("Report name", inTxt(D("name"), doc.name))}${F("Client name", inTxt(D("client"), doc.client))}
     ${F("Agency name", inTxt(D("agency"), doc.agency))}${F("Website", inTxt(D("website"), doc.website))}${F("Copyright", inTxt(D("copyright"), doc.copyright))}
     <div class="rb-2">${F("Font", inSel(D("theme.font"), FONTS.map(f => [f, f]), doc.theme.font))}${F("Accent colour", inCol(D("theme.accent"), doc.theme.accent))}</div>
@@ -2391,6 +2400,69 @@ function openDoc(d, rid) {
   if (d.brand && typeof setCurBrand === "function" && SMA.brands.some(b => b.id === d.brand)) { try { setCurBrand(d.brand); renderBrandNav("builder"); } catch (e) {} }
 }
 
+/* ----- library tab: each brand's header and footer, edited with a live preview ----- */
+const BSE = { bid: "", doc: null, saved: null };
+async function renderBrandStyles(root) {
+  const bids = (SMA.brands || []).map(b => b.id);
+  if (!BSE.bid || !bids.includes(BSE.bid)) BSE.bid = (typeof curBrand === "function" && curBrand() ? curBrand().id : "") || bids[0] || "";
+  if (!BSE.doc || BSE.doc.brand !== BSE.bid) {
+    const st = await brandStyle(BSE.bid, true), d = newDoc({ brand: BSE.bid, name: "Sample report" });
+    applyBrandStyle(d, st); d.pages = [newPage("Cover"), newPage("Preview")]; BSE.doc = d; BSE.saved = JSON.stringify([d.header, d.footer]); BSE.has = st;
+  }
+  const d = BSE.doc, dirty = JSON.stringify([d.header, d.footer]) !== BSE.saved, st = BSE.has || {}, bn = brandName(BSE.bid);
+  const A = k => `data-bsk="header.${k}"`, AF = k => `data-bsk="footer.${k}"`;
+  const box = $q("#rb-bse");
+  const html = `<div class="rb-bse-top"><label class="rb-f" style="margin:0;min-width:240px"><span>Brand</span><select id="bse-brand">${SMA.brands.map(b => opt(b.id, b.name, BSE.bid)).join("")}</select></label>
+      <span class="hint">${st.header || st.footer ? `Saved ${st.header_at || st.footer_at ? esc(relAgo(st.header_at || st.footer_at)) : ""}${st.header_by || st.footer_by ? " by " + esc(st.header_by || st.footer_by) : ""}. New ${esc(bn)} reports start with this header and footer.` : `${esc(bn)} uses the default header and footer. Save to give its reports their own.`}</span>
+      <span class="spacer" style="flex:1"></span><span class="hint" id="bse-msg">${dirty ? "Unsaved changes" : ""}</span>
+      ${st.header || st.footer ? `<button type="button" class="btn danger" data-bse="reset">Back to default</button>` : ""}<button type="button" class="btn primary" data-bse="save" ${dirty || !(st.header && st.footer) ? "" : "disabled"}>Save ${esc(bn)}'s header & footer</button></div>
+    <div class="rb-bse-grid"><div class="rb-bse-form card"><div class="card-body">
+        <div class="rb-libtabs" style="margin:0 0 10px"><button type="button" data-bsetab="header" class="${BSE.tab !== "footer" ? "on" : ""}">Header</button><button type="button" data-bsetab="footer" class="${BSE.tab === "footer" ? "on" : ""}">Footer</button></div>
+        ${BSE.tab === "footer" ? hfFooterFields(d.footer, AF) + `<p class="rb-note">Agency name, website and copyright wording are set per report in its Report tab.</p>` : hfHeaderFields(d.header, A, "bse")}</div></div>
+      <div class="rb-bse-prev"><div class="rb-bse-scale" id="bse-prev"></div><p class="hint">Preview: page 2 of a ${esc(bn)} report (the first page follows the “First page” setting). Reports already made keep their own header and footer (open one and use “Use saved header / footer” to update it).</p></div></div>`;
+  if (!box) return html;
+  box.innerHTML = html; bseBind(root); bsePreview();
+}
+function bsePreview() {
+  const host = $q("#bse-prev"); if (!host || !BSE.doc) return;
+  const d = BSE.doc, [pw, ph] = pageDims(d, d.pages[1]), w = host.clientWidth || 560, z = Math.min(1, w / pw);
+  host.style.height = Math.round(ph * z) + "px";   // an inner page (page 2): the first page often hides the header
+  host.innerHTML = `<div style="transform:scale(${z});transform-origin:0 0;width:${pw}px;height:${ph}px">${pageHTML(d, 1, "view")}</div>`;
+  const msg = $q("#bse-msg"), dirty = JSON.stringify([d.header, d.footer]) !== BSE.saved; if (msg) msg.textContent = dirty ? "Unsaved changes" : "";
+  const sv = $q('[data-bse="save"]'); if (sv) sv.disabled = !dirty && !!(BSE.has && BSE.has.header && BSE.has.footer);
+}
+function bseBind(root) {
+  const box = $q("#rb-bse"); if (!box) return;
+  $q("#bse-brand").onchange = e => { BSE.bid = e.target.value; BSE.doc = null; renderBrandStyles(root); };
+  const onIn = (ev, final) => { const t = ev.target, k = t.dataset && t.dataset.bsk; if (!k) return;
+    let v = t.type === "checkbox" ? t.checked : t.value; if (t.type === "number") v = t.value === "" ? 0 : +t.value;
+    if (t.classList.contains("hex") && v && !/^#[0-9a-f]{3,8}$/i.test(v)) return;
+    if (t.type === "color") { const hx = t.parentElement.querySelector(".hex"); if (hx) hx.value = v; }
+    setPath(BSE.doc, k, v); bsePreview(); if (final && /firstPage$/.test(k)) renderBrandStyles(root); };
+  box.oninput = ev => onIn(ev, false); box.onchange = ev => onIn(ev, true);
+  box.onclick = async ev => {
+    const tb = ev.target.closest("[data-bsetab]"); if (tb) { BSE.tab = tb.dataset.bsetab; return renderBrandStyles(root); }
+    const ac = ev.target.closest("[data-act]");
+    if (ac && /^bse2?:(up|clear)$/.test(ac.dataset.act)) { const two = ac.dataset.act.startsWith("bse2"), k = two ? "logo2" : "logo";
+      if (ac.dataset.act.endsWith("clear")) delete BSE.doc.header[k]; else { const url = await pickLogo().catch(() => null); if (!url) return; BSE.doc.header[k] = url; BSE.doc.header[two ? "agencyLogo" : "clientLogo"] = true; }
+      return renderBrandStyles(root); }
+    const b = ev.target.closest("[data-bse]"); if (!b) return;
+    const bid = BSE.bid, bn = brandName(bid);
+    try {
+      if (b.dataset.bse === "save") {
+        await smaApi(`/rb/brandstyle/${bid}`, { method: "PUT", body: JSON.stringify({ part: "header", value: BSE.doc.header }) });
+        BSTYLE[bid] = (await smaApi(`/rb/brandstyle/${bid}`, { method: "PUT", body: JSON.stringify({ part: "footer", value: BSE.doc.footer }) })).style;
+        BSE.has = BSTYLE[bid]; BSE.saved = JSON.stringify([BSE.doc.header, BSE.doc.footer]); toast(`Saved: new ${bn} reports start with this header and footer`, 4000);
+      } else if (b.dataset.bse === "reset") {
+        if (b.dataset.arm !== "1") { b.dataset.arm = "1"; b.textContent = "Click again to confirm"; return; }
+        await smaApi(`/rb/brandstyle/${bid}`, { method: "PUT", body: JSON.stringify({ part: "header", value: null }) });
+        BSTYLE[bid] = (await smaApi(`/rb/brandstyle/${bid}`, { method: "PUT", body: JSON.stringify({ part: "footer", value: null }) })).style;
+        BSE.doc = null; toast(`${bn} is back to the default header and footer`);
+      }
+    } catch (e) { toast(e.message, 5000, true); }
+    renderBrandStyles(root);
+  };
+}
 /* ----- library: reports and templates ----- */
 async function renderLibrary(root) {
   root.className = "";
@@ -2400,16 +2472,18 @@ async function renderLibrary(root) {
   const row = i => `<tr><td><a href="#builder-${i.id}" class="rb-ln">${esc(i.name)}</a></td><td>${esc(brandName(i.brand) || "–")}</td><td>${esc(i.period || "–")}</td><td>${i.pages}</td><td>${relAgo(i.updated)}<div class="hint">${esc(i.updated_by || "")}</div></td>
     <td class="r" style="white-space:nowrap"><a class="btn" href="#builder-${i.id}">Open</a> <a class="btn" href="#builder-${i.id}-preview">Preview</a> <button type="button" class="btn" data-dupr="${i.id}">Duplicate</button> <button type="button" class="btn danger" data-delr="${i.id}">Delete</button></td></tr>`;
   root.innerHTML = libHead() + (LIST.err ? `<p class="neg-c">${esc(LIST.err)}</p>` : "") + `
-    <div class="rb-libtabs"><button type="button" data-ltabl="reports" class="${LIST.tab === "reports" ? "on" : ""}">Reports (${reports.length})</button><button type="button" data-ltabl="templates" class="${LIST.tab === "templates" ? "on" : ""}">Templates (${tplList().length + tpls.length})</button>
-      <span class="spacer"></span><select id="rb-lbrand" aria-label="Filter by brand"><option value="">All brands</option>${SMA.brands.map(b => opt(b.id, b.name, bf)).join("")}</select></div>
-    ${LIST.tab === "reports" ? (reports.length ? `<div class="card"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Report</th><th>Brand</th><th>Period</th><th>Pages</th><th>Updated</th><th></th></tr></thead><tbody>${reports.map(row).join("")}</tbody></table></div></div>`
+    <div class="rb-libtabs"><button type="button" data-ltabl="reports" class="${LIST.tab === "reports" ? "on" : ""}">Reports (${reports.length})</button><button type="button" data-ltabl="templates" class="${LIST.tab === "templates" ? "on" : ""}">Templates (${tplList().length + tpls.length})</button><button type="button" data-ltabl="brands" class="${LIST.tab === "brands" ? "on" : ""}">Brand headers & footers</button>
+      <span class="spacer"></span><select id="rb-lbrand" aria-label="Filter by brand" ${LIST.tab === "brands" ? "hidden" : ""}><option value="">All brands</option>${SMA.brands.map(b => opt(b.id, b.name, bf)).join("")}</select></div>
+    ${LIST.tab === "brands" ? `<div id="rb-bse"><div class="rb-loading"><span class="rb-spin"></span>Loading…</div></div>` : LIST.tab === "reports" ? (reports.length ? `<div class="card"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Report</th><th>Brand</th><th>Period</th><th>Pages</th><th>Updated</th><th></th></tr></thead><tbody>${reports.map(row).join("")}</tbody></table></div></div>`
       : `<div class="card"><div class="rb-empty-state">${icon("table", 40)}<h3>No ${isPaidList() ? "paid ads" : "custom"} reports${bf ? " for this brand" : ""} yet</h3><p>${isPaidList() ? "Pick a brand and period, start from a paid media template or a blank page, and drag in spend, results, campaigns and top ads from the brand's Meta ad accounts." : "Pick a brand and period, start from a template or a blank page, and drag in analytics and your own content."}</p><a class="btn primary" href="${newHash()}">Create your first report</a></div></div>`)
     : `<div class="rb-subh2">Sentimeter templates</div><div class="rb-tplgrid">${tplList().map(([k, n, d]) => `<div class="rb-tplcard"><div class="rb-tplic">${icon(k.startsWith("paid_") ? (k === "paid_campaign" ? "table" : k === "paid_onepage" ? "kpi" : "bar") : k === "competitor" ? "competitor" : k === "sentiment" ? "sentiment" : k === "listening" ? "mentions" : k === "campaign" ? "tags" : "line", 26)}</div><b>${esc(n)}</b><span>${esc(d)}</span><a class="btn primary" href="${newHash()}" data-usetpl="b:${k}">Use template</a></div>`).join("")}</div>
       <div class="rb-subh2">Your templates</div>${tpls.length ? `<div class="card"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Template</th><th>For</th><th>Pages</th><th>Updated</th><th></th></tr></thead><tbody>${tpls.map(i => `<tr><td><b>${esc(i.name)}</b></td><td>${esc(brandName(i.template_for) || "All brands")}</td><td>${i.pages}</td><td>${relAgo(i.updated)}</td>
         <td class="r" style="white-space:nowrap"><a class="btn primary" href="${newHash()}" data-usetpl="s:${i.id}">Use</a> <a class="btn" href="#builder-${i.id}">Edit</a> <button type="button" class="btn" data-dupr="${i.id}">Duplicate</button> <button type="button" class="btn danger" data-delr="${i.id}">Delete</button></td></tr>`).join("")}</tbody></table></div></div>`
       : `<p class="hint">Open any report and click <b>Save as Template</b> to reuse its layout, for every brand or for one client.</p>`}`}`;
   bindLibHead(root);
+  if (LIST.tab === "brands") renderBrandStyles(root);
   root.onclick = async ev => {
+    if (ev.target.closest("#rb-bse")) return;   // the brand header/footer editor handles its own clicks
     const t = ev.target.closest("[data-ltabl]"); if (t) { LIST.tab = t.dataset.ltabl; renderLibrary(root); return; }
     const u = ev.target.closest("[data-usetpl]"); if (u) { NEWR.tpl = u.dataset.usetpl; return; }
     const dp = ev.target.closest("[data-dupr]"); if (dp) { try { const d = await fetchDoc(dp.dataset.dupr); delete d.id; d.name = d.name + " (copy)"; await putDoc("new", d); await loadList(); renderLibrary(root); } catch (e) { alert(e.message); } return; }
@@ -2727,6 +2801,8 @@ async function doAct(a, btn) {
       } catch (e) { toast(e.message, 5000, true); }
       return renderRight();
     }
+    case "hl:up": case "hl2:up": { const url = await pickLogo().catch(() => null); if (!url) return; doc.header[a.startsWith("hl2") ? "logo2" : "logo"] = url; if (a.startsWith("hl2")) doc.header.agencyLogo = true; else doc.header.clientLogo = true; commit("header logo"); renderStage(); renderNavSoon(); return renderRight(); }
+    case "hl:clear": case "hl2:clear": { delete doc.header[a.startsWith("hl2") ? "logo2" : "logo"]; commit("header logo"); renderStage(); renderNavSoon(); return renderRight(); }
     case "clearfmt": {
       if (ST.editing) {   // while typing: clear just the selected words, or the whole box when nothing is selected
         const sel = window.getSelection(), node = $q(`#rb-stage-host .rb-el[data-id="${ST.editing}"] .rb-txt`);
