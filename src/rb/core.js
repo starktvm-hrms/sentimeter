@@ -76,6 +76,20 @@ function makeEl(kind, doc, at) {
     return e;
   }
   const [x, y] = P(56, 140);
+  if (kind.startsWith("shape:")) {   // drawn shapes (SVG): fill, outline and shape type are editable
+    e = baseEl("shape", x, y, 140, 140, { shape: kind.slice(6), fill: ac, stroke: "", strokeW: 0 });
+    e.name = (SHAPES.find(s => s[0] === kind.slice(6)) || ["", "Shape"])[1];
+    if (["arrow_r", "arrow_l", "chevron", "parallelogram", "banner"].includes(kind.slice(6))) e.w = 200;
+    if (["arrow_u", "arrow_d"].includes(kind.slice(6))) e.h = 200;
+    if (kind.slice(6) === "halfcircle") { e.w = 200; e.h = 100; }
+    return e;
+  }
+  if (kind.startsWith("icon:")) {   // social media / contact icon, optionally with a handle or label beside it
+    const k = kind.slice(5), I = SOCIAL_ICONS[k] || SOCIAL_ICONS.facebook;
+    e = baseEl("icon", x, y, 56, 56, { icon: k, mode: "brand", bgShape: "none", bgColor: "", fg: "#FFFFFF", color: "", label: "", labelColor: "#17132B", labelSize: 0 });
+    e.name = I.l + " icon";
+    return e;
+  }
   switch (kind) {
     case "image": e = baseEl("image", x, y, 320, 200, { src: "", fit: "cover", px: 50, py: 50, zoom: 1, ratio: "free", align: "center" }, { radius: 8 }); break;
     case "video": e = baseEl("video", x, y, 420, 236, { url: "", src: "", thumb: "", title: "Video title", desc: "", play: true, showText: true }, { radius: 10 }); break;

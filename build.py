@@ -17,7 +17,7 @@ head = """<!doctype html>
 """
 # Custom Report Builder: separate script and stylesheet, loaded on first use.
 import hashlib
-rb_parts = ["core", "data", "charts", "widgets", "templates", "paid", "editor", "panels", "export", "list"]
+rb_parts = ["icons", "core", "data", "charts", "widgets", "templates", "paid", "editor", "panels", "export", "list"]
 rb_js = "(()=>{\n\"use strict\";\n" + "\n".join((root / f"src/rb/{p}.js").read_text() for p in rb_parts) + "\n})();\n"
 rb_css = (root / "src/rb/rb.css").read_text()
 rbv = hashlib.sha256((rb_js + rb_css).encode()).hexdigest()[:10]

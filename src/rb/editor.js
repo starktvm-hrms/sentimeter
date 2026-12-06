@@ -35,6 +35,57 @@ function elStyle(e, z, mode) {
     (s.bg ? `background:${s.bg};` : "") + (bw ? `border:${bw}px ${s.borderS || "solid"} ${s.borderC};` : "") + (s.radius ? `border-radius:${s.radius}px;` : "") +
     (s.shadow ? `box-shadow:0 6px 18px rgba(23,19,43,.10),0 1px 3px rgba(23,19,43,.08);` : "") + (s.pad && e.type !== "image" ? `padding:${s.pad}px;` : "");
 }
+const SHAPES = [["rect", "Rectangle"], ["rounded", "Rounded rectangle"], ["circle", "Circle / ellipse"], ["triangle", "Triangle"], ["rtriangle", "Right triangle"],
+  ["diamond", "Diamond"], ["pentagon", "Pentagon"], ["hexagon", "Hexagon"], ["octagon", "Octagon"], ["star", "Star"], ["star4", "4-point star"], ["heart", "Heart"],
+  ["arrow_r", "Arrow right"], ["arrow_l", "Arrow left"], ["arrow_u", "Arrow up"], ["arrow_d", "Arrow down"], ["chevron", "Chevron"], ["plus", "Plus"],
+  ["parallelogram", "Parallelogram"], ["trapezoid", "Trapezoid"], ["bubble", "Speech bubble"], ["banner", "Ribbon"], ["ring", "Ring"], ["halfcircle", "Half circle"]];
+function poly(n, r0 = 50, r1 = null, rot = -90) { const pts = [], k = r1 == null ? n : n * 2;
+  for (let i = 0; i < k; i++) { const a = (rot + i * 360 / k) * Math.PI / 180, r = r1 != null && i % 2 ? r1 : r0; pts.push((50 + r * Math.cos(a)).toFixed(2) + "," + (50 + r * Math.sin(a)).toFixed(2)); }
+  return `<polygon points="${pts.join(" ")}"/>`; }
+function shapeSVG(kind) {
+  switch (kind) {
+    case "rect": return `<rect x="0" y="0" width="100" height="100"/>`;
+    case "rounded": return `<rect x="0" y="0" width="100" height="100" rx="14" ry="14"/>`;
+    case "circle": return `<ellipse cx="50" cy="50" rx="50" ry="50"/>`;
+    case "triangle": return `<polygon points="50,0 100,100 0,100"/>`;
+    case "rtriangle": return `<polygon points="0,0 100,100 0,100"/>`;
+    case "diamond": return `<polygon points="50,0 100,50 50,100 0,50"/>`;
+    case "pentagon": return poly(5);
+    case "hexagon": return poly(6, 50, null, 0);
+    case "octagon": return poly(8, 50, null, 22.5);
+    case "star": return poly(5, 50, 21);
+    case "star4": return poly(4, 50, 16);
+    case "heart": return `<path d="M50 96 C20 74 0 56 0 31 C0 14 13 2 28 2 C38 2 46 8 50 17 C54 8 62 2 72 2 C87 2 100 14 100 31 C100 56 80 74 50 96Z"/>`;
+    case "arrow_r": return `<polygon points="0,30 62,30 62,5 100,50 62,95 62,70 0,70"/>`;
+    case "arrow_l": return `<polygon points="100,30 38,30 38,5 0,50 38,95 38,70 100,70"/>`;
+    case "arrow_u": return `<polygon points="30,100 30,38 5,38 50,0 95,38 70,38 70,100"/>`;
+    case "arrow_d": return `<polygon points="30,0 30,62 5,62 50,100 95,62 70,62 70,0"/>`;
+    case "chevron": return `<polygon points="0,0 72,0 100,50 72,100 0,100 28,50"/>`;
+    case "plus": return `<polygon points="35,0 65,0 65,35 100,35 100,65 65,65 65,100 35,100 35,65 0,65 0,35 35,35"/>`;
+    case "parallelogram": return `<polygon points="22,0 100,0 78,100 0,100"/>`;
+    case "trapezoid": return `<polygon points="20,0 80,0 100,100 0,100"/>`;
+    case "bubble": return `<path d="M10 0 H90 Q100 0 100 10 V62 Q100 72 90 72 H42 L22 96 L26 72 H10 Q0 72 0 62 V10 Q0 0 10 0Z"/>`;
+    case "banner": return `<polygon points="0,0 100,0 88,50 100,100 0,100 12,50"/>`;
+    case "ring": return `<path fill-rule="evenodd" d="M50 0 A50 50 0 1 1 49.99 0Z M50 22 A28 28 0 1 0 50.01 22Z"/>`;
+    case "halfcircle": return `<path d="M0 100 A50 100 0 0 1 100 100Z"/>`;
+    default: return `<rect x="0" y="0" width="100" height="100"/>`;
+  }
+}
+function shapeInner(e) {
+  const p = e.props, sw = +p.strokeW || 0;
+  return `<svg class="rb-shape" viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%" style="overflow:visible;display:block"><g fill="${esc(p.fill || "none")}" ${sw ? `stroke="${esc(p.stroke || "#17132B")}" stroke-width="${sw}" vector-effect="non-scaling-stroke" stroke-linejoin="round"` : ""}>${shapeSVG(p.shape)}</g></svg>`;
+}
+function iconInner(e) {
+  const p = e.props, I = SOCIAL_ICONS[p.icon] || SOCIAL_ICONS.facebook, s = Math.max(8, Math.min(e.h, p.label ? e.h : e.w));
+  const bg = p.bgShape && p.bgShape !== "none";
+  const brand = I.c === "#FFFC00" && !bg ? "#E6C800" : I.c;   // Snapchat yellow is unreadable on white
+  const fill = p.mode === "custom" && p.color ? p.color : p.mode === "mono" ? (bg ? (p.fg || "#FFFFFF") : (p.color || "#17132B")) : bg ? (p.fg || "#FFFFFF") : brand;
+  const bgc = p.bgColor || (p.mode === "mono" ? "#17132B" : I.c);
+  const r = p.bgShape === "circle" ? "50%" : p.bgShape === "rounded" ? "22%" : "0";
+  const glyph = `<svg viewBox="0 0 ${I.w} ${I.h}" width="${bg ? 58 : 100}%" height="${bg ? 58 : 100}%" style="display:block" aria-label="${esc(I.l)}"><path fill="${esc(I.c === "#FFFC00" && bg && !p.fg ? "#17132B" : fill)}" d="${I.d}"/></svg>`;
+  const box = `<span style="width:${s}px;height:${s}px;flex:none;display:flex;align-items:center;justify-content:center;${bg ? `background:${esc(bgc)};border-radius:${r};` : ""}">${glyph}</span>`;
+  return `<div style="display:flex;align-items:center;gap:${Math.round(s * .28)}px;width:100%;height:100%">${box}${p.label ? `<span style="font-size:${+p.labelSize || Math.round(s * .42)}px;font-weight:600;color:${esc(p.labelColor || "#17132B")};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(p.label)}</span>` : ""}</div>`;
+}
 function elInner(e, doc, vals, mode) {
   const p = e.props;
   switch (e.type) {
@@ -57,6 +108,8 @@ function elInner(e, doc, vals, mode) {
     }
     case "divider": return `<div class="rb-div ${p.dir}" style="${p.dir === "v" ? "border-left" : "border-top"}:${p.thick}px ${p.dash} ${p.color}"></div>`;
     case "spacer": return mode === "edit" ? `<div class="rb-spacer">Spacer</div>` : "";
+    case "shape": return shapeInner(e);
+    case "icon": return iconInner(e);
     case "widget": return `<div class="rb-w" style="font-family:'${esc(doc.theme.font)}',sans-serif">${renderWidget(e, doc)}</div>`;
     default: return "";
   }

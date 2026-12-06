@@ -15,7 +15,7 @@ const K = p => `data-k="${p}"`, PG = p => `data-pg="${p}"`, D = p => `data-d="${
 
 /* ----- left: library ----- */
 const CONTENT_ITEMS = [["heading", "Heading"], ["subheading", "Subheading"], ["text", "Text"], ["image", "Image"], ["video", "Video"], ["divider", "Divider"],
-  ["spacer", "Spacer"], ["container", "Container"], ["columns", "Columns"], ["shape", "Shape"]];
+  ["spacer", "Spacer"], ["container", "Container"], ["columns", "Columns"]];
 const PAGE_ITEMS = [["header", "Header"], ["footer", "Footer"], ["pagebreak", "Page break"]];
 function tile(kind, label, ic) { return `<button type="button" class="rb-tile" draggable="true" data-kind="${kind}" title="Drag onto the page, or click to add">${icon(ic || kind, 20)}<span>${esc(label)}</span></button>`; }
 function renderLeft() {
@@ -28,6 +28,8 @@ function renderLeft() {
     body = `<input type="search" class="rb-search" id="rb-lq" placeholder="Search elements…" value="${esc(ST.lq || "")}">` +
       (isPaidDoc(ST.doc) ? [PAID_GROUP] : [...WIDGET_GROUPS, PAID_GROUP]).map(([g, ks]) => sec("w-" + g, "Analytics · " + g, ks.filter(k => m(WIDGETS[k].label)).map(k => tile(k, WIDGETS[k].label, WIDGETS[k].ic)))).join("") +
       sec("content", "Custom content", CONTENT_ITEMS.filter(([, l]) => m(l)).map(([k, l]) => tile(k, l))) +
+      sec("shapes", "Shapes", SHAPES.filter(([, l]) => m(l)).map(([k, l]) => `<button type="button" class="rb-tile" draggable="true" data-kind="shape:${k}" title="${esc(l)}: drag onto the page, or click to add"><svg width="22" height="22" viewBox="-6 -6 112 112" style="overflow:visible"><g fill="currentColor" fill-opacity=".18" stroke="currentColor" stroke-width="7" stroke-linejoin="round">${shapeSVG(k)}</g></svg><span>${esc(l)}</span></button>`)) +
+      sec("icons", "Social media icons", Object.entries(SOCIAL_ICONS).filter(([, I]) => m(I.l) || m("social icon")).map(([k, I]) => `<button type="button" class="rb-tile" draggable="true" data-kind="icon:${k}" title="${esc(I.l)} icon: drag onto the page, or click to add"><svg width="22" height="22" viewBox="0 0 ${I.w} ${I.h}"><path fill="${I.c === "#FFFC00" ? "#E6C800" : I.c === "#000000" ? "currentColor" : I.c}" d="${I.d}"/></svg><span>${esc(I.l)}</span></button>`)) +
       sec("page", "Page elements", PAGE_ITEMS.filter(([, l]) => m(l)).map(([k, l]) => tile(k, l))) +
       sec("fields", "Custom fields", FIELDS.filter(([, l]) => m(l)).map(([k, l]) => `<button type="button" class="rb-tile wide" draggable="true" data-kind="field:${k}" title="Insert {{${k}}}">${icon("field", 18)}<span>${esc(l)}</span></button>`));
   } else if (tab === "tpl") {
@@ -96,6 +98,17 @@ function contentPanel(e) {
       ${F("Title", inTxt(K("props.title"), p.title))}${F("Description", `<textarea ${K("props.desc")} rows="3">${esc(p.desc || "")}</textarea>`)}
       ${inChk(K("props.showText"), p.showText, "Show title and description")}${inChk(K("props.play"), p.play, "Play button overlay")}`;
   }
+  if (e.type === "shape") return `${F("Shape", inSel(K("props.shape"), SHAPES, p.shape))}
+      <div class="rb-2">${F("Fill", inCol(K("props.fill"), p.fill))}${F("Outline", inCol(K("props.stroke"), p.stroke))}</div>
+      ${F("Outline width", inNum(K("props.strokeW"), p.strokeW || 0, { min: 0, max: 30 }))}
+      <p class="rb-note">Leave Fill empty for an outline only. Size and position are under Layout, opacity under Style, and a click-through link under Advanced.</p>`;
+  if (e.type === "icon") return `${F("Icon", inSel(K("props.icon"), Object.entries(SOCIAL_ICONS).map(([k, I]) => [k, I.l]), p.icon))}
+      ${F("Colours", inSel(K("props.mode"), [["brand", "Brand colours"], ["mono", "Single colour"], ["custom", "Custom colour"]], p.mode))}
+      ${F("Background", inSel(K("props.bgShape"), [["none", "None"], ["circle", "Circle"], ["rounded", "Rounded square"], ["square", "Square"]], p.bgShape))}
+      ${p.mode !== "brand" || p.bgShape !== "none" ? `<div class="rb-2">${p.mode === "custom" || (p.mode === "mono" && p.bgShape === "none") ? F("Icon colour", inCol(K("props.color"), p.color)) : F("Icon colour", inCol(K("props.fg"), p.fg))}${p.bgShape !== "none" ? F("Background colour", inCol(K("props.bgColor"), p.bgColor)) : ""}</div>` : ""}
+      ${F("Label", inTxt(K("props.label"), p.label, "e.g. @arunachaltsm or the page name"), "Shown beside the icon. Fields like {{brand_name}} aren't filled here; type the handle.")}
+      ${p.label ? `<div class="rb-2">${F("Label colour", inCol(K("props.labelColor"), p.labelColor))}${F("Label size", inNum(K("props.labelSize"), p.labelSize || 0, { min: 0, max: 80 }), "0 = automatic")}</div>` : ""}
+      <p class="rb-note">Icons: Font Awesome Free (CC BY 4.0).</p>`;
   if (e.type === "divider") return `${F("Direction", inSel(K("props.dir"), [["h", "Horizontal"], ["v", "Vertical"]], p.dir))}<div class="rb-2">${F("Colour", inCol(K("props.color"), p.color))}${F("Thickness", inNum(K("props.thick"), p.thick, { min: 1, max: 30 }))}</div>${F("Line style", inSel(K("props.dash"), [["solid", "Solid"], ["dashed", "Dashed"], ["dotted", "Dotted"], ["double", "Double"]], p.dash))}`;
   if (e.type === "widget") return widgetPanel(e);
   return `<p class="rb-note">${e.type === "spacer" ? "Spacers keep room between elements and don't appear in the report." : "Use the Style tab for colour, border, corners and shadow. Elements placed inside a container move with it."}</p>`;
