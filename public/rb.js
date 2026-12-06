@@ -574,7 +574,7 @@ const WIDGETS = {
   compposts: { label: "Competitor posts", ic: "competitor", w: 698, h: 360, cfg: { net: "fb", cmetric: "eng", cstyle: "bars", group: "all", limit: 10 } }
 };
 const WIDGET_GROUPS = [["Metrics", ["kpi", "table", "platcompare", "growth"]], ["Charts", ["line", "bar", "area", "pie", "donut"]],
-  ["Listening & competitors", ["sentiment", "topmentions", "hashtags", "geo", "competitor", "sov", "compposts"]], ["Content", ["postlist", "topposts"]], ["X (public data)", ["xstats"]]];
+  ["Listening & competitors", ["sentiment", "topmentions", "hashtags", "geo", "competitor", "sov"]], ["Content", ["postlist", "topposts"]], ["X (public data)", ["xstats"]]];
 
 function manualRows(txt) {
   return String(txt || "").split(/\n/).map(l => l.split(/[,\t]/)).filter(a => a.length >= 2 && a[0].trim() && !isNaN(parseFloat(a[1]))).map(a => [a[0].trim(), parseFloat(a[1])]);

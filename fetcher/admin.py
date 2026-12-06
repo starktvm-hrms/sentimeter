@@ -635,6 +635,7 @@ class H(BaseHTTPRequestHandler):
                         return self.send(409, {"error": "A sync is already running."}) or True
                     return self.send(202, {"started": True}) or True
                 if what == "competitors/posts" and m == "POST":
+                    return self.send(410, {"error": "Competitor posts aren't collected (switched off to save the Apify budget)."}) or True
                     mon = str(self.body().get("month") or "")
                     if not re.fullmatch(r"20\d\d-(0[1-9]|1[0-2])", mon):
                         return self.send(400, {"error": "Choose a month."}) or True

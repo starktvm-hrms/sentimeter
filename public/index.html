@@ -2064,7 +2064,6 @@ async function renderCompetitors(){
       charts.push({id:`cc-${pk}-${g}`,title:`${n} ${pk==="yt"?"Subscribers":"Followers"} Comparison - ${String(comps.length).padStart(2,"0")} ${label}${comps.length===1?"":"s"}`,svg:slCompChart(rs,"v",1400,620)});}));
     return charts.length?`<div class="card"><div class="card-head"><h2>Growth charts · ${cmpMonthName(CMP.month)}</h2><span class="hint">${esc(b.name)} in green</span></div><div class="card-body cmp-charts">
       ${charts.map(c=>`<figure class="cmp-chart" id="${c.id}"><figcaption><b>Monthly Competitor's Analysis</b><span>${esc(c.title)}</span></figcaption><div class="cmp-svg">${c.svg}</div><button class="btn" type="button" data-cpng="${c.id}" style="align-self:flex-end;padding:4px 10px;font-size:12.5px">Download PNG</button></figure>`).join("")}</div></div>`:"";})():""}
-  ${compPostsCard(b)}
   ${hm.length?`<div class="card"><div class="card-head"><h2>Monthly history</h2><div class="chips" role="group" aria-label="Platform">${used.map(([pk,,n])=>`<button class="chip" type="button" data-chist="${pk}" aria-pressed="${pk===histPk}">${n}</button>`).join("")}</div></div><div class="card-body"><div class="tbl-wrap"><table class="tbl cmp-tbl"><thead><tr><th>Competitor</th>${hm.map(k=>`<th class="r">${new Date(k+"-01T00:00:00").toLocaleDateString("en-IN",{month:"short",year:"numeric"})}</th>`).join("")}</tr></thead><tbody>
     ${rows.filter(r=>r[histF]).map(r=>`<tr${r.self?` class="cmp-self"`:""}><td><b>${esc(r.name)}</b><div class="hint" style="font-size:12px">@${esc(r[histF])}</div></td>${hm.map((k,i)=>{const v=cmpVal(months[k],histPk,r[histF]);const g=i?cmpGrowth(v,cmpVal(months[hm[i-1]],histPk,r[histF])):null;return `<td class="r">${v==null?"–":fmtInt(v)}${i?`<div>${cmpG(g)}</div>`:""}</td>`;}).join("")}</tr>`).join("")||`<tr><td colspan="${hm.length+1}" class="hint">No ${CPK.find(p=>p[0]===histPk)[2]} handles.</td></tr>`}</tbody></table></div></div></div>`:""}`;
   bindCompetitors(b,{rows,comp,used,snap,months});
@@ -3163,8 +3162,8 @@ function renderBuilder(){const root=$("rb-root");
   if(AUTH_MODE!=="server"){root.innerHTML=`<div class="page-head"><div><h1>Custom Report Builder</h1><p class="sub">This needs the Sentimeter server and a login.</p></div></div>`;return;}
   if(window.RBX){window.RBX.render(root);return;}
   root.innerHTML=`<p class="hint" style="padding:24px">Loading the report builder…</p>`;
-  RB_LOAD=RB_LOAD||Promise.all([new Promise((ok,bad)=>{const l=document.createElement("link");l.rel="stylesheet";l.href="rb.css?v=b5e45f45fe";l.onload=ok;l.onerror=bad;document.head.appendChild(l);}),
-    fetch("rb.js?v=b5e45f45fe",{cache:"force-cache"}).then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.text();}).then(code=>{eval(code+"\n//# sourceURL=rb.js");})]);  // evaluated in the app's scope so the builder shares its live data
+  RB_LOAD=RB_LOAD||Promise.all([new Promise((ok,bad)=>{const l=document.createElement("link");l.rel="stylesheet";l.href="rb.css?v=9b1482707a";l.onload=ok;l.onerror=bad;document.head.appendChild(l);}),
+    fetch("rb.js?v=9b1482707a",{cache:"force-cache"}).then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.text();}).then(code=>{eval(code+"\n//# sourceURL=rb.js");})]);  // evaluated in the app's scope so the builder shares its live data
   const mine=RB_LOAD;if(RB_LOAD.waiting)return;RB_LOAD.waiting=true;
   mine.then(()=>{if(current()==="builder")window.RBX.render(root);}).catch(()=>{RB_LOAD=null;root.innerHTML=`<p class="neg-c" style="padding:24px">Could not load the report builder. Check the connection and reload.</p>`;});}
 

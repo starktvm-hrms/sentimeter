@@ -792,10 +792,7 @@ def daily_due(today):
             c = load(bid, "competitors.json")
             if c.get("last_attempt_month") != month and (bid, "competitors") not in BUSY and any(competitor_handles(b).values()):
                 run_async(bid, "competitors")
-            prev = (datetime.strptime(month + "-01", "%Y-%m-%d") - timedelta(days=1)).strftime("%Y-%m")
-            if cfg.get("comp_posts", True) and prev not in (c.get("content_attempt") or {}) and (bid, "competitor_posts") not in BUSY \
-                    and any(competitor_handles(b).get(pk) for pk in CP_PLATS):
-                run_async(bid, "competitor_posts", month=prev)   # once a month: last month's competitor posts for the monthly report
+            # competitor posts are not collected (kept off to save the Apify budget); only follower counts run monthly
         except Exception as e:
             sma.log(f"extra daily {bid}: {e}")
 
