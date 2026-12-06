@@ -142,7 +142,7 @@ The report decks (monthly, weekly, quarterly, date range, group) use the same fi
 
 **Competitors' public posts** are not collected (switched off to save the Apify budget); competitors are tracked by their monthly follower counts only. The code for it remains (`sma_extra.sync_competitor_posts`, `compContent`) if it's ever wanted again.
 
-**X performance element (Custom Report Builder › Analytics · X (public data))**: the X tab's ten figures with the change from the previous period, views per day and the top posts, or any one of these, for the brand's own X posts only. The built-in Monthly Social Media Report template adds an X page for brands that collect X.
+**X performance element (Custom Report Builder › Analytics · X (public data))**: the X tab's ten figures with the change from the previous period, views per day and the top posts, or any one of these, for the brand's own X posts only. The built-in Monthly, Weekly and Quarterly templates add an X page for brands that collect X.
 
 **A brand's X handle counts for listening automatically**: the handle in the brand's Settings (Apify integration) is added to that brand's X accounts in the daily listening run, with a search for tweets that mention it (even when X keyword search is off), so its tweets and mentions appear in the brand's alerts and sentiment. A brand with no Sources list of its own gets a run just for this. Brands are matched to listening by name (the brand name in Settings and the alert's brand). The Sources page notes the handle under X.
 

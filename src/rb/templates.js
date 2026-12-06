@@ -19,6 +19,9 @@ function T(doc) {
     t("text", 64, 1020, 500, 28, "Prepared on {{generated_date}}", { color: "#A9A3C9", size: 13 })
   ], { header: "hide", footer: "hide", bg: "#17123A" });
   const H = (txt, y) => t("heading", 48, y || 92, 698, 44, txt, { size: 26 });
+  /* X page for brands that collect X (Settings › Apify integration): the brand's own posts only */
+  const xOn = !!(b && ((((b.extra || {}).config || {}).apify || {}).x || ((((SMA.extra[b.id] || {}).x || {}).posts) || []).length));
+  const xPage = title => xOn ? [page("X", [H(title || "X performance"), w("xstats", 48, 146, 698, 470, { showTitle: false })])] : [];
   const kpis = (y, list, cfg) => list.map((m, i) => w("kpi", 48 + i * 178, y, 164, 118, { metric: m, ...(cfg || {}) }));
   return {
     monthly: () => ({
@@ -36,7 +39,7 @@ function T(doc) {
         page("Top content", [H("Top performing posts"), w("topposts", 48, 146, 698, 380, { title: "Top posts by engagement", limit: 3 }),
           w("bar", 48, 542, 698, 270, { title: "Posts published per day", metric: "posts", mode: "daily", split: true })]),
         page("All posts", [H("All posts this month"), w("postlist", 48, 146, 698, 900, { showTitle: false, limit: 9, cols: 3 })]),
-        ...(b && ((((b.extra || {}).config || {}).apify || {}).x || ((((SMA.extra[b.id] || {}).x || {}).posts) || []).length) ? [page("X", [H("X performance"), w("xstats", 48, 146, 698, 470, { showTitle: false })])] : []),
+        ...xPage("X performance"),
         ...(b && b.meta && b.meta.can_read_ads ? [page("Paid performance", [H("Paid performance"), w("paidsummary", 48, 146, 698, 210, { showTitle: false }),
           w("paidtrend", 48, 372, 430, 270, { title: "Amount spent per day", showTitle: true }), w("paidplace", 492, 372, 254, 270, { title: "Where the ads ran", showTitle: true, pstyle: "bars" }),
           w("paidtable", 48, 658, 698, 330, { title: "Campaigns", showTitle: true, limit: 8 })])] : []),
@@ -49,7 +52,8 @@ function T(doc) {
         page("Week at a glance", [H("Weekly performance · {{reporting_period}}"), ...kpis(146, ["reach", "impressions", "engagements", "followers_gained"]),
           w("line", 48, 282, 698, 300, { title: "Engagements per day", metric: "engagements", split: true }), w("table", 48, 598, 698, 220, { title: "By platform" }),
           t("text", 48, 836, 698, 120, "This week: note wins, issues and next week's plan.", { color: "#5B5675" })]),
-        page("Content", [H("Top posts this week"), w("topposts", 48, 146, 698, 380, { title: "Top posts", limit: 3 }), w("sentiment", 48, 542, 340, 280), w("topmentions", 402, 542, 344, 400, { limit: 3 })])
+        page("Content", [H("Top posts this week"), w("topposts", 48, 146, 698, 380, { title: "Top posts", limit: 3 }), w("sentiment", 48, 542, 340, 280), w("topmentions", 402, 542, 344, 400, { limit: 3 })]),
+        ...xPage("X this week")
       ]
     }),
     campaign: () => ({
@@ -92,7 +96,8 @@ function T(doc) {
           w("area", 48, 282, 698, 290, { title: "Reach over the quarter", metric: "reach", split: true }), w("table", 48, 588, 698, 230, { title: "Platform-wise performance" }),
           t("text", 48, 836, 698, 120, "Quarter highlights and plans for the next quarter.", { color: "#5B5675" })]),
         page("Content & audience", [H("Content and audience"), w("topposts", 48, 146, 698, 380, { title: "Best posts of the quarter", limit: 3 }), w("growth", 48, 542, 698, 280, { title: "Audience growth" })]),
-        page("Market", [H("Sentiment and competitors"), w("sentiment", 48, 146, 340, 300), w("sov", 402, 146, 344, 300, { title: "Share of voice", net: "ig" }), w("competitor", 48, 462, 698, 420, { title: "Instagram followers vs competitors", net: "ig" })])
+        page("Market", [H("Sentiment and competitors"), w("sentiment", 48, 146, 340, 300), w("sov", 402, 146, 344, 300, { title: "Share of voice", net: "ig" }), w("competitor", 48, 462, 698, 420, { title: "Instagram followers vs competitors", net: "ig" })]),
+        ...xPage("X over the quarter")
       ]
     })
   };
