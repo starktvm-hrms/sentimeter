@@ -293,6 +293,31 @@ def cache_thumb(bid, platform, pid, url):
         return None
 
 
+def cache_profile_img(bid, key, url):
+    """Keep a page's current profile picture or cover image (one file per key, replaced on each sync).
+    Returns the stored name, or the earlier one when the download fails."""
+    name = thumb_name("profile", key)
+    path = _p(bid, "thumbs", name)
+    old = name if os.path.exists(path) else None
+    if not url or not str(url).startswith("http"):
+        return old
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (compatible; Sentimeter/1.0)", "Accept": "image/*"})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            ctype = r.headers.get("Content-Type", "")
+            body = r.read(4_000_001)
+        if not ctype.startswith("image/") or len(body) > 4_000_000 or len(body) < 100:
+            return old
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path + ".tmp", "wb") as f:
+            f.write(body)
+        os.replace(path + ".tmp", path)
+        return name
+    except Exception as e:
+        log(f"profile image {key}: {e}")
+        return old
+
+
 LOGO_MAGIC = {b"RIFF": "image/webp", b"\x89PNG": "image/png", b"\xff\xd8\xff": "image/jpeg"}
 
 

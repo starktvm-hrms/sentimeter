@@ -153,6 +153,10 @@ function widgetPanel(e) {
     net3: F("Network", inSel(ck("net"), [["fb", "Facebook"], ["ig", "Instagram"], ["x", "X"]], c.net), "Posts made in the report's month (the month of the period's last day)."),
     cmetric: F("Compare by", inSel(ck("cmetric"), CPM, c.cmetric)),
     cstyle: F("Show as", inSel(ck("cstyle"), [["bars", "Bar chart"], ["table", "Table"]], c.cstyle)),
+    pnet: F("Page", inSel(ck("net"), PAGE_NETS, PAGE_NETS.some(x => x[0] === c.net) ? c.net : "facebook"), "The page as it is now: picture, cover, name, followers and intro from the latest sync."),
+    pparts: `<div class="rb-chks">${inChk(ck("pcover"), c.pcover !== false, "Cover image")}${inChk(ck("pstats"), c.pstats !== false, "Followers")}${inChk(ck("pbio"), c.pbio !== false, "Intro / bio")}${inChk(ck("pmeta"), c.pmeta !== false, "Category & website")}</div>`,
+    pimgs: `<div class="rb-subh">Replace (optional)</div><div class="rb-btnrow"><button type="button" class="btn" data-act="pc:cover">${c.coverImg ? "Change" : "Upload"} cover</button><button type="button" class="btn" data-act="pc:pic">${c.picImg ? "Change" : "Upload"} picture</button>${c.coverImg || c.picImg ? `<button type="button" class="btn" data-act="pc:reset">Use the page's own</button>` : ""}</div>
+      ${F("Intro text", `<textarea ${ck("bioText")} rows="2" placeholder="Leave empty to use the page's own intro">${esc(c.bioText || "")}</textarea>`)}`,
     xshow: F("Show", inSel(ck("xshow"), [["all", "Figures, views per day and top posts"], ["kpis", "Figures only"], ["chart", "Views per day only"], ["top", "Top posts only"]], c.xshow || "all"), "Only the brand's own X posts: no reposts or mentions.")
   };
   Object.assign(fld, paidFieldHTML(c, ck, k));

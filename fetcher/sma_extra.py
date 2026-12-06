@@ -288,7 +288,9 @@ def scrape_map(plat, i, h):
     if plat == "x":
         au = i.get("author") or {}
         mine = str(au.get("userName") or "").lower() == h.lower()
-        prof = {"name": au.get("name"), "followers": _n(au.get("followers"))} if mine else None
+        prof = {"name": au.get("name"), "followers": _n(au.get("followers")), "following": _n(au.get("following")),
+                "pic_url": _first(au, "profilePicture", "profile_image_url_https"), "cover_url": _first(au, "coverPicture", "profile_banner_url"),
+                "bio": _first(au, "description", "profile_bio.description"), "verified": bool(au.get("isBlueVerified") or au.get("isVerified")) or None} if mine else None
         if not mine or i.get("isRetweet") or i.get("retweet"):
             return None, prof
         pid = str(i.get("id") or "")
@@ -413,6 +415,8 @@ def sync_scrape(bid, plat, full=False, frm=None, to=None):
                 f = next((x for x in its if _key(_first(x, "userName", "username", "screen_name")) == _key(handle)), None)
                 if f:
                     prof.update({"name": f.get("name") or prof.get("name"), "followers": _n(_first(f, "followers", "followersCount", "followers_count"))})
+                    prof.update({k: v for k, v in {"pic_url": _first(f, "profilePicture"), "cover_url": _first(f, "coverPicture"), "bio": _first(f, "description"),
+                                                   "following": _n(_first(f, "following", "followingCount"))}.items() if v})
                 elif not its:
                     why["msgs"].append(f"No X profile found for @{handle}: check the handle")
                 billed += b2
@@ -425,18 +429,29 @@ def sync_scrape(bid, plat, full=False, frm=None, to=None):
                     f = next((x for x in its if _key(x.get("username")) == _key(handle)), None)
                     if f:
                         prof.update({"name": f.get("fullName") or prof.get("name"), "followers": _n(f.get("followersCount"))})
+                        prof.update({k: v for k, v in {"pic_url": _first(f, "profilePicUrlHD", "profilePicUrl"), "bio": f.get("biography"),
+                                                       "following": _n(f.get("followsCount"))}.items() if v})
                 else:
                     its, b2 = fetch.apify_run_capped(FB_PAGES_ACTOR, {"startUrls": [{"url": f"https://www.facebook.com/{handle}"}]}, tok, 2)
                     f = its[0] if its else None
                     if f:
                         prof.update({"name": f.get("title") or f.get("pageName"), "followers": _n(f.get("followers") if f.get("followers") is not None else f.get("likes"))})
+                        prof.update({k: v for k, v in {"pic_url": _first(f, "profilePictureUrl", "profilePhoto"), "cover_url": _first(f, "coverPhotoUrl"),
+                                                       "bio": _first(f, "intro", "info.0")}.items() if v})
                 billed += b2
             except Exception as e:
                 sma.log(f"{plat} followers {bid}: {e}")
         for p in posts:
             p["thumb"] = sma.cache_thumb(bid, plat[:2] if plat != "x" else "x", p["id"], p.get("picture")) or None
         d["posts"] = sma.merge_posts(d.get("posts"), posts)
+        pic_url, cover_url = prof.pop("pic_url", None), prof.pop("cover_url", None)
+        if isinstance(prof.get("bio"), str):
+            prof["bio"] = prof["bio"][:600]
         d["profile"] = {**(d.get("profile") or {}), "handle": handle, **{k: v for k, v in prof.items() if v is not None}}
+        if pic_url or d["profile"].get("pic"):
+            d["profile"]["pic"] = sma.cache_profile_img(bid, f"{plat}_pic_{_key(handle)}", pic_url)
+        if cover_url or d["profile"].get("cover"):
+            d["profile"]["cover"] = sma.cache_profile_img(bid, f"{plat}_cover_{_key(handle)}", cover_url)
         if prof.get("followers") is not None:
             d.setdefault("followers_hist", {})[datetime.now(timezone.utc).strftime("%Y-%m-%d")] = prof["followers"]
         d.setdefault("billed", {})[month] = (d.get("billed") or {}).get(month, 0) + billed

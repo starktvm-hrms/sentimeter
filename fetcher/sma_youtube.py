@@ -387,13 +387,18 @@ def sync(bid, full=False, cid=None):
         start = (today - timedelta(days=days)).isoformat()
 
         try:
-            ch = api(bid, f"{DATA_API}/channels", {"part": "snippet,statistics,contentDetails", "id": cid}, cid)
+            ch = api(bid, f"{DATA_API}/channels", {"part": "snippet,statistics,contentDetails,brandingSettings", "id": cid}, cid)
             c = (ch.get("items") or [{}])[0]
             s, st = c.get("snippet") or {}, c.get("statistics") or {}
             d["channel"] = {"id": c.get("id"), "title": s.get("title"), "handle": s.get("customUrl", ""),
                             "subscribers": None if st.get("hiddenSubscriberCount") else _n(st.get("subscriberCount")),
                             "views": _n(st.get("viewCount")), "videos": _n(st.get("videoCount")),
-                            "uploads": ((c.get("contentDetails") or {}).get("relatedPlaylists") or {}).get("uploads", "")}
+                            "uploads": ((c.get("contentDetails") or {}).get("relatedPlaylists") or {}).get("uploads", ""),
+                            "bio": str(s.get("description") or "")[:600]}
+            th = s.get("thumbnails") or {}
+            d["channel"]["pic"] = sma.cache_profile_img(bid, "yt_pic_" + cid, ((th.get("high") or th.get("medium") or th.get("default") or {}).get("url")))
+            ban = (((c.get("brandingSettings") or {}).get("image") or {}).get("bannerExternalUrl") or "")
+            d["channel"]["cover"] = sma.cache_profile_img(bid, "yt_cover_" + cid, ban + "=w2120-fcrop64=1,00005a57ffffa5a8-k-c0xffffffff-no-nd-rj" if ban else "")
         except Exception as e:
             errors.append(f"Channel: {e}")
 

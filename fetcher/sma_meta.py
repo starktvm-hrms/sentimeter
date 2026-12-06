@@ -400,9 +400,18 @@ def sync(bid, full=False):
 
         # ---- Facebook Page
         try:
-            p = graph(bid, page_id, {"fields": "id,name,username,link,followers_count,fan_count,picture{url}"})
+            p = graph(bid, page_id, {"fields": "id,name,username,link,followers_count,fan_count,picture.width(400).height(400){url}"})
             d["page"] = {"id": p.get("id"), "name": p.get("name"), "username": p.get("username", ""), "link": p.get("link", ""),
                          "followers": p.get("followers_count"), "fans": p.get("fan_count")}
+            try:  # what the Page looks like: cover, picture, intro (for the report's page preview)
+                q = graph(bid, page_id, {"fields": "about,category,website,verification_status,cover{source}"})
+                d["page"].update({"about": q.get("about") or "", "category": q.get("category") or "", "website": q.get("website") or "",
+                                  "verified": q.get("verification_status") in ("blue_verified", "gray_verified")})
+                d["page"]["cover"] = sma.cache_profile_img(bid, "fb_cover_" + str(page_id), (q.get("cover") or {}).get("source"))
+            except Exception as e:
+                sma.log(f"fb page details {bid}: {e}")
+                d["page"]["cover"] = sma.cache_profile_img(bid, "fb_cover_" + str(page_id), None)
+            d["page"]["pic"] = sma.cache_profile_img(bid, "fb_pic_" + str(page_id), ((p.get("picture") or {}).get("data") or {}).get("url"))
         except Exception as e:
             errors.append(f"Facebook Page: {e}")
         fb = d.setdefault("fb_daily", {})
@@ -485,6 +494,12 @@ def sync(bid, full=False):
                 a = graph(bid, ig_id, {"fields": "id,username,name,followers_count,follows_count,media_count"})
                 d["ig"] = {"id": a.get("id"), "username": a.get("username"), "name": a.get("name"), "followers": a.get("followers_count"),
                            "follows": a.get("follows_count"), "media_count": a.get("media_count")}
+                try:
+                    q = graph(bid, ig_id, {"fields": "biography,website,profile_picture_url"})
+                    d["ig"].update({"bio": q.get("biography") or "", "website": q.get("website") or ""})
+                    d["ig"]["pic"] = sma.cache_profile_img(bid, "ig_pic_" + str(ig_id), q.get("profile_picture_url"))
+                except Exception as e:
+                    sma.log(f"ig profile {bid}: {e}")
             except Exception as e:
                 errors.append(f"Instagram account: {e}")
             ig = d.setdefault("ig_daily", {})
