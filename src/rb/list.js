@@ -357,7 +357,11 @@ async function doAct(a, btn) {
     case "pgbgclear": curPage().bgImage = ""; commit("bg"); renderStage(); renderNavSoon(); return renderRight();
     case "hfall": doc.pages.forEach(p => { p.header = "inherit"; p.footer = "inherit"; }); commit("hf"); renderStage(); renderNavSoon(); return renderRight();
     case "clearfmt": {
-      if (ST.editing) finishEdit();
+      if (ST.editing) {   // while typing: clear just the selected words, or the whole box when nothing is selected
+        const sel = window.getSelection(), node = $q(`#rb-stage-host .rb-el[data-id="${ST.editing}"] .rb-txt`);
+        if (sel && !sel.isCollapsed && node && node.contains(sel.anchorNode)) { execFmt("removeFormat"); toast("Formatting cleared from the selected text"); return; }
+        finishEdit();
+      }
       selEls().filter(e => e.type === "text").forEach(e => { e.props.html = stripTextStyles(e.props.html); });
       commit("clear formatting"); renderStage(); renderNavSoon(); renderRight(); toast("Formatting cleared: the text now follows this box's font, size and colour"); return;
     }

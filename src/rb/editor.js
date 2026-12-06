@@ -189,6 +189,7 @@ const TB = (act, title, inner, extra) => `<button type="button" class="rb-tb" da
 function selToolsHTML(els) {
   const one = els.length === 1 ? els[0] : null, grouped = els.some(e => e.group), locked = els.every(e => e.locked);
   return [one && one.type === "text" ? TB("edit", "Edit text (double-click)", "✎ Edit") : "",
+    els.every(e => e.type === "text") ? TB("clearfmt", "Clear formatting: remove fonts, sizes and colours inside the text (e.g. from pasted text) so the box's settings apply", "<s>T</s>ₓ Clear") : "",
     one && (one.type === "image" || one.type === "video") ? TB("replace", "Replace", "⤒ Replace") : "",
     one && one.type === "widget" ? TB("data", "Data settings", "⚙ Data") : "",
     TB("dup", "Duplicate (Ctrl+D)", "⧉"), TB("front", "Bring forward", "⬆"), TB("back", "Send backward", "⬇"),
@@ -200,6 +201,7 @@ function textToolsHTML() {
   return [TB("fmt:bold", "Bold", "<b>B</b>"), TB("fmt:italic", "Italic", "<i>I</i>"), TB("fmt:underline", "Underline", "<u>U</u>"), TB("fmt:strikeThrough", "Strikethrough", "<s>S</s>"),
     `<span class="rb-sep"></span>`, TB("fmt:insertUnorderedList", "Bulleted list", "• List"), TB("fmt:insertOrderedList", "Numbered list", "1. List"),
     TB("fmt:justifyLeft", "Align left", "⟸"), TB("fmt:justifyCenter", "Centre", "≡"), TB("fmt:justifyRight", "Align right", "⟹"),
+    TB("clearfmt", "Clear formatting (the selected text, or all of it when nothing is selected)", "<s>T</s>ₓ"),
     `<span class="rb-sep"></span>`, TB("link", "Link", "🔗"), `<label class="rb-tb" title="Text colour">A<input type="color" data-act="fcolor" value="#17132b"></label>`,
     `<select class="rb-tbsel" data-act="field" title="Insert a field"><option value="">{ } Field</option>${FIELDS.map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select>`,
     TB("done", "Done editing", "Done", 'class="rb-tb primary"')].join("");
