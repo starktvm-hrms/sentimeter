@@ -3034,7 +3034,7 @@ function mrAllPosts(b,M){const img=p=>p.thumb?thumbUrl(b.id,p.thumb):p.pic;
 function mrAllSlides(b,M,mode){if(!mode||mode==="off")return [];const all=mrAllPosts(b,M);if(!all.length)return [];
   const per=mode==="table"?12:8,pages=Math.ceil(all.length/per);
   return Array.from({length:pages},(_,i)=>({type:"allposts",mode,items:all.slice(i*per,i*per+per),from:i*per,total:all.length,page:i+1,pages}));}
-function grpModel(g,bs){const SOCIAL=["cover","handles","dash","table","plat","xtab","posts"];const mode=SMA.grpAll||"cards";
+function grpModel(g,bs){const SOCIAL=["cover","handles","pages","dash","table","plat","xtab","posts"];const mode=SMA.grpAll||"cards";
   const parts=bs.map(b=>{const M=mrModel(b);return {b,M:{...M,slides:M.slides.filter(x=>SOCIAL.includes(x.type)).concat(mrAllSlides(b,M,mode),paidSlides(b,M.P,SMA.grpPaid!=="off"),mrPubSlides(b,M.P))}};});
   const P=parts[0].M.P,toDate=parts.some(x=>x.M.toDate);
   const file=`${g.name} - Social Media ${P.kind==="week"?"Weekly Report":P.kind==="quarter"?"Quarterly Report":"Report"} - ${P.label}`.replace(/[–—]/g,"-").replace(/[\\/:*?"<>|]+/g," ").replace(/\s+/g," ").trim();
@@ -3071,7 +3071,10 @@ async function renderGroupReport(quick){const root=$("grp-root");const seq=++GRP
   if(!g){root.innerHTML=top+(GRP.edit?"":`<div class="card"><p class="empty">No brand groups yet. Click <b>New group</b>, name it (for example "Tourism clients") and tick the brands to include.</p></div>`);bindGroup();return;}
   const bs=g.brands.map(id=>SMA.brands.find(b=>b.id===id)).filter(Boolean);
   if(!bs.length){root.innerHTML=top+`<div class="card"><p class="empty">This group has no brands left. Click <b>Edit group</b> to add some.</p></div>`;bindGroup();return;}
-  if(!quick){root.innerHTML=top+`<p class="hint">Loading ${bs.length} brand${bs.length>1?"s":""}…</p>`;bindGroup();await Promise.all(bs.map(b=>grpLoad(b,true)));if(seq!==GRP.seq||current()!=="groupreport")return;}
+  if(!quick){root.innerHTML=top+`<p class="hint">Loading ${bs.length} brand${bs.length>1?"s":""}…</p>`;bindGroup();await Promise.all(bs.map(b=>grpLoad(b,true)));
+    const pgNeed=bs.filter(b=>((b.extra||{}).config||{sections:{}}).sections.pages!==false).map(b=>[b,PAGE_NETS.map(x=>x[0]).filter(n=>!PG_TRIED[b.id+n]&&pageNeeds(b,n))]).filter(x=>x[1].length);
+    if(pgNeed.length){root.innerHTML=top+`<p class="hint">Reading the brands' pages…</p>`;bindGroup();await Promise.race([Promise.all(pgNeed.map(([b,n])=>pageEnsure(b,n))),new Promise(r=>setTimeout(r,10000))]);}
+    if(seq!==GRP.seq||current()!=="groupreport")return;}
   if(SMA.grpPaid!=="off"&&bs.some(b=>b.meta&&b.meta.can_read_ads)){const P=mrPeriod(bs[0]);const miss=bs.some(b=>b.meta&&b.meta.can_read_ads&&!ADS.data[paidKey(b.id,P.from,P.to,"campaign")]&&!ADS.err[paidKey(b.id,P.from,P.to,"campaign")]);
     if(miss){root.innerHTML=top+`<p class="hint">Loading paid results…</p>`;bindGroup();}await Promise.all(bs.map(b=>paidPrefetch(b,P,true)));if(seq!==GRP.seq||current()!=="groupreport")return;}
   AP_REG.length=0;const G=grpModel(g,bs);GRP.model=G;
