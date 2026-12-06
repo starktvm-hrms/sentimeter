@@ -530,6 +530,7 @@ textarea{width:100%;min-height:110px;resize:vertical;font:14px/1.55 var(--f-mono
 .sl-apt th:nth-child(1){width:7cqw}.sl-apt th:nth-child(2){width:11cqw}.sl-apt th:nth-child(n+4){width:9cqw;text-align:right}
 .sl-apt td{padding:.5cqw .6cqw;border-bottom:1px solid var(--ln);vertical-align:middle;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sl-apt td:nth-child(n+4){text-align:right}
 .sl-apt td .sl-chip{margin-right:.25cqw}
+.sl-cpt th:nth-child(1){width:3cqw}.sl-cpt th:nth-child(2){width:auto}.sl-cpt th:nth-child(3),.sl-cpt th:nth-child(4){width:7cqw;text-align:right}.sl-cpt th:nth-child(5){width:14cqw}.sl-cpt th:nth-child(6),.sl-cpt th:nth-child(7){width:7cqw;text-align:right}.sl-cpt th:nth-child(8){width:30cqw}.sl-cpt td:nth-child(3),.sl-cpt td:nth-child(4),.sl-cpt td:nth-child(6),.sl-cpt td:nth-child(7){text-align:right}.sl-cpt th:nth-child(8),.sl-cpt td:nth-child(8){text-align:left;padding-left:1.2cqw}
 .sl-pdt th:nth-child(1){width:auto}.sl-pdt th:nth-child(2){width:8cqw}.sl-pdt th:nth-child(n+3){width:7.6cqw;text-align:right}.sl-pdt td:nth-child(3){text-align:right}.sl-pdt td{padding:.55cqw .6cqw}
 .sl-adpv{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:1.6cqw;height:calc(100% - 1cqw)}
 .sl-adp{border:1px solid var(--ln);border-radius:.8cqw;overflow:hidden;display:flex;flex-direction:column;min-height:0;background:#fff}
@@ -1985,6 +1986,27 @@ function cmpVal(snap,pk,handle){if(!snap||!handle)return null;const k=String(han
 function cmpPrevKey(months,mk){return Object.keys(months).filter(k=>k<mk).sort().pop()||null;}
 const cmpGrowth=(cur,prev)=>cur==null||prev==null?null:{n:cur-prev,p:prev?(cur-prev)/prev:null};
 const cmpG=g=>g?`<span class="${g.n>0?"pos-c":g.n<0?"neg-c":"hint"}" style="font-size:12.5px;white-space:nowrap">${g.n>0?"+":""}${fmtInt(g.n)}${g.p!=null?` (${g.p>0?"+":""}${(g.p*100).toFixed(1)}%)`:""}</span>`:`<span class="hint" style="font-size:12.5px">–</span>`;
+function compPostsCard(b){const ex=SMA.extra[b.id]||{},comp=ex.competitors||{},cm=Object.keys(comp.content||{}).sort(),st=(b.extra||{}).competitors||{};
+  if(!CMP.cpk)CMP.cpk="fb";if(!CMP.cpMonth||!cm.includes(CMP.cpMonth))CMP.cpMonth=cm.includes(CMP.month)?CMP.month:cm[cm.length-1]||null;
+  const opts=Array.from({length:7},(_,i)=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);return d.toISOString().slice(0,7);});
+  const head=`<div class="card-head" style="flex-wrap:wrap;gap:10px"><h2>Competitors' posts${CMP.cpMonth?" · "+cmpMonthName(CMP.cpMonth):""}</h2>
+    <div class="toolbar" style="margin-left:auto;gap:8px">${cm.length?`<select class="select" id="cp-month" aria-label="Month shown">${cm.slice().reverse().map(m=>`<option value="${m}" ${m===CMP.cpMonth?"selected":""}>${cmpMonthName(m)}</option>`).join("")}</select>`:""}
+    <span class="hint">Collect</span><select class="select" id="cp-cmonth" aria-label="Month to collect">${opts.map((m,i)=>`<option value="${m}" ${i===1?"selected":""}>${cmpMonthName(m)}</option>`).join("")}</select>
+    <button class="btn" type="button" id="cp-collect" ${st.posts_syncing?"disabled":""}>${st.posts_syncing?"Collecting…":"Collect posts"}</button></div></div>`;
+  const R=CMP.cpMonth?compContent(b,CMP.cpMonth,CMP.cpk):null,have=CPP.filter(([pk])=>(comp.content||{})[CMP.cpMonth]&&(comp.content[CMP.cpMonth]||{})[pk]);
+  const err=st.content_error?`<p class="neg-c" style="margin:0 0 8px;font-size:13px">${esc(st.content_error)}</p>`:"";
+  if(!cm.length)return `<div class="card">${head}<div class="card-body">${err}<p class="empty" style="margin:0">${st.posts_syncing?"Collecting competitors' posts…":"No competitor posts collected yet. Last month's posts are collected automatically at the start of each month; choose a month and click <b>Collect posts</b> to get one now."} Facebook, Instagram and X, up to ${40} posts per account and month.</p></div></div>`;
+  const rows=R?R.rows:[],mx=Math.max(1,...rows.map(r=>r.eng||0));
+  return `<div class="card">${head}<div class="card-body">${err}
+    <div class="chips" role="group" aria-label="Platform" style="margin-bottom:10px">${have.map(([pk,n])=>`<button class="chip" type="button" data-cpk="${pk}" aria-pressed="${pk===CMP.cpk}">${n}</button>`).join("")}</div>
+    ${rows.length?`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>#</th><th>Account</th><th class="r">Posts</th><th class="r">Likes</th><th class="r">Comments</th><th class="r">${CMP.cpk==="x"?"Reposts":"Shares"}</th><th class="r">Views</th><th class="r">Engagements</th><th style="width:16%"></th><th class="r">Avg. per post</th><th class="r" title="Average engagements per post ÷ followers">Rate</th><th>Top post</th></tr></thead><tbody>
+      ${rows.map((r,i)=>`<tr class="${r.self?"cmp-self":""}"><td>${i+1}</td><td><b>${esc(r.name)}</b><div class="hint" style="font-size:12px">@${esc(r.handle)}${r.fol!=null?" · "+compact(r.fol)+" followers":""}</div></td>
+        <td class="r">${fmtInt(r.posts)}</td><td class="r">${compact(r.likes||0)}</td><td class="r">${compact(r.comments||0)}</td><td class="r">${compact(r.shares||0)}</td><td class="r">${r.views==null?"–":compact(r.views)}</td><td class="r"><b>${compact(r.eng||0)}</b></td>
+        <td><div style="height:8px;background:var(--sunk);border-radius:4px;overflow:hidden"><i style="display:block;height:100%;width:${((r.eng||0)/mx*100).toFixed(1)}%;background:${r.self?"var(--pos)":"var(--accent)"}"></i></div></td>
+        <td class="r">${cpFmt("avg",r.avg)}</td><td class="r">${cpFmt("rate",r.rate)}</td>
+        <td style="max-width:260px">${r.top?`<a class="name-link" href="${esc(r.top.url)}" target="_blank" rel="noopener noreferrer" title="${esc(r.top.text)}">${esc((r.top.text||"(no text)").slice(0,60))}${(r.top.text||"").length>60?"…":""}</a><div class="hint" style="font-size:12px">${compact(r.top.eng)} engagements</div>`:`<span class="hint">no posts</span>`}</td></tr>`).join("")}</tbody></table></div>`
+      :`<p class="empty" style="margin:0">No ${esc((CPP.find(x=>x[0]===CMP.cpk)||[])[1]||"")} posts collected for ${cmpMonthName(CMP.cpMonth)}.</p>`}
+    <p class="hint" style="margin:10px 0 0;font-size:12px">Public posts collected with Apify (collected ${R&&R.at?esc(relAgo(R.at)):"–"}): posts made in the month, with their likes, comments, shares and views at collection time. Engagements = likes + comments + shares${CMP.cpk==="x"?" (reposts), quotes and bookmarks":""}. Rate = average engagements per post ÷ followers (from the month's follower count). Your brand is highlighted.</p></div></div>`;}
 async function renderCompetitors(){
   const root=$("cmp-root");
   if(AUTH_MODE!=="server"){root.innerHTML=`<div class="page-head"><div><h1>Competitor Analysis</h1><p class="sub">This section needs the Sentimeter server and a login.</p></div></div>`;return;}
@@ -2042,6 +2064,7 @@ async function renderCompetitors(){
       charts.push({id:`cc-${pk}-${g}`,title:`${n} ${pk==="yt"?"Subscribers":"Followers"} Comparison - ${String(comps.length).padStart(2,"0")} ${label}${comps.length===1?"":"s"}`,svg:slCompChart(rs,"v",1400,620)});}));
     return charts.length?`<div class="card"><div class="card-head"><h2>Growth charts · ${cmpMonthName(CMP.month)}</h2><span class="hint">${esc(b.name)} in green</span></div><div class="card-body cmp-charts">
       ${charts.map(c=>`<figure class="cmp-chart" id="${c.id}"><figcaption><b>Monthly Competitor's Analysis</b><span>${esc(c.title)}</span></figcaption><div class="cmp-svg">${c.svg}</div><button class="btn" type="button" data-cpng="${c.id}" style="align-self:flex-end;padding:4px 10px;font-size:12.5px">Download PNG</button></figure>`).join("")}</div></div>`:"";})():""}
+  ${compPostsCard(b)}
   ${hm.length?`<div class="card"><div class="card-head"><h2>Monthly history</h2><div class="chips" role="group" aria-label="Platform">${used.map(([pk,,n])=>`<button class="chip" type="button" data-chist="${pk}" aria-pressed="${pk===histPk}">${n}</button>`).join("")}</div></div><div class="card-body"><div class="tbl-wrap"><table class="tbl cmp-tbl"><thead><tr><th>Competitor</th>${hm.map(k=>`<th class="r">${new Date(k+"-01T00:00:00").toLocaleDateString("en-IN",{month:"short",year:"numeric"})}</th>`).join("")}</tr></thead><tbody>
     ${rows.filter(r=>r[histF]).map(r=>`<tr${r.self?` class="cmp-self"`:""}><td><b>${esc(r.name)}</b><div class="hint" style="font-size:12px">@${esc(r[histF])}</div></td>${hm.map((k,i)=>{const v=cmpVal(months[k],histPk,r[histF]);const g=i?cmpGrowth(v,cmpVal(months[hm[i-1]],histPk,r[histF])):null;return `<td class="r">${v==null?"–":fmtInt(v)}${i?`<div>${cmpG(g)}</div>`:""}</td>`;}).join("")}</tr>`).join("")||`<tr><td colspan="${hm.length+1}" class="hint">No ${CPK.find(p=>p[0]===histPk)[2]} handles.</td></tr>`}</tbody></table></div></div></div>`:""}`;
   bindCompetitors(b,{rows,comp,used,snap,months});
@@ -2107,6 +2130,12 @@ function bindCompetitors(b,ctx){
   if($("cmp-fix"))$("cmp-fix").onchange=e=>{CMP.fix=e.target.checked;renderCompetitors();};
   document.querySelectorAll("#cmp-root [data-cgroup]").forEach(x=>x.onclick=()=>{CMP.group=x.dataset.cgroup;renderCompetitors();});
   document.querySelectorAll("#cmp-root [data-chist]").forEach(x=>x.onclick=()=>{CMP.hist=x.dataset.chist;renderCompetitors();});
+  document.querySelectorAll("#cmp-root [data-cpk]").forEach(x=>x.onclick=()=>{CMP.cpk=x.dataset.cpk;renderCompetitors();});
+  if($("cp-month"))$("cp-month").onchange=e=>{CMP.cpMonth=e.target.value;renderCompetitors();};
+  if($("cp-collect"))$("cp-collect").onclick=async e=>{const btn=e.currentTarget,m=$("cp-cmonth").value;btn.disabled=true;btn.textContent="Collecting…";
+    try{await smaApi(`/brands/${b.id}/competitors/posts`,{method:"POST",body:JSON.stringify({month:m})});CMP.cpMonth=m;$("cmp-msg").textContent=`Collecting competitors' posts for ${cmpMonthName(m)}…`;
+      const poll=async()=>{try{SMA.brands=(await smaApi("/brands")).brands;const bb=SMA.brands.find(x=>x.id===b.id);if(((bb.extra||{}).competitors||{}).posts_syncing){setTimeout(poll,3000);return;}await smaLoadExtra(bb);}catch(err){}if(current()==="competitors")renderCompetitors();};setTimeout(poll,3000);}
+    catch(err){$("cmp-msg").textContent=err.message;$("cmp-msg").className="hint neg-c";btn.disabled=false;btn.textContent="Collect posts";}};
   $("cmp-sync").onclick=async()=>{try{await smaApi(`/brands/${b.id}/competitors/sync`,{method:"POST",body:"{}"});$("cmp-msg").textContent="Collecting follower counts…";SMA.brands=(await smaApi("/brands")).brands;renderCompetitors();}catch(e){$("cmp-msg").textContent=e.message;$("cmp-msg").className="hint neg-c";}};
   $("cmp-csv").onclick=e=>{const q=s=>`"${String(s==null?"":s).replace(/"/g,'""')}"`;const head=["competitor","group"].concat(ctx.used.flatMap(([,,n])=>[n+" followers",n+" growth"])).concat(["total followers","total growth"]);
     copyOutTo([head.join(",")].concat(ctx.comp.map(o=>[q(o.r.name),o.r.self?"brand":o.r.group].concat(ctx.used.flatMap(([pk])=>[o.c[pk].v??"",o.c[pk].g?o.c[pk].g.n:""])).concat([o.tot??"",o.tg?o.tg.n:""]).join(","))).join("\n"),e.currentTarget,"Copy table (CSV)",$("cmp-out"));};
@@ -2668,7 +2697,8 @@ function mrModel(b,Pin){
   if(rc.sections.listening){L=mrListening(b,P,days);
     if(L){slides.push({type:"ugc",L,cards:L.top},{type:"sent",L});if(L.secs)slides.push({type:"secs",L});const kn=Math.ceil(L.kw.length/48);for(let i=0;i<kn;i++)slides.push({type:"kw",L,items:L.kw.slice(i*48,i*48+48),page:i+1,pages:kn});
       slides.push({type:"trend",L},{type:"geo",L},{type:"tags",L},{type:"neg",L,cards:L.neg});}}
-  if(rc.sections.competitors){Cm=mrCompetitors(b,P);if(Cm.groups.length){slides.push({type:"complist",C:Cm});Cm.groups.forEach(G=>["fb","ig","x","li","yt"].filter(pl=>G.rows.some(r=>r[pl]!=null)).forEach(pl=>slides.push({type:"compchart",C:Cm,G,pl})));}}
+  if(rc.sections.competitors){Cm=mrCompetitors(b,P);if(Cm.groups.length){slides.push({type:"complist",C:Cm});Cm.groups.forEach(G=>["fb","ig","x","li","yt"].filter(pl=>G.rows.some(r=>r[pl]!=null)).forEach(pl=>slides.push({type:"compchart",C:Cm,G,pl})));}
+    CPP.forEach(([pk,n])=>{const R=compContent(b,P.month,pk);if(R&&R.rows.some(r=>r.posts)){const per=12,k=Math.ceil(R.rows.length/per);for(let i=0;i<k;i++)slides.push({type:"compposts",pk,n,R,rows:R.rows.slice(i*per,i*per+per),from:i*per,page:i+1,pages:k});}});}
   slides.push({type:"thanks"});
   return {P,R,b,mName,period,toDate,days,plats,slides,L,Cm,file:`${b.name} - Social Media ${P.kind==="week"?"Weekly Report":P.kind==="quarter"?"Quarterly Report":"Report"} - ${mName}`.replace(/[–—]/g,"-").replace(/[\\/:*?"<>|]+/g," ").replace(/\s+/g," ").trim()};
 }
@@ -2746,6 +2776,17 @@ function mrListening(b,P,days){
     trend:{days:dl,mentions:dl.map(k=>cur.filter(m=>m.day===k).length),reach:dl.map(k=>cur.filter(m=>m.day===k).reduce((a,m)=>a+m.reach,0))}};}
 
 /* ----- Competitors (monthly follower counts collected with Apify) ----- */
+/* Competitors' public posts for a month (Apify): one row per tracked account, with the brand's own row flagged */
+const CPP=[["fb","Facebook","facebook"],["ig","Instagram","instagram"],["x","X","x"]];
+function compContent(b,month,pk){const cc=(((SMA.extra[b.id]||{}).competitors||{}).content||{})[month];if(!cc||!cc[pk])return null;
+  const field=(CPP.find(x=>x[0]===pk)||[])[2],C=mrCompetitors(b,{month}),seen=new Set(),rows=[];
+  const add=(r,g)=>{const h=r[field];if(!h)return;const k=String(h).replace(/^@/,"").toLowerCase();if(seen.has(k))return;seen.add(k);const v=cc[pk][k];if(!v)return;
+    const fol=r[pk]??null;rows.push({name:r.name,self:!!r.self,group:g,handle:String(h).replace(/^@/,""),fol,...v,avg:v.posts?v.eng/v.posts:null,rate:v.posts&&fol?v.eng/v.posts/fol:null});};
+  C.groups.forEach(G=>G.rows.forEach(r=>add(r,G.g)));
+  const cfg=(b.extra||{}).config||{};if(!rows.some(r=>r.self)&&cfg.handles&&cfg.handles[field])add({name:b.name,self:true,[field]:cfg.handles[field]},"self");
+  return {rows:rows.sort((a,z)=>z.eng-a.eng),at:cc.at,month};}
+const CPM=[["eng","Engagements"],["posts","Posts"],["avg","Avg. engagements per post"],["rate","Engagement rate per post"],["views","Views"],["likes","Likes"]];
+const cpFmt=(m,v)=>v==null?"–":m==="rate"?pctf(v):m==="avg"?compact(Math.round(v)):compact(v);
 function mrCompetitors(b,P){
   const ex=b.extra||{},cfg=ex.config||{};const months=((SMA.extra[b.id]||{}).competitors||{}).months||{};
   const keys=Object.keys(months).sort();const mk=keys.filter(k=>k<=P.month).pop()||keys[keys.length-1];const snap=mk?months[mk]:null;
@@ -2886,6 +2927,10 @@ function slExtraHTML(b,M,s){
     <div class="sl-adt"><b>${esc((r.title||r.name||"").slice(0,90))}</b>${r.body?`<p>${esc(r.body.slice(0,260))}</p>`:""}</div>
     <div class="sl-aps"><span><b>${adsMoney(r.spend,r.currency,true)}</b> spent</span><span><b>${compact(r.reach||0)}</b> reach</span><span><b>${r.ctr==null?"–":r.ctr.toFixed(2)+"%"}</b> CTR</span>${r.result_type&&r.result_type!=="Reach"?`<span><b>${r.results==null?"–":compact(r.results)}</b> ${esc(r.result_type.toLowerCase())}</span>`:""}</div></div>`).join("")}</div></div>
     <div class="sl-note">The ${s.ads.length===1?"ad":s.ads.length+" ads"} with the highest spend in this ${M.P.word}, shown whole. ${s.ads.map(r=>esc(r.name)).join(" · ")}</div></section>`;
+  if(s.type==="compposts"){const mx=Math.max(1,...s.R.rows.map(r=>r.eng||0)),mName=cmpMonthName(s.R.month);
+    return `<section class="sl">${slHead(`05 / Monthly competitor's analysis · ${mName}`,`${s.n} posts - competitors`,s.pages>1?`${s.page} / ${s.pages}`:"")}<div class="sl-body"><table class="sl-apt sl-cpt"><thead><tr><th>#</th><th>Account</th><th>Posts</th><th>Engagements</th><th></th><th>Avg. / post</th><th>Rate</th><th>Top post</th></tr></thead><tbody>
+      ${s.rows.map((r,i)=>`<tr${r.self?' style="background:#eef8ea;font-weight:700"':""}><td>${s.from+i+1}</td><td class="t">${esc(r.name)}</td><td>${fmtInt(r.posts)}</td><td>${compact(r.eng||0)}</td><td><i style="display:block;height:.8cqw;border-radius:.3cqw;width:${((r.eng||0)/mx*100).toFixed(1)}%;background:${r.self?"#5bb542":"#4889b1"}"></i></td><td>${cpFmt("avg",r.avg)}</td><td>${cpFmt("rate",r.rate)}</td><td class="t" style="font-weight:400">${r.top?esc((r.top.text||"").slice(0,70)):"–"}</td></tr>`).join("")}</tbody></table></div>
+      <div class="sl-note">Public ${s.n} posts made in ${mName}, collected with Apify. Engagements = likes + comments + shares${s.pk==="x"?" (reposts), quotes and bookmarks":""}; rate = average engagements per post ÷ followers. ${esc(b.name)} highlighted in green.</div></section>`;}
   if(s.type==="compchart"){const C=s.C,G=s.G;return `<section class="sl">${slHead(`05 / Monthly competitor's analysis${C.mName?" · "+C.mName:""}`,`${CPLN[s.pl]} ${s.pl==="yt"?"Subscribers":"Followers"} Comparison`)}<div class="sl-body"><div class="sl-ch" style="height:100%;border:0;padding:0"><h4 style="justify-content:center">${String(G.rows.length).padStart(2,"0")} ${G.label}s · Growth Chart</h4>${slCompChart(G.rows,s.pl,1830,700)}</div></div>
     <div class="sl-note">Followers collected ${C.at?new Date(C.at).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"}):""} from public profiles. ${esc(b.name)} highlighted in green.</div></section>`;}
   return "";}
@@ -2998,6 +3043,12 @@ async function mrPPTExtra(pptx,s,sd,M,head,chip,imgs){
       s.addText(r.campaign||"",{x:x+.07,y:y+cw+.4,w:cw-.14,h:.2,fontFace:F,fontSize:6,color:C.mut,margin:0,fit:"shrink"});
       s.addText(`${adsMoney(r.spend,r.currency,true)} spent   ${compact(r.reach||0)} reach\n${r.results==null?"–":compact(r.results)} ${(r.result_type||"results").toLowerCase()}`,{x:x+.07,y:y+chh-.42,w:cw-.14,h:.36,fontFace:F,fontSize:6.5,color:C.mut,margin:0});}
     note(`The four ads with the highest spend in this ${M.P.word}.`);return true;}
+  if(sd.type==="compposts"){head(s,`05 / Monthly competitor's analysis · ${cmpMonthName(sd.R.month)}`,`${sd.n} posts - competitors`,sd.pages>1?`${sd.page} / ${sd.pages}`:"");
+    const cell=(t,o={})=>({text:String(t),options:{fontSize:7,color:C.ink,valign:"middle",border:[{type:"none"},{type:"none"},{type:"solid",pt:.5,color:C.ln},{type:"none"}],...o}});
+    const rows=[["#","Account","Posts","Engagements","Avg. / post","Rate","Top post"].map((t,i)=>cell(t.toUpperCase(),{bold:true,color:"FFFFFF",fill:{color:"141414"},fontSize:6,align:i>1&&i<6?"right":"left"})),
+      ...sd.rows.map((r,i)=>{const o=r.self?{fill:{color:"EEF8EA"},bold:true}:{};return [cell(sd.from+i+1,o),cell(r.name,o),cell(fmtInt(r.posts),{...o,align:"right"}),cell(compact(r.eng||0),{...o,align:"right"}),cell(cpFmt("avg",r.avg),{...o,align:"right"}),cell(cpFmt("rate",r.rate),{...o,align:"right"}),cell(r.top?(r.top.text||"").slice(0,70):"–",{...o,bold:false,fontSize:6.5})];})];
+    s.addTable(rows,{x:.43,y:1.05,w:9.14,colW:[.35,2.2,.6,.95,.85,.7,3.49],rowH:.3,fontFace:F,margin:.04});
+    note(`Public ${sd.n} posts made in ${cmpMonthName(sd.R.month)}, collected with Apify. Rate = average engagements per post ÷ followers. ${b.name} highlighted.`);return true;}
   if(sd.type==="xtab"){const X=sd.X,c=X.cur,p=X.prv,chg=(a,z)=>!X.hasPrev||a==null||z==null||!z?"":mrChg((a-z)/Math.abs(z))[1];
     head(s,"03 / Channel analysis",`Platform-wise performance - X${X.prof.handle?" · @"+X.prof.handle:""}`);
     const K=[["Followers",X.fNow==null?"–":compact(X.fNow),X.gained!=null?`${X.gained>=0?"+":""}${fmtInt(X.gained)} in ${M.P.word}`:""],["Posts",fmtInt(c.posts),chg(c.posts,p.posts)],["Views",compact(c.views),chg(c.views,p.views)],
@@ -3112,8 +3163,8 @@ function renderBuilder(){const root=$("rb-root");
   if(AUTH_MODE!=="server"){root.innerHTML=`<div class="page-head"><div><h1>Custom Report Builder</h1><p class="sub">This needs the Sentimeter server and a login.</p></div></div>`;return;}
   if(window.RBX){window.RBX.render(root);return;}
   root.innerHTML=`<p class="hint" style="padding:24px">Loading the report builder…</p>`;
-  RB_LOAD=RB_LOAD||Promise.all([new Promise((ok,bad)=>{const l=document.createElement("link");l.rel="stylesheet";l.href="rb.css?v=494260666f";l.onload=ok;l.onerror=bad;document.head.appendChild(l);}),
-    fetch("rb.js?v=494260666f",{cache:"force-cache"}).then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.text();}).then(code=>{eval(code+"\n//# sourceURL=rb.js");})]);  // evaluated in the app's scope so the builder shares its live data
+  RB_LOAD=RB_LOAD||Promise.all([new Promise((ok,bad)=>{const l=document.createElement("link");l.rel="stylesheet";l.href="rb.css?v=b5e45f45fe";l.onload=ok;l.onerror=bad;document.head.appendChild(l);}),
+    fetch("rb.js?v=b5e45f45fe",{cache:"force-cache"}).then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.text();}).then(code=>{eval(code+"\n//# sourceURL=rb.js");})]);  // evaluated in the app's scope so the builder shares its live data
   const mine=RB_LOAD;if(RB_LOAD.waiting)return;RB_LOAD.waiting=true;
   mine.then(()=>{if(current()==="builder")window.RBX.render(root);}).catch(()=>{RB_LOAD=null;root.innerHTML=`<p class="neg-c" style="padding:24px">Could not load the report builder. Check the connection and reload.</p>`;});}
 

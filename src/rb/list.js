@@ -151,6 +151,14 @@ function bindEditor(root) {
     else if (e.type === "widget") { ST.etab = "content"; renderRight(); openDrawer("right"); }
   });
   host.addEventListener("input", ev => { if (ev.target.closest(".rb-txt.editing")) fitTextHeight(ST.editing); });
+  host.addEventListener("paste", ev => {   // paste into a text box: structure only, so the box's formatting keeps working
+    if (!ev.target.closest || !ev.target.closest(".rb-txt.editing")) return;
+    const cd = ev.clipboardData; if (!cd) return;
+    ev.preventDefault();
+    const html = pasteHTML(cd.getData("text/html"), cd.getData("text/plain"));
+    if (html) document.execCommand("insertHTML", false, html);
+    fitTextHeight(ST.editing);
+  });
   host.addEventListener("focusout", ev => { if (ev.target.classList && ev.target.classList.contains("editing")) setTimeout(() => { if (ST.editing && !(document.activeElement && document.activeElement.closest && document.activeElement.closest("#rb-ctx"))) finishEdit(); }, 120); });
   // drop from library / files
   scroll.addEventListener("dragover", ev => { if ([...ev.dataTransfer.types].some(t => t === "text/rb" || t === "Files")) { ev.preventDefault(); ev.dataTransfer.dropEffect = "copy"; } });
@@ -348,6 +356,11 @@ async function doAct(a, btn) {
     case "pgbg": return pickFile("image", async f => { toast("Uploading…", 30000); try { const r = await uploadFile(f); curPage().bgImage = r.src; commit("bg"); renderStage(); renderNavSoon(); renderRight(); toast("Background set"); } catch (e) { toast(e.message, 6000, true); } });
     case "pgbgclear": curPage().bgImage = ""; commit("bg"); renderStage(); renderNavSoon(); return renderRight();
     case "hfall": doc.pages.forEach(p => { p.header = "inherit"; p.footer = "inherit"; }); commit("hf"); renderStage(); renderNavSoon(); return renderRight();
+    case "clearfmt": {
+      if (ST.editing) finishEdit();
+      selEls().filter(e => e.type === "text").forEach(e => { e.props.html = stripTextStyles(e.props.html); });
+      commit("clear formatting"); renderStage(); renderNavSoon(); renderRight(); toast("Formatting cleared: the text now follows this box's font, size and colour"); return;
+    }
     case "pcolw0": { const e = selEls()[0]; if (e) { e.props.cfg.colw = {}; commit("columns"); renderStage(); renderRight(); } return; }
     case "postpages": {   // continue a Monthly posts list on new pages
       const e = selEls()[0]; if (!e || e.props.kind !== "postlist") return;

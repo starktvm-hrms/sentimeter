@@ -146,6 +146,47 @@ function restore(s) {
 /* ----- HTML sanitising for rich text (only simple formatting and safe links survive) ----- */
 const OK_TAGS = new Set(["B", "STRONG", "I", "EM", "U", "BR", "P", "DIV", "SPAN", "UL", "OL", "LI", "A", "FONT", "SUB", "SUP", "S", "STRIKE"]);
 const OK_CSS = /^(color|background-color|font-weight|font-style|text-decoration(-line)?|font-size|font-family|text-align)$/;
+/* Pasted content: keep the structure (paragraphs, line breaks, bold, italic, underline, lists, links) but drop the source's
+   fonts, sizes, colours and classes, so the text box's own formatting applies and can still be changed afterwards. */
+function pasteHTML(html, text) {
+  if (!html) return esc(text || "").replace(/\r?\n/g, "<br>");
+  const d = new DOMParser().parseFromString(html, "text/html");
+  const out = document.createElement("div");
+  const KEEP = { B: "b", STRONG: "b", I: "i", EM: "i", U: "u", P: "p", DIV: "div", BR: "br", UL: "ul", OL: "ol", LI: "li", A: "a", SUB: "sub", SUP: "sup", S: "s", STRIKE: "s" };
+  const BLOCK = /^(H[1-6]|TR|BLOCKQUOTE|PRE|SECTION|ARTICLE|HEADER|FOOTER|TABLE|TBODY|THEAD)$/;
+  const conv = (n, into) => {
+    [...n.childNodes].forEach(c => {
+      if (c.nodeType === 3) { into.appendChild(document.createTextNode(c.nodeValue.replace(/\s+/g, " "))); return; }
+      if (c.nodeType !== 1 || /^(SCRIPT|STYLE|META|LINK|TITLE|IFRAME|OBJECT|IMG|SVG|VIDEO|HEAD)$/.test(c.tagName)) return;
+      const st = (c.getAttribute("style") || "").toLowerCase();
+      const gdocsWrap = c.tagName === "B" && /^docs-internal-guid/.test(c.id || "");   // Google Docs wraps everything in a non-bold <b>
+      let tag = gdocsWrap || (c.tagName === "B" && /font-weight:\s*(normal|400)/.test(st)) ? null : KEEP[c.tagName] || (BLOCK.test(c.tagName) ? "p" : null);
+      if (!tag && c.tagName === "SPAN") tag = /font-weight:\s*(bold|[6-9]00)/.test(st) ? "b" : /font-style:\s*italic/.test(st) ? "i" : /text-decoration[^;]*underline/.test(st) ? "u" : null;
+      if (c.tagName === "TD" || c.tagName === "TH") { conv(c, into); into.appendChild(document.createTextNode(" ")); return; }
+      if (!tag) { conv(c, into); return; }
+      const el = document.createElement(tag);
+      if (tag === "a") { const h = c.getAttribute("href") || ""; if (/^(https?:|mailto:)/i.test(h)) { el.setAttribute("href", h); el.setAttribute("target", "_blank"); el.setAttribute("rel", "noopener noreferrer"); } }
+      if (/^H[1-6]$/.test(c.tagName)) { const b = document.createElement("b"); conv(c, b); el.appendChild(b); } else conv(c, el);
+      into.appendChild(el);
+    });
+  };
+  conv(d.body, out);
+  return cleanHTML(out.innerHTML.replace(/(<p>\s*<\/p>)+/g, "<br>").trim());
+}
+/* "Clear formatting": remove fonts, sizes, colours and highlights set inside a text box (structure and bold/italic stay) */
+function stripTextStyles(html) {
+  const d = new DOMParser().parseFromString(`<div>${html || ""}</div>`, "text/html");
+  d.body.querySelectorAll("[style]").forEach(n => {
+    const st = n.getAttribute("style").toLowerCase(), keep = [];
+    if (/text-align:\s*(center|right|justify)/.test(st)) keep.push(st.match(/text-align:\s*(center|right|justify)/)[0]);
+    if (/font-weight:\s*(bold|[6-9]00)/.test(st)) keep.push("font-weight:700");
+    if (/font-style:\s*italic/.test(st)) keep.push("font-style:italic");
+    if (keep.length) n.setAttribute("style", keep.join(";")); else n.removeAttribute("style");
+  });
+  d.body.querySelectorAll("font").forEach(f => f.replaceWith(...f.childNodes));
+  d.body.querySelectorAll("[class]").forEach(n => n.removeAttribute("class"));
+  return cleanHTML(d.body.firstChild.innerHTML);
+}
 function cleanHTML(html) {
   const d = new DOMParser().parseFromString(`<div>${html || ""}</div>`, "text/html");
   const walk = n => {
@@ -529,10 +570,11 @@ const WIDGETS = {
   hashtags: { label: "Top hashtags", ic: "tags", w: 360, h: 240, cfg: { source: "listening", limit: 15, style: "cloud", alert: "" } },
   growth: { label: "Audience growth", ic: "growth", w: 460, h: 260, cfg: {} },
   geo: { label: "Geographic insights", ic: "geo", w: 360, h: 260, cfg: { limit: 8, alert: "" } },
-  xstats: { label: "X performance", ic: "kpi", w: 698, h: 440, cfg: { xshow: "all", limit: 5 } }
+  xstats: { label: "X performance", ic: "kpi", w: 698, h: 440, cfg: { xshow: "all", limit: 5 } },
+  compposts: { label: "Competitor posts", ic: "competitor", w: 698, h: 360, cfg: { net: "fb", cmetric: "eng", cstyle: "bars", group: "all", limit: 10 } }
 };
 const WIDGET_GROUPS = [["Metrics", ["kpi", "table", "platcompare", "growth"]], ["Charts", ["line", "bar", "area", "pie", "donut"]],
-  ["Listening & competitors", ["sentiment", "topmentions", "hashtags", "geo", "competitor", "sov"]], ["Content", ["postlist", "topposts"]], ["X (public data)", ["xstats"]]];
+  ["Listening & competitors", ["sentiment", "topmentions", "hashtags", "geo", "competitor", "sov", "compposts"]], ["Content", ["postlist", "topposts"]], ["X (public data)", ["xstats"]]];
 
 function manualRows(txt) {
   return String(txt || "").split(/\n/).map(l => l.split(/[,\t]/)).filter(a => a.length >= 2 && a[0].trim() && !isNaN(parseFloat(a[1]))).map(a => [a[0].trim(), parseFloat(a[1])]);
@@ -668,6 +710,15 @@ function widgetBody(el, doc, c, w, h) {
     return `<div class="rbw-cloud">${tags.map(([t, n]) => `<span style="font-size:${(11 + 13 * n / max).toFixed(1)}px;opacity:${(.55 + .45 * n / max).toFixed(2)};color:${doc.theme.accent}">${esc(t)}</span>`).join("")}</div>`;
   }
   if (k === "xstats") return xstatsBody(doc, c, b, P, w, h);
+  if (k === "compposts") {
+    const net = ["fb", "ig", "x"].includes(c.net) ? c.net : "fb", R = compContent(b, P.month, net), m = c.cmetric || "eng";
+    if (!R) return `<div class="rbc-empty">No competitor ${(CPP.find(x => x[0] === net) || [])[1]} posts collected for ${esc(cmpMonthName(P.month))}: collect them in Competitor Analysis › Competitors' posts</div>`;
+    const rows = R.rows.filter(r => c.group === "all" || !c.group || r.group === c.group || r.self).filter(r => r[m] != null).sort((x, y) => (y[m] || 0) - (x[m] || 0)).slice(0, clamp(+c.limit || 10, 1, 30));
+    if (!rows.length) return `<div class="rbc-empty">No posts for this selection</div>`;
+    const ml = (CPM.find(x => x[0] === m) || [m, m])[1];
+    if (c.cstyle === "table") return `<table class="rbw-tbl rbw-ptbl"><thead><tr><th>Account</th><th>Posts</th><th>Engagements</th><th>Avg. / post</th><th>Rate</th><th>Views</th></tr></thead><tbody>${rows.map(r => `<tr${r.self ? ' style="font-weight:700;background:#F1FAEE"' : ""}><td class="t">${esc(r.name)}</td><td>${fmtInt(r.posts)}</td><td>${compact(r.eng || 0)}</td><td>${cpFmt("avg", r.avg)}</td><td>${cpFmt("rate", r.rate)}</td><td>${r.views == null ? "–" : compact(r.views)}</td></tr>`).join("")}</tbody></table>`;
+    return svgBars({ w, h, labels: rows.map(r => r.name), series: [{ name: ml, values: rows.map(r => m === "rate" ? Math.round(r.rate * 10000) / 100 : Math.round(r[m] || 0)), colors: rows.map(r => r.self ? doc.theme.accent : "#B9B2D6") }], horizontal: true, values: true, legend: false });
+  }
   if (k === "growth") {
     const d = dailySeries(doc, c, "followers_gained", true);
     const ser = d.series.map(s => { let a = 0; return { ...s, values: s.values.map(v => v == null ? (a || null) : (a += v)) }; });
@@ -722,7 +773,8 @@ function widgetFields(k) {
     topposts: [...brand, "platform", "sort", "limit", "campaign", ...per],
     postlist: [...brand, "platform", "paidf", "layout", "cols", "lsort", "limit", "offset", "combine", "campaign", ...per], topmentions: [...brand, "alert", "tone", "msort", "limit", ...per],
     hashtags: [...brand, "source", "platform", "alert", "style", "limit", ...per], growth: [...brand, "platform", ...per], geo: [...brand, "alert", "limit", ...per],
-    xstats: [...brand, "xshow", "limit", ...per]
+    xstats: [...brand, "xshow", "limit", ...per],
+    compposts: [...brand, "net3", "cmetric", "cstyle", "group", "limit", ...per]
   };
   return F[k] || brand;
 }
@@ -1845,6 +1897,7 @@ function contentPanel(e) {
   if (e.type === "text") {
     const lv = p.size >= 30 ? "h1" : p.size >= 22 ? "h2" : p.size >= 17 ? "h3" : p.size <= 11 ? "small" : "body";
     return `<div class="rb-grp"><button type="button" class="btn" data-act="edit">✎ Edit text on the page</button><p class="rb-note">Double-click text on the page to type. Fields like {{brand_name}} fill in automatically.</p></div>
+      <div class="rb-grp"><button type="button" class="btn" data-act="clearfmt" title="Remove fonts, sizes, colours and highlights inside this text (for example from pasted text), so the settings below apply">Clear formatting</button></div>
       ${F("Insert field", `<select data-act="fieldsel"><option value="">Choose a field…</option>${FIELDS.map(([k, l]) => opt(k, l)).join("")}</select>`)}
       ${F("Heading level", inSel('data-act="hlevel"', [["h1", "Heading 1"], ["h2", "Heading 2"], ["h3", "Heading 3"], ["body", "Body text"], ["small", "Small text"]], lv))}
       <div class="rb-2">${F("Font", inSel(K("props.font"), [["", "Report font"], ...FONTS.map(f => [f, f])], p.font))}${F("Size", inNum(K("props.size"), p.size, { min: 6, max: 160 }))}</div>
@@ -1924,6 +1977,9 @@ function widgetPanel(e) {
     lsort: F("Order", inSel(ck("sort"), [["date_asc", "Date (oldest first)"], ["date_desc", "Date (newest first)"], ["eng", "Most engagements"], ["reach", "Most reach / views"]], c.sort)),
     offset: F("Start from post no.", inNum(ck("offset"), (+c.offset || 0) + 0, { min: 0, max: 2000 }), "0 = the first post. Follow-on pages set this for you."),
     combine: inChk(ck("combine"), c.combine, "Combine the same post shared on several platforms"),
+    net3: F("Network", inSel(ck("net"), [["fb", "Facebook"], ["ig", "Instagram"], ["x", "X"]], c.net), "Posts made in the report's month (the month of the period's last day)."),
+    cmetric: F("Compare by", inSel(ck("cmetric"), CPM, c.cmetric)),
+    cstyle: F("Show as", inSel(ck("cstyle"), [["bars", "Bar chart"], ["table", "Table"]], c.cstyle)),
     xshow: F("Show", inSel(ck("xshow"), [["all", "Figures, views per day and top posts"], ["kpis", "Figures only"], ["chart", "Views per day only"], ["top", "Top posts only"]], c.xshow || "all"), "Only the brand's own X posts: no reposts or mentions.")
   };
   Object.assign(fld, paidFieldHTML(c, ck, k));
@@ -2421,6 +2477,14 @@ function bindEditor(root) {
     else if (e.type === "widget") { ST.etab = "content"; renderRight(); openDrawer("right"); }
   });
   host.addEventListener("input", ev => { if (ev.target.closest(".rb-txt.editing")) fitTextHeight(ST.editing); });
+  host.addEventListener("paste", ev => {   // paste into a text box: structure only, so the box's formatting keeps working
+    if (!ev.target.closest || !ev.target.closest(".rb-txt.editing")) return;
+    const cd = ev.clipboardData; if (!cd) return;
+    ev.preventDefault();
+    const html = pasteHTML(cd.getData("text/html"), cd.getData("text/plain"));
+    if (html) document.execCommand("insertHTML", false, html);
+    fitTextHeight(ST.editing);
+  });
   host.addEventListener("focusout", ev => { if (ev.target.classList && ev.target.classList.contains("editing")) setTimeout(() => { if (ST.editing && !(document.activeElement && document.activeElement.closest && document.activeElement.closest("#rb-ctx"))) finishEdit(); }, 120); });
   // drop from library / files
   scroll.addEventListener("dragover", ev => { if ([...ev.dataTransfer.types].some(t => t === "text/rb" || t === "Files")) { ev.preventDefault(); ev.dataTransfer.dropEffect = "copy"; } });
@@ -2618,6 +2682,11 @@ async function doAct(a, btn) {
     case "pgbg": return pickFile("image", async f => { toast("Uploading…", 30000); try { const r = await uploadFile(f); curPage().bgImage = r.src; commit("bg"); renderStage(); renderNavSoon(); renderRight(); toast("Background set"); } catch (e) { toast(e.message, 6000, true); } });
     case "pgbgclear": curPage().bgImage = ""; commit("bg"); renderStage(); renderNavSoon(); return renderRight();
     case "hfall": doc.pages.forEach(p => { p.header = "inherit"; p.footer = "inherit"; }); commit("hf"); renderStage(); renderNavSoon(); return renderRight();
+    case "clearfmt": {
+      if (ST.editing) finishEdit();
+      selEls().filter(e => e.type === "text").forEach(e => { e.props.html = stripTextStyles(e.props.html); });
+      commit("clear formatting"); renderStage(); renderNavSoon(); renderRight(); toast("Formatting cleared: the text now follows this box's font, size and colour"); return;
+    }
     case "pcolw0": { const e = selEls()[0]; if (e) { e.props.cfg.colw = {}; commit("columns"); renderStage(); renderRight(); } return; }
     case "postpages": {   // continue a Monthly posts list on new pages
       const e = selEls()[0]; if (!e || e.props.kind !== "postlist") return;

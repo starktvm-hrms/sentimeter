@@ -70,6 +70,7 @@ function contentPanel(e) {
   if (e.type === "text") {
     const lv = p.size >= 30 ? "h1" : p.size >= 22 ? "h2" : p.size >= 17 ? "h3" : p.size <= 11 ? "small" : "body";
     return `<div class="rb-grp"><button type="button" class="btn" data-act="edit">✎ Edit text on the page</button><p class="rb-note">Double-click text on the page to type. Fields like {{brand_name}} fill in automatically.</p></div>
+      <div class="rb-grp"><button type="button" class="btn" data-act="clearfmt" title="Remove fonts, sizes, colours and highlights inside this text (for example from pasted text), so the settings below apply">Clear formatting</button></div>
       ${F("Insert field", `<select data-act="fieldsel"><option value="">Choose a field…</option>${FIELDS.map(([k, l]) => opt(k, l)).join("")}</select>`)}
       ${F("Heading level", inSel('data-act="hlevel"', [["h1", "Heading 1"], ["h2", "Heading 2"], ["h3", "Heading 3"], ["body", "Body text"], ["small", "Small text"]], lv))}
       <div class="rb-2">${F("Font", inSel(K("props.font"), [["", "Report font"], ...FONTS.map(f => [f, f])], p.font))}${F("Size", inNum(K("props.size"), p.size, { min: 6, max: 160 }))}</div>
@@ -149,6 +150,9 @@ function widgetPanel(e) {
     lsort: F("Order", inSel(ck("sort"), [["date_asc", "Date (oldest first)"], ["date_desc", "Date (newest first)"], ["eng", "Most engagements"], ["reach", "Most reach / views"]], c.sort)),
     offset: F("Start from post no.", inNum(ck("offset"), (+c.offset || 0) + 0, { min: 0, max: 2000 }), "0 = the first post. Follow-on pages set this for you."),
     combine: inChk(ck("combine"), c.combine, "Combine the same post shared on several platforms"),
+    net3: F("Network", inSel(ck("net"), [["fb", "Facebook"], ["ig", "Instagram"], ["x", "X"]], c.net), "Posts made in the report's month (the month of the period's last day)."),
+    cmetric: F("Compare by", inSel(ck("cmetric"), CPM, c.cmetric)),
+    cstyle: F("Show as", inSel(ck("cstyle"), [["bars", "Bar chart"], ["table", "Table"]], c.cstyle)),
     xshow: F("Show", inSel(ck("xshow"), [["all", "Figures, views per day and top posts"], ["kpis", "Figures only"], ["chart", "Views per day only"], ["top", "Top posts only"]], c.xshow || "all"), "Only the brand's own X posts: no reposts or mentions.")
   };
   Object.assign(fld, paidFieldHTML(c, ck, k));

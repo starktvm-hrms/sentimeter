@@ -141,6 +141,47 @@ function restore(s) {
 /* ----- HTML sanitising for rich text (only simple formatting and safe links survive) ----- */
 const OK_TAGS = new Set(["B", "STRONG", "I", "EM", "U", "BR", "P", "DIV", "SPAN", "UL", "OL", "LI", "A", "FONT", "SUB", "SUP", "S", "STRIKE"]);
 const OK_CSS = /^(color|background-color|font-weight|font-style|text-decoration(-line)?|font-size|font-family|text-align)$/;
+/* Pasted content: keep the structure (paragraphs, line breaks, bold, italic, underline, lists, links) but drop the source's
+   fonts, sizes, colours and classes, so the text box's own formatting applies and can still be changed afterwards. */
+function pasteHTML(html, text) {
+  if (!html) return esc(text || "").replace(/\r?\n/g, "<br>");
+  const d = new DOMParser().parseFromString(html, "text/html");
+  const out = document.createElement("div");
+  const KEEP = { B: "b", STRONG: "b", I: "i", EM: "i", U: "u", P: "p", DIV: "div", BR: "br", UL: "ul", OL: "ol", LI: "li", A: "a", SUB: "sub", SUP: "sup", S: "s", STRIKE: "s" };
+  const BLOCK = /^(H[1-6]|TR|BLOCKQUOTE|PRE|SECTION|ARTICLE|HEADER|FOOTER|TABLE|TBODY|THEAD)$/;
+  const conv = (n, into) => {
+    [...n.childNodes].forEach(c => {
+      if (c.nodeType === 3) { into.appendChild(document.createTextNode(c.nodeValue.replace(/\s+/g, " "))); return; }
+      if (c.nodeType !== 1 || /^(SCRIPT|STYLE|META|LINK|TITLE|IFRAME|OBJECT|IMG|SVG|VIDEO|HEAD)$/.test(c.tagName)) return;
+      const st = (c.getAttribute("style") || "").toLowerCase();
+      const gdocsWrap = c.tagName === "B" && /^docs-internal-guid/.test(c.id || "");   // Google Docs wraps everything in a non-bold <b>
+      let tag = gdocsWrap || (c.tagName === "B" && /font-weight:\s*(normal|400)/.test(st)) ? null : KEEP[c.tagName] || (BLOCK.test(c.tagName) ? "p" : null);
+      if (!tag && c.tagName === "SPAN") tag = /font-weight:\s*(bold|[6-9]00)/.test(st) ? "b" : /font-style:\s*italic/.test(st) ? "i" : /text-decoration[^;]*underline/.test(st) ? "u" : null;
+      if (c.tagName === "TD" || c.tagName === "TH") { conv(c, into); into.appendChild(document.createTextNode(" ")); return; }
+      if (!tag) { conv(c, into); return; }
+      const el = document.createElement(tag);
+      if (tag === "a") { const h = c.getAttribute("href") || ""; if (/^(https?:|mailto:)/i.test(h)) { el.setAttribute("href", h); el.setAttribute("target", "_blank"); el.setAttribute("rel", "noopener noreferrer"); } }
+      if (/^H[1-6]$/.test(c.tagName)) { const b = document.createElement("b"); conv(c, b); el.appendChild(b); } else conv(c, el);
+      into.appendChild(el);
+    });
+  };
+  conv(d.body, out);
+  return cleanHTML(out.innerHTML.replace(/(<p>\s*<\/p>)+/g, "<br>").trim());
+}
+/* "Clear formatting": remove fonts, sizes, colours and highlights set inside a text box (structure and bold/italic stay) */
+function stripTextStyles(html) {
+  const d = new DOMParser().parseFromString(`<div>${html || ""}</div>`, "text/html");
+  d.body.querySelectorAll("[style]").forEach(n => {
+    const st = n.getAttribute("style").toLowerCase(), keep = [];
+    if (/text-align:\s*(center|right|justify)/.test(st)) keep.push(st.match(/text-align:\s*(center|right|justify)/)[0]);
+    if (/font-weight:\s*(bold|[6-9]00)/.test(st)) keep.push("font-weight:700");
+    if (/font-style:\s*italic/.test(st)) keep.push("font-style:italic");
+    if (keep.length) n.setAttribute("style", keep.join(";")); else n.removeAttribute("style");
+  });
+  d.body.querySelectorAll("font").forEach(f => f.replaceWith(...f.childNodes));
+  d.body.querySelectorAll("[class]").forEach(n => n.removeAttribute("class"));
+  return cleanHTML(d.body.firstChild.innerHTML);
+}
 function cleanHTML(html) {
   const d = new DOMParser().parseFromString(`<div>${html || ""}</div>`, "text/html");
   const walk = n => {

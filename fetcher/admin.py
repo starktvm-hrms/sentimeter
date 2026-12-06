@@ -607,7 +607,7 @@ class H(BaseHTTPRequestHandler):
                 body = self.body()
                 v = body.get("promoted")
                 return self.send(200, {"promoted": sma_extra.set_promoted(pr.group(1), body.get("key"), None if v is None else bool(v), email)}) or True
-            ex = re.fullmatch(r"/api/sma/brands/(b[0-9a-f]{8})/(extra|x/sync|competitors/sync|competitors/manual|apify/(facebook|instagram|x|linkedin|youtube|tiktok)/sync)", path)
+            ex = re.fullmatch(r"/api/sma/brands/(b[0-9a-f]{8})/(extra|x/sync|competitors/sync|competitors/posts|competitors/manual|apify/(facebook|instagram|x|linkedin|youtube|tiktok)/sync)", path)
             if ex:
                 bid, what = ex.group(1), ex.group(2)
                 if not sma.get_brand(bid):
@@ -633,6 +633,15 @@ class H(BaseHTTPRequestHandler):
                             sma_extra.run_async(bid, "competitors")
                     except RuntimeError:
                         return self.send(409, {"error": "A sync is already running."}) or True
+                    return self.send(202, {"started": True}) or True
+                if what == "competitors/posts" and m == "POST":
+                    mon = str(self.body().get("month") or "")
+                    if not re.fullmatch(r"20\d\d-(0[1-9]|1[0-2])", mon):
+                        return self.send(400, {"error": "Choose a month."}) or True
+                    try:
+                        sma_extra.run_async(bid, "competitor_posts", month=mon)
+                    except RuntimeError:
+                        return self.send(409, {"error": "Competitor posts are already being collected."}) or True
                     return self.send(202, {"started": True}) or True
                 if what == "competitors/manual" and m == "POST":
                     body = self.body()

@@ -167,7 +167,8 @@ def public(b):
                  "posts": len(d.get("posts") or []), "followers": (d.get("profile") or {}).get("followers"), "items_month": (d.get("billed") or {}).get(month, 0)}
     return {"config": config(b), "apify": st, "x": st["x"],
             "competitors": {"last_sync": c.get("last_sync"), "syncing": (bid, "competitors") in BUSY, "last_error": c.get("last_error", ""),
-                            "months": months},
+                            "months": months, "posts_syncing": (bid, "competitor_posts") in BUSY, "content_months": sorted((c.get("content") or {}).keys()),
+                            "content_error": c.get("content_error", "")},
             "has_token": {"meta": bool(token("meta")), "x": bool(token("x_linkedin")), "other": bool(token("other"))}}
 
 
@@ -625,6 +626,118 @@ def sync_competitors(bid):
     save(bid, "competitors.json", d)
 
 
+# ---------------- competitors' public posts (Apify): what they posted in a month and how it performed ----------------
+CP_PLATS = {"fb": "facebook", "ig": "instagram", "x": "x"}
+CP_PER = 40   # posts per competitor and platform per month (cost cap)
+
+
+def _owner(pk, i):
+    """Which tracked account an actor item belongs to."""
+    if pk == "x":
+        return _key(_first(i, "author.userName", "author.username"))
+    if pk == "ig":
+        return _key(_first(i, "ownerUsername", "username"))
+    u = str(_first(i, "facebookUrl", "inputUrl", "pageUrl", "user.profileUrl", "url") or "")
+    m = re.search(r"facebook\.com/(?:pg/)?([^/?#]+)", u, re.I)
+    return _key(m.group(1) if m else _first(i, "pageName", "user.name"))
+
+
+def _post_eng(p):
+    return sum(int(p.get(k) or 0) for k in ("likes", "comments", "shares", "reposts", "replies", "quotes", "bookmarks"))
+
+
+def sync_competitor_posts(bid, month=None):
+    """Collect every competitor's (and the brand's own) public posts for a month on Facebook, Instagram and X,
+    and keep per-account totals plus the top post: competitors.json["content"][month][fb|ig|x][handle]."""
+    b = sma.get_brand(bid)
+    d = load(bid, "competitors.json")
+    if not month:
+        t = datetime.now(timezone.utc).replace(day=1) - timedelta(days=1)
+        month = t.strftime("%Y-%m")
+    if not re.fullmatch(r"20\d\d-(0[1-9]|1[0-2])", str(month)):
+        raise ValueError("Choose a month like 2026-11.")
+    y, mo = int(month[:4]), int(month[5:])
+    since = f"{month}-01"
+    until = f"{y + (mo == 12):04d}-{(mo % 12) + 1:02d}-01"
+    errors, out, billed_all = [], (d.get("content") or {}).get(month) or {}, 0
+    try:
+        hs = competitor_handles(b)
+        if not any(hs.get(pk) for pk in CP_PLATS):
+            raise ValueError("Add competitor Facebook, Instagram or X handles in Competitor Analysis first.")
+        for pk, plat in CP_PLATS.items():
+            lst = hs.get(pk) or []
+            if not lst:
+                continue
+            group = TOKEN_GROUP[plat]
+            if not token(group):
+                errors.append(f"{plat.title()}: no Apify token")
+                continue
+            cap = CP_PER * len(lst)
+            actor = actor_for(plat)
+            if pk == "x":
+                payload = fetch.x_input(actor, handles=lst, since=since, until=until, total=cap)
+            elif pk == "ig":
+                payload = {"username": lst, "resultsLimit": CP_PER, "onlyPostsNewerThan": since, "skipPinnedPosts": True}
+            else:
+                payload = {"startUrls": [{"url": f"https://www.facebook.com/{h}"} for h in lst], "resultsLimit": CP_PER, "onlyPostsNewerThan": since}
+            try:
+                (items, billed), _ = fetch.with_keys(group, lambda t: fetch.apify_run_capped(actor, payload, t, cap), key_env(), label=f"competitor posts {plat} {month}")
+            except Exception as e:
+                errors.append(f"{plat.title()}: {str(e)[:200]}")
+                continue
+            billed_all += billed
+            want = {h.lower(): h for h in lst}
+            agg = {}
+            for i in items:
+                if not isinstance(i, dict) or i.get("noResults") or i.get("error"):
+                    continue
+                h = _owner(pk, i)
+                if h not in want:
+                    continue
+                post, _ = scrape_map(plat, i, want[h])
+                if not post or not post.get("published") or not (since <= post["published"][:10] < until):
+                    continue
+                if plat == "x" and (i.get("isRetweet") or i.get("retweet")):
+                    continue
+                a = agg.setdefault(h, {"posts": 0, "likes": 0, "comments": 0, "shares": 0, "views": 0, "eng": 0, "has_views": False, "top": None, "ids": set()})
+                if post["id"] in a["ids"]:
+                    continue
+                a["ids"].add(post["id"])
+                e = _post_eng(post)
+                a["posts"] += 1
+                a["likes"] += int(post.get("likes") or 0)
+                a["comments"] += int(post.get("comments") or post.get("replies") or 0)
+                a["shares"] += int(post.get("shares") or post.get("reposts") or 0)
+                if post.get("views") is not None:
+                    a["views"] += int(post["views"] or 0)
+                    a["has_views"] = True
+                a["eng"] += e
+                if not a["top"] or e > a["top"]["eng"]:
+                    a["top"] = {"text": (post.get("text") or post.get("title") or "")[:200], "url": post.get("url") or "", "eng": e, "published": post["published"]}
+            res = {}
+            for h in lst:
+                a = agg.get(h.lower())
+                if a:
+                    a.pop("ids", None)
+                    if not a.pop("has_views"):
+                        a["views"] = None
+                    res[h.lower()] = a
+                else:
+                    res[h.lower()] = {"posts": 0, "likes": 0, "comments": 0, "shares": 0, "views": None, "eng": 0, "top": None}
+            out[pk] = res
+        out["at"] = sma.iso()
+        d.setdefault("content", {})[month] = out
+        d.setdefault("billed_posts", {})[month] = (d.get("billed_posts") or {}).get(month, 0) + billed_all
+        d["content_error"] = "; ".join(errors)[:600]
+        _log(d, not errors, f"competitor posts {month}: " + ("; ".join(errors) or "OK"))
+    except Exception as e:
+        d["content_error"] = str(e)[:600]
+        _log(d, False, f"competitor posts {month}: {e}")
+        sma.log(f"competitor posts {bid} {month}: {e}")
+    d.setdefault("content_attempt", {})[month] = sma.iso()
+    save(bid, "competitors.json", d)
+
+
 def set_manual(bid, month, platform, handle, value):
     if not re.fullmatch(r"20\d\d-\d\d", str(month)) or platform not in COMP_PLATS:
         raise ValueError("Unknown month or platform.")
@@ -655,6 +768,8 @@ def run_async(bid, what, **kw):
         try:
             if what == "competitors":
                 sync_competitors(bid)
+            elif what == "competitor_posts":
+                sync_competitor_posts(bid, **kw)
             else:
                 sync_scrape(bid, what, **kw)
         finally:
@@ -677,6 +792,10 @@ def daily_due(today):
             c = load(bid, "competitors.json")
             if c.get("last_attempt_month") != month and (bid, "competitors") not in BUSY and any(competitor_handles(b).values()):
                 run_async(bid, "competitors")
+            prev = (datetime.strptime(month + "-01", "%Y-%m-%d") - timedelta(days=1)).strftime("%Y-%m")
+            if cfg.get("comp_posts", True) and prev not in (c.get("content_attempt") or {}) and (bid, "competitor_posts") not in BUSY \
+                    and any(competitor_handles(b).get(pk) for pk in CP_PLATS):
+                run_async(bid, "competitor_posts", month=prev)   # once a month: last month's competitor posts for the monthly report
         except Exception as e:
             sma.log(f"extra daily {bid}: {e}")
 

@@ -36,10 +36,11 @@ const WIDGETS = {
   hashtags: { label: "Top hashtags", ic: "tags", w: 360, h: 240, cfg: { source: "listening", limit: 15, style: "cloud", alert: "" } },
   growth: { label: "Audience growth", ic: "growth", w: 460, h: 260, cfg: {} },
   geo: { label: "Geographic insights", ic: "geo", w: 360, h: 260, cfg: { limit: 8, alert: "" } },
-  xstats: { label: "X performance", ic: "kpi", w: 698, h: 440, cfg: { xshow: "all", limit: 5 } }
+  xstats: { label: "X performance", ic: "kpi", w: 698, h: 440, cfg: { xshow: "all", limit: 5 } },
+  compposts: { label: "Competitor posts", ic: "competitor", w: 698, h: 360, cfg: { net: "fb", cmetric: "eng", cstyle: "bars", group: "all", limit: 10 } }
 };
 const WIDGET_GROUPS = [["Metrics", ["kpi", "table", "platcompare", "growth"]], ["Charts", ["line", "bar", "area", "pie", "donut"]],
-  ["Listening & competitors", ["sentiment", "topmentions", "hashtags", "geo", "competitor", "sov"]], ["Content", ["postlist", "topposts"]], ["X (public data)", ["xstats"]]];
+  ["Listening & competitors", ["sentiment", "topmentions", "hashtags", "geo", "competitor", "sov", "compposts"]], ["Content", ["postlist", "topposts"]], ["X (public data)", ["xstats"]]];
 
 function manualRows(txt) {
   return String(txt || "").split(/\n/).map(l => l.split(/[,\t]/)).filter(a => a.length >= 2 && a[0].trim() && !isNaN(parseFloat(a[1]))).map(a => [a[0].trim(), parseFloat(a[1])]);
@@ -175,6 +176,15 @@ function widgetBody(el, doc, c, w, h) {
     return `<div class="rbw-cloud">${tags.map(([t, n]) => `<span style="font-size:${(11 + 13 * n / max).toFixed(1)}px;opacity:${(.55 + .45 * n / max).toFixed(2)};color:${doc.theme.accent}">${esc(t)}</span>`).join("")}</div>`;
   }
   if (k === "xstats") return xstatsBody(doc, c, b, P, w, h);
+  if (k === "compposts") {
+    const net = ["fb", "ig", "x"].includes(c.net) ? c.net : "fb", R = compContent(b, P.month, net), m = c.cmetric || "eng";
+    if (!R) return `<div class="rbc-empty">No competitor ${(CPP.find(x => x[0] === net) || [])[1]} posts collected for ${esc(cmpMonthName(P.month))}: collect them in Competitor Analysis › Competitors' posts</div>`;
+    const rows = R.rows.filter(r => c.group === "all" || !c.group || r.group === c.group || r.self).filter(r => r[m] != null).sort((x, y) => (y[m] || 0) - (x[m] || 0)).slice(0, clamp(+c.limit || 10, 1, 30));
+    if (!rows.length) return `<div class="rbc-empty">No posts for this selection</div>`;
+    const ml = (CPM.find(x => x[0] === m) || [m, m])[1];
+    if (c.cstyle === "table") return `<table class="rbw-tbl rbw-ptbl"><thead><tr><th>Account</th><th>Posts</th><th>Engagements</th><th>Avg. / post</th><th>Rate</th><th>Views</th></tr></thead><tbody>${rows.map(r => `<tr${r.self ? ' style="font-weight:700;background:#F1FAEE"' : ""}><td class="t">${esc(r.name)}</td><td>${fmtInt(r.posts)}</td><td>${compact(r.eng || 0)}</td><td>${cpFmt("avg", r.avg)}</td><td>${cpFmt("rate", r.rate)}</td><td>${r.views == null ? "–" : compact(r.views)}</td></tr>`).join("")}</tbody></table>`;
+    return svgBars({ w, h, labels: rows.map(r => r.name), series: [{ name: ml, values: rows.map(r => m === "rate" ? Math.round(r.rate * 10000) / 100 : Math.round(r[m] || 0)), colors: rows.map(r => r.self ? doc.theme.accent : "#B9B2D6") }], horizontal: true, values: true, legend: false });
+  }
   if (k === "growth") {
     const d = dailySeries(doc, c, "followers_gained", true);
     const ser = d.series.map(s => { let a = 0; return { ...s, values: s.values.map(v => v == null ? (a || null) : (a += v)) }; });
@@ -229,7 +239,8 @@ function widgetFields(k) {
     topposts: [...brand, "platform", "sort", "limit", "campaign", ...per],
     postlist: [...brand, "platform", "paidf", "layout", "cols", "lsort", "limit", "offset", "combine", "campaign", ...per], topmentions: [...brand, "alert", "tone", "msort", "limit", ...per],
     hashtags: [...brand, "source", "platform", "alert", "style", "limit", ...per], growth: [...brand, "platform", ...per], geo: [...brand, "alert", "limit", ...per],
-    xstats: [...brand, "xshow", "limit", ...per]
+    xstats: [...brand, "xshow", "limit", ...per],
+    compposts: [...brand, "net3", "cmetric", "cstyle", "group", "limit", ...per]
   };
   return F[k] || brand;
 }
