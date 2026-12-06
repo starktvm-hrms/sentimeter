@@ -16,7 +16,7 @@ ENV_FILE = os.environ.get("SENTIMETER_ENV", "/etc/sentimeter.env")
 X_ACTOR = fetch.X_ACTOR
 IG_PROFILE_ACTOR = "apify~instagram-profile-scraper"
 FB_PAGES_ACTOR = "apify~facebook-pages-scraper"
-SECTIONS = ("handles", "x", "listening", "competitors")
+SECTIONS = ("handles", "x", "listening", "competitors", "pages")
 HANDLE_KEYS = ("facebook", "instagram", "x", "linkedin", "youtube", "tiktok")
 APIFY_PLATFORMS = ("facebook", "instagram", "x", "linkedin", "youtube", "tiktok")
 APIFY_ACTORS = {"facebook": "apify~facebook-posts-scraper", "instagram": "apify~instagram-post-scraper", "x": X_ACTOR,
@@ -75,7 +75,7 @@ def clean_handle(v, platform):
 def config(b):
     r = dict((b or {}).get("report") or {})
     secs = r.get("sections") or {}
-    r["sections"] = {k: bool(secs.get(k)) for k in SECTIONS}
+    r["sections"] = {k: bool(secs.get(k, k == "pages")) for k in SECTIONS}   # brand pages: on unless switched off
     r["handles"] = {k: (r.get("handles") or {}).get(k, "") for k in HANDLE_KEYS}
     r["weekly"] = bool(r.get("weekly"))
     ap = r.get("apify") or {}

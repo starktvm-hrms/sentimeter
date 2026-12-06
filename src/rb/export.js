@@ -159,7 +159,14 @@ function newPdfNoShaping(jsPDF, opts) {
 function fileBase(doc) { const L = rbPeriod(doc).label; return (doc.name.includes(L) ? doc.name : `${doc.name} - ${L}`).replace(/[–—]/g, "-").replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim(); }
 function saveBlob(blob, name) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }
 async function exportReport(fmt, opts = {}, progress) {
-  const doc = ST.doc; progress = progress || (t => toast(t, 60000));
+  const doc = ST.doc, own = progress; progress = t => { expSet(t); if (own) own(t); };
+  if (EXPC) return toast("A download is already running", 3000, true);
+  expStart();
+  try { await exportRun(doc, fmt, opts, progress); }
+  catch (e) { if (e.cancelled) { if (own) own("Download cancelled."); toast("Download cancelled", 3000); return; } throw e; }
+  finally { expEnd(); }
+}
+async function exportRun(doc, fmt, opts, progress) {
   if (ST.editing) finishEdit();
   progress("Loading data…"); await ensureData(doc); fontsInDoc(doc);
   const libs = [mrLoad("vendor/html2canvas-pro.min.js")];
@@ -174,7 +181,7 @@ async function exportReport(fmt, opts = {}, progress) {
       const { jsPDF } = window.jspdf; let pdf = null;
       const fonts = await pdfFonts(host.textContent);
       for (const i of only) {
-        progress(`Creating PDF page ${i + 1} of ${nodes.length}…`);
+        progress(`Creating PDF page ${i + 1} of ${nodes.length}…`); await expGate();
         const [wmm, hmm] = pageMM(doc, doc.pages[i]), cv = await pageCanvas(nodes[i], scale);
         const o = wmm > hmm ? "landscape" : "portrait";
         if (!pdf) { pdf = newPdfNoShaping(jsPDF, { orientation: o, unit: "mm", format: [wmm, hmm], compress: true }); Object.entries(fonts).forEach(([fk, data]) => { const F = PDF_FONTS[fk]; pdf.addFileToVFS(F.file, data); pdf.addFont(F.file, F.name, "normal"); }); }
@@ -192,7 +199,7 @@ async function exportReport(fmt, opts = {}, progress) {
       const pptx = new PptxGenJS(); const [w0, h0] = pageMM(doc, doc.pages[0]);
       pptx.defineLayout({ name: "RB", width: w0 / 25.4, height: h0 / 25.4 }); pptx.layout = "RB"; pptx.title = doc.name; pptx.author = doc.agency || "Sentimeter";
       for (const i of only) {
-        progress(`Creating slide ${i + 1} of ${nodes.length}…`);
+        progress(`Creating slide ${i + 1} of ${nodes.length}…`); await expGate();
         const cv = await pageCanvas(nodes[i], scale), s = pptx.addSlide();
         const [wmm, hmm] = pageMM(doc, doc.pages[i]); const r = Math.min(w0 / wmm, h0 / hmm), W = wmm * r / 25.4, H = hmm * r / 25.4;
         s.addImage({ data: cv.toDataURL("image/jpeg", .92), x: (w0 / 25.4 - W) / 2, y: (h0 / 25.4 - H) / 2, w: W, h: H });
@@ -202,14 +209,14 @@ async function exportReport(fmt, opts = {}, progress) {
     } else {
       const type = fmt === "jpg" ? "image/jpeg" : "image/png";
       for (const i of only) {
-        progress(`Creating page ${i + 1} of ${nodes.length}…`);
+        progress(`Creating page ${i + 1} of ${nodes.length}…`); await expGate();
         const cv = await pageCanvas(nodes[i], scale);
         const blob = await new Promise(r => cv.toBlob(r, type, .92));
         saveBlob(blob, `${base} - page ${i + 1}.${fmt}`);
         await new Promise(r => setTimeout(r, 350));
       }
     }
-    progress("Downloaded."); toast("Downloaded", 2500);
+    await expGate(); progress("Downloaded."); toast("Downloaded", 2500);
   } finally { host.remove(); }
 }
 

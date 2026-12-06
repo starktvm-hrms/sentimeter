@@ -738,64 +738,10 @@ function widgetBody(el, doc, c, w, h) {
   return "";
 }
 
-/* Brand page preview: what the brand's page looks like now (cover, picture, name, followers, intro), rebuilt from the platform data */
-const PAGE_NETS = [["facebook", "Facebook Page"], ["instagram", "Instagram profile"], ["youtube", "YouTube channel"], ["x", "X profile"], ["linkedin", "LinkedIn page"]];
-function pageProfile(b, net) {
-  const md = SMA.meta[b.id] || {}, ap = (apData(b, net) || {}).profile || {}, T = n => n ? thumbUrl(b.id, n) : "";
-  if (net === "facebook") { const p = md.page && md.page.name ? md.page : null;
-    return p ? { name: p.name, handle: p.username ? "@" + p.username : "", followers: p.followers, fans: p.fans, bio: p.about, category: p.category, website: p.website, verified: p.verified, pic: T(p.pic), cover: T(p.cover), link: p.link }
-      : ap.name || ap.followers != null ? { name: ap.name || ap.handle, handle: ap.handle ? "@" + ap.handle : "", followers: ap.followers, bio: ap.bio, pic: T(ap.pic), cover: T(ap.cover) } : null; }
-  if (net === "instagram") { const p = md.ig && md.ig.username ? md.ig : null;
-    return p ? { name: p.name, handle: p.username, followers: p.followers, following: p.follows, posts: p.media_count, bio: p.bio, website: p.website, pic: T(p.pic) }
-      : ap.handle ? { name: ap.name, handle: ap.handle, followers: ap.followers, following: ap.following, bio: ap.bio, pic: T(ap.pic) } : null; }
-  if (net === "youtube") { const ch = Object.values(SMA.ytAll[b.id] || {}).map(y => y.channel).find(x => x && x.title);
-    return ch ? { name: ch.title, handle: ch.handle ? (ch.handle.startsWith("@") ? ch.handle : "@" + ch.handle) : "", followers: ch.subscribers, posts: ch.videos, views: ch.views, bio: ch.bio, pic: T(ch.pic), cover: T(ch.cover) }
-      : ap.name || ap.handle ? { name: ap.name || ap.handle, handle: ap.handle ? "@" + ap.handle : "", followers: ap.followers, bio: ap.bio, pic: T(ap.pic), cover: T(ap.cover) } : null; }
-  if (net === "x" || net === "linkedin") return ap.handle || ap.name ? { name: ap.name || ap.handle, handle: net === "x" && ap.handle ? "@" + ap.handle : "", followers: ap.followers, following: ap.following, bio: ap.bio, verified: ap.verified, pic: T(ap.pic), cover: T(ap.cover) } : null;
-  return null;
-}
+/* Brand page preview: the shared pageCardHTML (app) drawn at the element's size, with the platform mark */
 function pagecardBody(doc, c, b, w, h) {
-  const net = PAGE_NETS.some(x => x[0] === c.net) ? c.net : "facebook", lbl = PAGE_NETS.find(x => x[0] === net)[1];
-  const p = pageProfile(b, net);
-  if (!p && !c.coverImg && !c.bioText) return `<div class="rbc-empty">No ${esc(lbl)} data for ${esc(b.name)} yet: connect it or add the handle in the brand's Settings, then sync</div>`;
-  const P = Object.assign({ name: b.name }, p || {});
-  const pic = c.picImg || P.pic || (b.logo ? logoUrl(b) : ""), cover = c.coverImg || P.cover, bio = c.bioText || P.bio || "";
-  const s = clamp(w / 700, .55, 1.6), px = v => Math.round(v * s) + "px";
-  const I = SOCIAL_ICONS[net] || {}, mark = I.d ? `<svg viewBox="0 0 ${I.w} ${I.h}" style="position:absolute;top:${px(10)};right:${px(10)};width:${px(20)};height:${px(20)};z-index:2"><path fill="${I.c === "#000000" ? "#111" : I.c}" d="${I.d}"/></svg>` : "";
-  const tick = P.verified ? `<svg viewBox="0 0 24 24" style="width:${px(18)};height:${px(18)};vertical-align:-3px;margin-left:4px"><circle cx="12" cy="12" r="11" fill="${net === "x" ? "#1D9BF0" : "#0866FF"}"/><path d="M7 12.5l3.2 3.2L17 9" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>` : "";
-  const N = v => v == null ? "–" : compact(v), clip = n => `display:-webkit-box;-webkit-line-clamp:${n};-webkit-box-orient:vertical;overflow:hidden`;
-  const avatar = (size, extra, sq) => `<div style="width:${px(size)};height:${px(size)};flex:none;border-radius:${sq ? "12%" : "50%"};overflow:hidden;background:#fff;border:${px(4)} solid #fff;box-shadow:0 0 0 1px #E4E2EC;${extra || ""}">${pic ? `<img src="${esc(pic)}" alt="" style="width:100%;height:100%;object-fit:${P.pic || c.picImg ? "cover" : "contain"};display:block">` : `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:${px(size * .38)};color:#666">${esc((P.name || "?").slice(0, 1))}</div>`}</div>`;
-  const coverBox = ratio => { const ch = Math.min(Math.round(w / ratio), Math.round(h * .55));
-    return c.pcover === false ? "" : `<div style="height:${ch}px;background:${cover ? `#ddd url('${esc(cover)}') center/cover no-repeat` : `linear-gradient(120deg,${doc.theme.accent},#B9B2D6)`};border-radius:${px(10)} ${px(10)} 0 0"></div>`; };
-  const statLine = parts => c.pstats === false ? "" : `<div style="font-size:${px(14)};color:#444;margin-top:${px(4)}">${parts.filter(Boolean).join(" · ")}</div>`;
-  const bioLine = n => c.pbio === false || !bio ? "" : `<div style="font-size:${px(13)};color:#333;margin-top:${px(6)};line-height:1.35;${clip(n)}">${esc(bio)}</div>`;
-  const metaLine = items => c.pmeta === false ? "" : (items = items.filter(Boolean)).length ? `<div style="font-size:${px(12.5)};color:#555;margin-top:${px(6)};display:flex;gap:${px(14)};flex-wrap:wrap">${items.join("")}</div>` : "";
-  const link = u => u ? `<span style="color:#0866FF">${esc(String(u).replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""))}</span>` : "";
-  const box = inner => `<div class="rbw-page" style="position:relative;width:100%;height:100%;overflow:hidden;background:#fff;border:1px solid #E4E2EC;border-radius:${px(12)};font-family:inherit;color:#111">${mark}${inner}</div>`;
-  const nameEl = sz => `<div style="font-size:${px(sz)};font-weight:800;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(P.name || "")}${tick}</div>`;
-  if (net === "instagram") {
-    const st = (v, l) => `<span><b style="font-weight:700">${N(v)}</b> ${l}</span>`;
-    return box(`<div style="display:flex;gap:${px(28)};align-items:center;padding:${px(22)} ${px(26)}">${avatar(130)}<div style="min-width:0;flex:1">
-      <div style="font-size:${px(20)};font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(P.handle || "")}${tick}</div>
-      ${c.pstats === false ? "" : `<div style="display:flex;gap:${px(26)};font-size:${px(15)};margin-top:${px(12)}">${st(P.posts, "posts")}${st(P.followers, "followers")}${st(P.following, "following")}</div>`}
-      <div style="font-size:${px(14)};font-weight:700;margin-top:${px(12)}">${esc(P.name || "")}</div>${bioLine(4)}${metaLine([link(P.website)])}</div></div>`);
-  }
-  if (net === "youtube") {
-    return box(`${coverBox(6.2)}<div style="display:flex;gap:${px(20)};align-items:center;padding:${px(16)} ${px(22)}">${avatar(110, "", false)}<div style="min-width:0;flex:1">${nameEl(26)}
-      ${statLine([P.handle && `<b>${esc(P.handle)}</b>`, P.followers != null && N(P.followers) + " subscribers", P.posts != null && N(P.posts) + " videos"])}${bioLine(3)}</div></div>`);
-  }
-  if (net === "x") {
-    return box(`${coverBox(3)}<div style="padding:0 ${px(20)} ${px(14)}">${avatar(110, `margin-top:-${px(55)};position:relative`)}
-      <div style="margin-top:${px(8)}">${nameEl(22)}<div style="font-size:${px(14)};color:#536471">${esc(P.handle || "")}</div></div>${bioLine(3)}
-      ${c.pstats === false ? "" : `<div style="font-size:${px(14)};color:#536471;margin-top:${px(8)};display:flex;gap:${px(18)}"><span><b style="color:#0F1419">${N(P.following)}</b> Following</span><span><b style="color:#0F1419">${N(P.followers)}</b> Followers</span></div>`}</div>`);
-  }
-  if (net === "linkedin") {
-    return box(`${coverBox(4)}<div style="padding:0 ${px(20)} ${px(14)}">${avatar(100, `margin-top:-${px(50)};position:relative`, true)}<div style="margin-top:${px(8)}">${nameEl(22)}</div>${bioLine(2)}${statLine([P.followers != null && N(P.followers) + " followers"])}</div>`);
-  }
-  // Facebook
-  return box(`${coverBox(2.63)}<div style="display:flex;gap:${px(20)};align-items:flex-end;padding:0 ${px(24)} ${px(16)}">${avatar(150, `margin-top:-${px(56)};position:relative`)}
-    <div style="min-width:0;flex:1;padding-top:${px(12)}">${nameEl(28)}${statLine([P.followers != null && `<b>${N(P.followers)}</b> followers`, P.fans != null && `${N(P.fans)} likes`])}${bioLine(2)}
-    ${metaLine([P.category && `<span><b>${esc(P.category)}</b></span>`, link(P.website)])}</div></div>`);
+  return pageCardHTML(b, c, w, h, { accent: doc.theme.accent, mark: (net, px) => { const I = SOCIAL_ICONS[net];
+    return I ? `<svg viewBox="0 0 ${I.w} ${I.h}" style="position:absolute;top:${px(10)};right:${px(10)};width:${px(20)};height:${px(20)};z-index:2"><path fill="${I.c === "#000000" ? "#111" : I.c}" d="${I.d}"/></svg>` : ""; } });
 }
 
 /* X performance: the brand's own X posts (public data via Apify), the same figures as the X tab and the deck's X slide */
@@ -2342,7 +2288,14 @@ function newPdfNoShaping(jsPDF, opts) {
 function fileBase(doc) { const L = rbPeriod(doc).label; return (doc.name.includes(L) ? doc.name : `${doc.name} - ${L}`).replace(/[–—]/g, "-").replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim(); }
 function saveBlob(blob, name) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }
 async function exportReport(fmt, opts = {}, progress) {
-  const doc = ST.doc; progress = progress || (t => toast(t, 60000));
+  const doc = ST.doc, own = progress; progress = t => { expSet(t); if (own) own(t); };
+  if (EXPC) return toast("A download is already running", 3000, true);
+  expStart();
+  try { await exportRun(doc, fmt, opts, progress); }
+  catch (e) { if (e.cancelled) { if (own) own("Download cancelled."); toast("Download cancelled", 3000); return; } throw e; }
+  finally { expEnd(); }
+}
+async function exportRun(doc, fmt, opts, progress) {
   if (ST.editing) finishEdit();
   progress("Loading data…"); await ensureData(doc); fontsInDoc(doc);
   const libs = [mrLoad("vendor/html2canvas-pro.min.js")];
@@ -2357,7 +2310,7 @@ async function exportReport(fmt, opts = {}, progress) {
       const { jsPDF } = window.jspdf; let pdf = null;
       const fonts = await pdfFonts(host.textContent);
       for (const i of only) {
-        progress(`Creating PDF page ${i + 1} of ${nodes.length}…`);
+        progress(`Creating PDF page ${i + 1} of ${nodes.length}…`); await expGate();
         const [wmm, hmm] = pageMM(doc, doc.pages[i]), cv = await pageCanvas(nodes[i], scale);
         const o = wmm > hmm ? "landscape" : "portrait";
         if (!pdf) { pdf = newPdfNoShaping(jsPDF, { orientation: o, unit: "mm", format: [wmm, hmm], compress: true }); Object.entries(fonts).forEach(([fk, data]) => { const F = PDF_FONTS[fk]; pdf.addFileToVFS(F.file, data); pdf.addFont(F.file, F.name, "normal"); }); }
@@ -2375,7 +2328,7 @@ async function exportReport(fmt, opts = {}, progress) {
       const pptx = new PptxGenJS(); const [w0, h0] = pageMM(doc, doc.pages[0]);
       pptx.defineLayout({ name: "RB", width: w0 / 25.4, height: h0 / 25.4 }); pptx.layout = "RB"; pptx.title = doc.name; pptx.author = doc.agency || "Sentimeter";
       for (const i of only) {
-        progress(`Creating slide ${i + 1} of ${nodes.length}…`);
+        progress(`Creating slide ${i + 1} of ${nodes.length}…`); await expGate();
         const cv = await pageCanvas(nodes[i], scale), s = pptx.addSlide();
         const [wmm, hmm] = pageMM(doc, doc.pages[i]); const r = Math.min(w0 / wmm, h0 / hmm), W = wmm * r / 25.4, H = hmm * r / 25.4;
         s.addImage({ data: cv.toDataURL("image/jpeg", .92), x: (w0 / 25.4 - W) / 2, y: (h0 / 25.4 - H) / 2, w: W, h: H });
@@ -2385,14 +2338,14 @@ async function exportReport(fmt, opts = {}, progress) {
     } else {
       const type = fmt === "jpg" ? "image/jpeg" : "image/png";
       for (const i of only) {
-        progress(`Creating page ${i + 1} of ${nodes.length}…`);
+        progress(`Creating page ${i + 1} of ${nodes.length}…`); await expGate();
         const cv = await pageCanvas(nodes[i], scale);
         const blob = await new Promise(r => cv.toBlob(r, type, .92));
         saveBlob(blob, `${base} - page ${i + 1}.${fmt}`);
         await new Promise(r => setTimeout(r, 350));
       }
     }
-    progress("Downloaded."); toast("Downloaded", 2500);
+    await expGate(); progress("Downloaded."); toast("Downloaded", 2500);
   } finally { host.remove(); }
 }
 

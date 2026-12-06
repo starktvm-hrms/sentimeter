@@ -2503,6 +2503,7 @@ function mrModel(b,Pin){
   const slides=[{type:"cover"}];
   const hItems=["facebook","instagram","x","linkedin","youtube","tiktok"].filter(k=>rc.handles&&rc.handles[k]).map(k=>[k,"@"+rc.handles[k]]);
   if(rc.sections.handles&&hItems.length)slides.push({type:"handles",items:hItems});
+  if(rc.sections.pages!==false){const nets=PAGE_NETS.map(x=>x[0]).filter(k=>pageProfile(b,k));for(let i=0;i<nets.length;i+=2)slides.push({type:"pages",nets:nets.slice(i,i+2),page:i/2+1,pages:Math.ceil(nets.length/2)});}
   slides.push({type:"dash",cards,period},{type:"table",rows:plats});
   const postSlides=(title,list,kind)=>{const rk=rankOf(list);const sh=srt(list);const n=Math.max(1,Math.ceil(sh.length/2));
     for(let i=0;i<n;i++)slides.push({type:"posts",title,kind,cards:sh.slice(i*2,i*2+2).map(g=>({g,rank:rk(g)})),page:i+1,pages:n,empty:!sh.length});};
@@ -2674,6 +2675,8 @@ function slExtraHTML(b,M,s){
     ${Object.keys(s.by).length?`<div class="sl-pubby">${Object.entries(s.by).map(([k,o])=>`<span>${slChip(k)} ${MRP[k].n}: ${o.ok} posted${o.fail?`, ${o.fail} failed`:""}</span>`).join("")}</div>`:""}
     ${s.rows.length?`<table class="sl-pubt"><thead><tr><th>Date</th><th>Post</th><th>Platforms</th></tr></thead><tbody>${s.rows.map(r=>`<tr><td>${pubDay(r.when)}</td><td>${esc(r.text.slice(0,110)||"(No caption)")}</td><td>${r.plats.map(p=>`<span class="sl-pp ${p.pending?"pend":p.ok?"ok":"bad"}">${slChip(p.k)}${p.pending?"⏱":p.ok?"✓":"✗"}</span>`).join("")}</td></tr>`).join("")}</tbody></table>`
       :`<div class="sl-empty" style="height:auto;margin-top:8cqw">No posts were published or scheduled through Sentimeter in this ${M.P.word}.</div>`}</div></section>`;
+  if(s.type==="pages")return `<section class="sl">${slHead("01 / Channels","Brand pages"+(s.pages>1?` (${s.page}/${s.pages})`:"")+" - "+b.name)}<div class="sl-body"><div style="display:flex;gap:2cqw;justify-content:center;align-items:center;height:100%">
+    ${s.nets.map(k=>`<div style="width:44.7cqw">${pageCardHTML(b,{net:k},447,418,{u:v=>(v/10).toFixed(2)+"cqw",accent:"#5bb542"})}</div>`).join("")}</div></div></section>`;
   if(s.type==="handles")return `<section class="sl">${slHead("01 / Channels","Management of SM Channels")}<div class="sl-body"><div style="display:flex;flex-wrap:wrap;gap:2.2cqw;justify-content:center;align-content:center;height:100%;padding:0 6cqw">
     ${s.items.map(([k,h])=>`<div style="width:16cqw;border:1px solid var(--ln);border-radius:1.2cqw;padding:2.2cqw 1cqw;text-align:center;box-shadow:.15cqw .25cqw .45cqw rgba(0,0,0,.12)"><span class="sl-chip" style="background:${(MRP[k]||{c:"#111"}).c};min-width:4.4cqw;height:4.4cqw;border-radius:50%;font-size:1.5cqw;margin:0">${MRPX[k]}</span><div style="margin-top:1.2cqw;font-size:1.15cqw;font-weight:700;overflow-wrap:anywhere">${esc(h)}</div><div style="font-size:.9cqw;color:var(--mut)">${(MRP[k]||{n:k}).n}</div></div>`).join("")}</div></div></section>`;
   if(s.type==="ugc"||s.type==="neg")return `<section class="sl">${slHead("04 / Digital monitoring",s.type==="ugc"?"Top UGC contents":"Negative / least performing posts")}<div class="sl-body">
@@ -2791,6 +2794,25 @@ async function mrPPTExtra(pptx,s,sd,M,head,chip,imgs){
       s.addTable(rows,{x:.43,y:2.18,w:9.14,colW:[.8,5.14,3.2],rowH:.3,fontFace:F,margin:.04});}
     else s.addText(`No posts were published or scheduled through Sentimeter in this ${M.P.word}.`,{x:.43,y:2.8,w:9.14,h:.4,fontFace:F,fontSize:11,color:C.mut,align:"center"});
     return true;}
+  if(sd.type==="pages"){head(s,"01 / Channels","Brand pages"+(sd.pages>1?` (${sd.page}/${sd.pages})`:"")+" - "+b.name);const n=sd.nets.length,w=4.47,gap=.2,x0=5-(n*w+(n-1)*gap)/2;
+    sd.nets.forEach((k,i)=>{const p=Object.assign({name:b.name},pageProfile(b,k)||{}),x=x0+i*(w+gap),im=imgs["pg|"+k]||{},ig=k==="instagram",N=v=>v==null?"–":compact(v);
+      const h=ig?2.1:Math.min(4.1,Math.min(w/({youtube:6.2,x:3,linkedin:4}[k]||2.63),1.85)+1.05*.6+1.55),y0=1.05+(4.2-h)/2;
+      s.addShape(pptx.shapes.ROUNDED_RECTANGLE,{x,y:y0,w,h,rectRadius:.12,fill:{color:"FFFFFF"},line:{color:"E4E2EC",width:1}});
+      const ch=ig?0:Math.min(w/({youtube:6.2,x:3,linkedin:4}[k]||2.63),1.85);
+      if(ch){if(im.cover)s.addImage({data:im.cover.data,x:x+.02,y:y0+.02,w:w-.04,h:ch,sizing:{type:"cover",w:w-.04,h:ch}});else s.addShape(pptx.shapes.RECTANGLE,{x:x+.02,y:y0+.02,w:w-.04,h:ch,fill:{color:"B9DFA9"},line:{color:"B9DFA9",width:0}});}
+      const a=ig?1.25:1.05,ax=x+.25,ay=ig?y0+.3:y0+ch-a*.4;
+      s.addShape(pptx.shapes.OVAL,{x:ax-.04,y:ay-.04,w:a+.08,h:a+.08,fill:{color:"FFFFFF"},line:{color:"E4E2EC",width:.75}});
+      if(im.pic)s.addImage({data:im.pic.data,x:ax,y:ay,w:a,h:a,rounding:true});
+      const tx=ig?ax+a+.25:x+.25,ty=ig?y0+.3:ay+a+.08,tw=x+w-.2-tx;
+      const stats=k==="instagram"?`${N(p.posts)} posts   ${N(p.followers)} followers   ${N(p.following)} following`:k==="youtube"?[p.handle,p.followers!=null&&N(p.followers)+" subscribers",p.posts!=null&&N(p.posts)+" videos"].filter(Boolean).join(" · "):k==="x"?`${N(p.following)} Following   ${N(p.followers)} Followers`:[p.followers!=null&&N(p.followers)+" followers",p.fans!=null&&N(p.fans)+" likes"].filter(Boolean).join(" · ");
+      const T=[{text:(ig?p.handle||p.name:p.name)||"",options:{fontSize:15,bold:true,color:"111111",breakLine:true}}];
+      if(k==="x"&&p.handle)T.push({text:p.handle,options:{fontSize:9.5,color:"536471",breakLine:true}});
+      if(ig&&p.name)T.push({text:p.name,options:{fontSize:10,bold:true,color:"111111",breakLine:true}});
+      T.push({text:stats,options:{fontSize:9.5,color:"444444",breakLine:true}});
+      if(p.bio)T.push({text:String(p.bio).slice(0,260),options:{fontSize:8.5,color:"333333",breakLine:true}});
+      const meta=[p.category,p.website&&String(p.website).replace(/^https?:\/\/(www\.)?/,"").replace(/\/$/,"")].filter(Boolean).join("   ");if(meta)T.push({text:meta,options:{fontSize:8,color:"0866FF"}});
+      s.addText(T,{x:tx,y:ty,w:tw,h:Math.max(.6,y0+h-ty-.12),fontFace:F,valign:"top",margin:0,paraSpaceAfter:3,fit:"shrink"});
+      s.addText((MRP[k]||{n:k}).n,{x:x+w-1.3,y:y0+h-.3,w:1.15,h:.2,fontFace:F,fontSize:7,color:"6B726D",align:"right",margin:0});});}
   if(sd.type==="handles"){head(s,"01 / Channels","Management of SM Channels");const n=sd.items.length,w=1.6,gap=.22,perRow=Math.min(n,5),x0=5-(perRow*w+(perRow-1)*gap)/2;
     sd.items.forEach(([k,h],i)=>{const x=x0+(i%5)*(w+gap),y=n>5?(i<5?1.4:3.2):2.1;
       s.addShape(pptx.shapes.ROUNDED_RECTANGLE,{x,y,w,h:1.55,rectRadius:.1,fill:{color:"FFFFFF"},line:{color:C.ln,width:.75},shadow:{type:"outer",blur:3,offset:1.5,angle:45,color:"000000",opacity:.18}});
@@ -3057,7 +3079,7 @@ async function renderGroupReport(quick){const root=$("grp-root");const seq=++GRP
 async function grpPPT(G,btn){await mrLoad("vendor/pptxgen.bundle.js");const pptx=new PptxGenJS();pptx.layout="LAYOUT_16x9";pptx.author="Stark";pptx.company="Stark";pptx.title=G.file;
   const base={b:{id:"",name:G.g.name,logo:null},P:G.P,toDate:G.toDate,file:G.file};
   await mrPPT({...base,slides:[{type:"cover"}],subtitle:G.bs.map(b=>b.name).join("  ·  ")},btn,pptx);
-  for(let i=0;i<G.parts.length;i++){btn.textContent=`Brand ${i+1}/${G.parts.length}: ${G.parts[i].b.name}…`;await mrPPT(G.parts[i].M,btn,pptx);}
+  for(let i=0;i<G.parts.length;i++){btn.textContent=`Brand ${i+1}/${G.parts.length}: ${G.parts[i].b.name}…`;await expGate(btn);await mrPPT(G.parts[i].M,btn,pptx);}
   await mrPPT({...base,slides:[{type:"thanks"}]},btn,pptx);
   btn.textContent="Saving…";await pptx.writeFile({fileName:G.file+".pptx"});}
 function bindGroup(){const msg=t=>{const m=$("grp-msg");if(m){m.textContent=t;m.className="hint";}},err=t=>{const m=$("grp-msg");if(m){m.textContent=t;m.className="neg-c";}};
@@ -3086,8 +3108,24 @@ function bindGroup(){const msg=t=>{const m=$("grp-msg");if(m){m.textContent=t;m.
   if($("grp-all"))$("grp-all").onchange=e=>{SMA.grpAll=e.target.value;re();};
   if($("grp-paid"))$("grp-paid").onchange=e=>{SMA.grpPaid=e.target.value;re();};
   const exp=(id,fn,label)=>{const btn=$(id);if(!btn)return;btn.onclick=async()=>{if(btn.disabled)return;btn.disabled=true;
-    try{await fn(GRP.model,btn);msg("Downloaded.");}catch(e){err(e.message||String(e));}finally{btn.disabled=false;btn.textContent=label;}};};
+    expStart();try{await fn(GRP.model,btn);msg("Downloaded.");}catch(e){if(e.cancelled)msg("Download cancelled.");else err(e.message||String(e));}finally{expEnd();btn.disabled=false;btn.textContent=label;}};};
   exp("grp-pdf",(G,btn)=>mrPDF({file:G.file,deckEl:$("grp-deck")},btn),"Download PDF");exp("grp-ppt",grpPPT,"Download PPT");}
+/* report downloads: a progress bar with Pause and Cancel. Loops call expGate() between pages; pausing waits there, Cancel stops there. */
+let EXPC=null;
+function expStart(){expEnd();const el=document.createElement("div");el.id="exp-bar";el.setAttribute("role","status");
+  el.style.cssText="position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:100000;display:flex;align-items:center;gap:10px;background:#17132B;color:#fff;padding:10px 12px 10px 18px;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.25);font:600 14px/1.3 inherit;max-width:calc(100vw - 32px)";
+  const bs="border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;border-radius:8px;padding:6px 12px;font:600 13px inherit;cursor:pointer;white-space:nowrap";
+  el.innerHTML=`<span data-x="t" style="min-width:180px">Preparing…</span><button type="button" data-x="p" style="${bs}">⏸ Pause</button><button type="button" data-x="c" style="${bs};border-color:#F87171;color:#FCA5A5">✕ Cancel</button>`;
+  document.body.appendChild(el);const C={el,paused:false,stop:false,last:"",txt:el.querySelector('[data-x="t"]')};
+  const pb=el.querySelector('[data-x="p"]'),cb=el.querySelector('[data-x="c"]');
+  pb.onclick=()=>{C.paused=!C.paused;pb.textContent=C.paused?"▶ Resume":"⏸ Pause";C.txt.textContent=C.paused?"Paused · "+C.last:C.last;};
+  cb.onclick=()=>{C.stop=true;C.paused=false;cb.disabled=pb.disabled=true;C.txt.textContent="Cancelling after this page…";};
+  return EXPC=C;}
+function expSet(t){const C=EXPC;if(!C||C.stop)return;C.last=t;C.txt.textContent=(C.paused?"Pausing after this page · ":"")+t;}
+async function expGate(btn){const C=EXPC;if(!C)return;if(btn&&btn.textContent)expSet(btn.textContent);
+  if(C.paused&&!C.stop){C.txt.textContent="Paused · "+C.last;while(C.paused&&!C.stop)await new Promise(r=>setTimeout(r,200));if(!C.stop)C.txt.textContent=C.last;}
+  if(C.stop){const e=new Error("Download cancelled.");e.cancelled=true;throw e;}}
+function expEnd(){if(EXPC){EXPC.el.remove();EXPC=null;}}
 const MR_LIBS={};
 function mrLoad(src){return MR_LIBS[src]||(MR_LIBS[src]=new Promise((ok,bad)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>{delete MR_LIBS[src];bad(new Error("Could not load the export library. Check your connection and try again."));};document.head.appendChild(s);}));}
 async function mrImgsReady(root){await Promise.all([...root.querySelectorAll("img")].map(im=>im.complete?0:new Promise(r=>{im.addEventListener("load",r,{once:true});im.addEventListener("error",r,{once:true});setTimeout(r,8000);})));try{await document.fonts.ready;}catch(e){}}
@@ -3096,7 +3134,7 @@ async function mrPDF(M,btn){
   await Promise.all([mrLoad("vendor/html2canvas-pro.min.js"),mrLoad("vendor/jspdf.umd.min.js")]);
   await mrImgsReady(deck);deck.classList.add("cap");
   try{const{jsPDF}=window.jspdf;const pdf=new jsPDF({orientation:"landscape",unit:"pt",format:[960,540],compress:true});const sl=[...deck.querySelectorAll(".sl")];
-    for(let i=0;i<sl.length;i++){btn.textContent=`Creating PDF ${i+1}/${sl.length}…`;
+    for(let i=0;i<sl.length;i++){btn.textContent=`Creating PDF ${i+1}/${sl.length}…`;await expGate(btn);
       const cv=await html2canvas(sl[i],{scale:1920/sl[i].offsetWidth,useCORS:true,backgroundColor:"#ffffff",logging:false});
       if(i)pdf.addPage([960,540],"landscape");pdf.addImage(cv.toDataURL("image/jpeg",.9),"JPEG",0,0,960,540,undefined,"FAST");}
     pdf.save(M.file+".pdf");}
@@ -3122,9 +3160,11 @@ async function mrPPT(M,btn,into){
   const logo=b.logo?await mrImgData([logoUrl(b)],2.2,1.6,"contain"):null;const stark=await mrImgData(["stark-logo.png"],.6,.25,"contain");
   const imgs={};let n=0;const all=M.slides.filter(s=>s.type==="posts").flatMap(s=>s.cards);
   for(const c of M.slides.filter(s=>s.type==="ugc"||s.type==="neg").flatMap(s=>s.cards))if(c.yt)imgs["m|"+c.m.id]=await mrImgData([`https://i.ytimg.com/vi/${c.yt}/hqdefault.jpg`],4.11,1.9,"cover");
-  for(const c of all){n++;btn.textContent=`Preparing images ${n}/${all.length}…`;const g=c.g;imgs[g.t+"|"+g.posts[0].id]=await mrImgData((g.thumb?[thumbUrl(b.id,g.thumb)]:[]).concat(g.pics),4.11,1.9,"cover");}
+  for(const c of all){n++;btn.textContent=`Preparing images ${n}/${all.length}…`;await expGate(btn);const g=c.g;imgs[g.t+"|"+g.posts[0].id]=await mrImgData((g.thumb?[thumbUrl(b.id,g.thumb)]:[]).concat(g.pics),4.11,1.9,"cover");}
   btn.textContent="Building slides…";
-  for(const sd of M.slides){const s=pptx.addSlide();
+  for(const sd of M.slides.filter(x=>x.type==="pages"))for(const k of sd.nets){const p=pageProfile(b,k)||{};
+    imgs["pg|"+k]={pic:await mrImgData([p.pic,b.logo?logoUrl(b):""],1.3,1.3,"cover"),cover:k==="instagram"?null:await mrImgData([p.cover],4.47,1.7,"cover")};}
+  let sn=0;for(const sd of M.slides){sn++;if(sn%3===1){btn.textContent=`Building slides ${sn}/${M.slides.length}…`;await expGate(btn);}const s=pptx.addSlide();
     if(sd.type==="cover"||sd.type==="thanks"){s.background={color:"000000"};
       s.addShape(pptx.shapes.RECTANGLE,{x:0,y:0,w:.2,h:5.625,fill:{color:C.ol},line:{color:C.ol,width:0}});
       s.addShape(pptx.shapes.LINE,{x:3.18,y:1.3,w:0,h:3.3,line:{color:"5A5A5A",width:1}});
@@ -3199,6 +3239,66 @@ async function logoDataUrl(file){const url=URL.createObjectURL(file);
   finally{URL.revokeObjectURL(url);}}
 function liDays(d,range){return rangeDays(d.daily,range);}
 /* X (public data via Apify): posts are counted on the day they were published, with their counts as of the last collection */
+/* Brand page preview: what the brand's page looks like now (cover, picture, name, followers, intro), rebuilt from the platform data */
+const PAGE_NETS = [["facebook", "Facebook Page"], ["instagram", "Instagram profile"], ["youtube", "YouTube channel"], ["x", "X profile"], ["linkedin", "LinkedIn page"]];
+function pageProfile(b, net) {
+  const md = SMA.meta[b.id] || {}, ap = (apData(b, net) || {}).profile || {}, T = n => n ? thumbUrl(b.id, n) : "";
+  if (net === "facebook") { const p = md.page && md.page.name ? md.page : null;
+    return p ? { name: p.name, handle: p.username ? "@" + p.username : "", followers: p.followers, fans: p.fans, bio: p.about, category: p.category, website: p.website, verified: p.verified, pic: T(p.pic), cover: T(p.cover), link: p.link }
+      : ap.name || ap.followers != null ? { name: ap.name || ap.handle, handle: ap.handle ? "@" + ap.handle : "", followers: ap.followers, bio: ap.bio, pic: T(ap.pic), cover: T(ap.cover) } : null; }
+  if (net === "instagram") { const p = md.ig && md.ig.username ? md.ig : null;
+    return p ? { name: p.name, handle: p.username, followers: p.followers, following: p.follows, posts: p.media_count, bio: p.bio, website: p.website, pic: T(p.pic) }
+      : ap.handle ? { name: ap.name, handle: ap.handle, followers: ap.followers, following: ap.following, bio: ap.bio, pic: T(ap.pic) } : null; }
+  if (net === "youtube") { const ch = Object.values(SMA.ytAll[b.id] || {}).map(y => y.channel).find(x => x && x.title);
+    return ch ? { name: ch.title, handle: ch.handle ? (ch.handle.startsWith("@") ? ch.handle : "@" + ch.handle) : "", followers: ch.subscribers, posts: ch.videos, views: ch.views, bio: ch.bio, pic: T(ch.pic), cover: T(ch.cover) }
+      : ap.name || ap.handle ? { name: ap.name || ap.handle, handle: ap.handle ? "@" + ap.handle : "", followers: ap.followers, bio: ap.bio, pic: T(ap.pic), cover: T(ap.cover) } : null; }
+  if (net === "x" || net === "linkedin") return ap.handle || ap.name ? { name: ap.name || ap.handle, handle: net === "x" && ap.handle ? "@" + ap.handle : "", followers: ap.followers, following: ap.following, bio: ap.bio, verified: ap.verified, pic: T(ap.pic), cover: T(ap.cover) } : null;
+  return null;
+}
+function pageCardHTML(b, c, w, h, o) {
+  o = o || {};
+  const net = PAGE_NETS.some(x => x[0] === c.net) ? c.net : "facebook", lbl = PAGE_NETS.find(x => x[0] === net)[1];
+  const p = pageProfile(b, net);
+  if (!p && !c.coverImg && !c.bioText) return `<div class="rbc-empty">No ${esc(lbl)} data for ${esc(b.name)} yet: connect it or add the handle in the brand's Settings, then sync</div>`;
+  const P = Object.assign({ name: b.name }, p || {});
+  const pic = c.picImg || P.pic || (b.logo ? logoUrl(b) : ""), cover = c.coverImg || P.cover, bio = c.bioText || P.bio || "";
+  const s = Math.max(.55, Math.min(1.6, w / 700)), U = o.u || (v => Math.round(v) + "px"), px = v => U(v * s);
+  const mark = o.mark ? o.mark(net, px) : "";
+  const tick = P.verified ? `<svg viewBox="0 0 24 24" style="width:${px(18)};height:${px(18)};vertical-align:-3px;margin-left:4px"><circle cx="12" cy="12" r="11" fill="${net === "x" ? "#1D9BF0" : "#0866FF"}"/><path d="M7 12.5l3.2 3.2L17 9" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>` : "";
+  const N = v => v == null ? "–" : compact(v), clip = n => `display:-webkit-box;-webkit-line-clamp:${n};-webkit-box-orient:vertical;overflow:hidden`;
+  const avatar = (size, extra, sq) => `<div style="width:${px(size)};height:${px(size)};flex:none;border-radius:${sq ? "12%" : "50%"};overflow:hidden;background:#fff;border:${px(4)} solid #fff;box-shadow:0 0 0 1px #E4E2EC;${extra || ""}">${pic ? `<img src="${esc(pic)}" alt="" style="width:100%;height:100%;object-fit:${P.pic || c.picImg ? "cover" : "contain"};display:block">` : `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:${px(size * .38)};color:#666">${esc((P.name || "?").slice(0, 1))}</div>`}</div>`;
+  const coverBox = ratio => { const ch = Math.min(Math.round(w / ratio), Math.round(h * .55));
+    return c.pcover === false ? "" : `<div style="height:${U(ch)};background:${cover ? `#ddd url('${esc(cover)}') center/cover no-repeat` : `linear-gradient(120deg,${o.accent || "#6739F5"},#B9B2D6)`};border-radius:${px(10)} ${px(10)} 0 0"></div>`; };
+  const statLine = parts => c.pstats === false ? "" : `<div style="font-size:${px(14)};color:#444;margin-top:${px(4)}">${parts.filter(Boolean).join(" · ")}</div>`;
+  const bioLine = n => c.pbio === false || !bio ? "" : `<div style="font-size:${px(13)};color:#333;margin-top:${px(6)};line-height:1.35;${clip(n)}">${esc(bio)}</div>`;
+  const metaLine = items => c.pmeta === false ? "" : (items = items.filter(Boolean)).length ? `<div style="font-size:${px(12.5)};color:#555;margin-top:${px(6)};display:flex;gap:${px(14)};flex-wrap:wrap">${items.join("")}</div>` : "";
+  const link = u => u ? `<span style="color:#0866FF">${esc(String(u).replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""))}</span>` : "";
+  const box = inner => `<div class="rbw-page" style="position:relative;width:100%;height:100%;overflow:hidden;background:#fff;border:1px solid #E4E2EC;border-radius:${px(12)};font-family:inherit;color:#111">${mark}${inner}</div>`;
+  const nameEl = sz => `<div style="font-size:${px(sz)};font-weight:800;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(P.name || "")}${tick}</div>`;
+  if (net === "instagram") {
+    const st = (v, l) => `<span><b style="font-weight:700">${N(v)}</b> ${l}</span>`;
+    return box(`<div style="display:flex;gap:${px(28)};align-items:center;padding:${px(22)} ${px(26)}">${avatar(130)}<div style="min-width:0;flex:1">
+      <div style="font-size:${px(20)};font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(P.handle || "")}${tick}</div>
+      ${c.pstats === false ? "" : `<div style="display:flex;gap:${px(26)};font-size:${px(15)};margin-top:${px(12)}">${st(P.posts, "posts")}${st(P.followers, "followers")}${st(P.following, "following")}</div>`}
+      <div style="font-size:${px(14)};font-weight:700;margin-top:${px(12)}">${esc(P.name || "")}</div>${bioLine(4)}${metaLine([link(P.website)])}</div></div>`);
+  }
+  if (net === "youtube") {
+    return box(`${coverBox(6.2)}<div style="display:flex;gap:${px(20)};align-items:center;padding:${px(16)} ${px(22)}">${avatar(110, "", false)}<div style="min-width:0;flex:1">${nameEl(26)}
+      ${statLine([P.handle && `<b>${esc(P.handle)}</b>`, P.followers != null && N(P.followers) + " subscribers", P.posts != null && N(P.posts) + " videos"])}${bioLine(3)}</div></div>`);
+  }
+  if (net === "x") {
+    return box(`${coverBox(3)}<div style="padding:0 ${px(20)} ${px(14)}">${avatar(110, `margin-top:-${px(55)};position:relative`)}
+      <div style="margin-top:${px(8)}">${nameEl(22)}<div style="font-size:${px(14)};color:#536471">${esc(P.handle || "")}</div></div>${bioLine(3)}
+      ${c.pstats === false ? "" : `<div style="font-size:${px(14)};color:#536471;margin-top:${px(8)};display:flex;gap:${px(18)}"><span><b style="color:#0F1419">${N(P.following)}</b> Following</span><span><b style="color:#0F1419">${N(P.followers)}</b> Followers</span></div>`}</div>`);
+  }
+  if (net === "linkedin") {
+    return box(`${coverBox(4)}<div style="padding:0 ${px(20)} ${px(14)}">${avatar(100, `margin-top:-${px(50)};position:relative`, true)}<div style="margin-top:${px(8)}">${nameEl(22)}</div>${bioLine(2)}${statLine([P.followers != null && N(P.followers) + " followers"])}</div>`);
+  }
+  // Facebook
+  return box(`${coverBox(2.63)}<div style="display:flex;gap:${px(20)};align-items:flex-end;padding:0 ${px(24)} ${px(16)}">${avatar(150, `margin-top:-${px(56)};position:relative`)}
+    <div style="min-width:0;flex:1;padding-top:${px(12)}">${nameEl(28)}${statLine([P.followers != null && `<b>${N(P.followers)}</b> followers`, P.fans != null && `${N(P.fans)} likes`])}${bioLine(2)}
+    ${metaLine([P.category && `<span><b>${esc(P.category)}</b></span>`, link(P.website)])}</div></div>`);
+}
 function xDaily(b){const d=(SMA.extra[b.id]||{}).x||{},out={},t=localDay(new Date());const ps=d.posts||[];
   const first=ps.reduce((a,p)=>{const k=localDay(new Date(p.published));return k<a?k:a;},addDays(t,-400));
   for(let k=first;k<=t;k=addDays(k,1))out[k]={posts:0,views:0,likes:0,reposts:0,replies:0,quotes:0,bookmarks:0,engagements:0};
@@ -3521,13 +3621,14 @@ function compRowsHTML(b){const D=compDraft(b);const months=(((SMA.extra[b.id]||{
     <div class="toolbar" style="margin-top:8px"><button class="btn" type="button" data-cadd="${g}">Add ${g==="national"?"national":"international"} competitor</button></div></div>`).join("")+
     (mk?`<p class="hint" style="margin:8px 0 0">Follower counts for ${new Date(mk+"-01T00:00:00").toLocaleDateString("en-IN",{month:"long",year:"numeric"})}. Correct a number by typing over it (press Enter); clear it to go back to the collected value.</p>`:"");}
 function smaSettingsReport(b){const e=b.extra||{},c=e.config||{sections:{},handles:{}},x=e.x||{},cp=e.competitors||{};
-  const al=S.alerts||[];const sec=(k,l,d)=>`<label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" data-rsec="${k}" ${c.sections[k]?"checked":""} style="margin-top:3px"><span><b>${l}</b><br><span class="hint">${d}</span></span></label>`;
+  const al=S.alerts||[];const sec=(k,l,d)=>`<label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" data-rsec="${k}" ${c.sections[k]||(k==="pages"&&c.sections[k]==null)?"checked":""} style="margin-top:3px"><span><b>${l}</b><br><span class="hint">${d}</span></span></label>`;
   const bAl=brandAlert(b.name);
   return `<div class="card"><div class="card-head"><h2>Report</h2><span class="pill neu">Weekly · monthly · quarterly</span></div><div class="card-body">
     <p class="hint" style="margin:0">Extra sections for this brand's report deck (Report deck tab), on top of the standard Stark template. Every brand can make weekly, monthly and quarterly reports.</p>
     <div class="form">
       <span class="f">Sections</span><div style="display:flex;flex-direction:column;gap:10px">
         ${sec("handles","Channel handles","A 'Management of SM Channels' slide with the handles below.")}
+        ${sec("pages","Brand pages","How each page looks now (cover, picture, name, followers, intro) for Facebook, Instagram, YouTube, X and LinkedIn.")}
         ${sec("listening","Listening & sentiment","Top UGC, sentiment, tracked keywords, mention trend, countries, hashtags and negative posts from a listening alert.")}
         ${sec("competitors","Competitor analysis","Competitor list and Facebook/Instagram follower comparisons, collected monthly with Apify (Facebook/Instagram token).")}</div>
       <label class="f" for="rep-alert">Listening alert</label><div style="display:flex;flex-direction:column;gap:4px;min-width:0"><select class="select" id="rep-alert"><option value="">Choose an alert</option>${bAl?`<option value="__brand__" ${c.alert_id==="__brand__"?"selected":""}>All ${esc(b.name)} sections (${bAl.children.length} alerts)</option>`:""}${al.map(a=>`<option value="${esc(a.id)}" ${a.id===c.alert_id?"selected":""}>${esc(a.brand?a.brand+": ":"")}${esc(a.name)}</option>`).join("")}</select><span class="hint">${bAl?"":`Tip: give alerts the brand "${esc(b.name)}" in their settings (Domestic, International, Themes…) to report on all of them together.`}</span></div>
@@ -3686,7 +3787,7 @@ function bindBrand(b,tab){
     if($("mr-all"))$("mr-all").onchange=e=>{SMA.grpAll=e.target.value;renderSMA();};
     if($("mr-paid"))$("mr-paid").onchange=e=>{SMA.mrPaid=e.target.value;renderSMA();};
     const exp=(id,fn,label)=>{const btn=$(id);if(!btn)return;btn.onclick=async()=>{if(btn.disabled)return;btn.disabled=true;
-      try{await fn(SMA.mrModel,btn);smaMsg("Downloaded.");}catch(err){smaMsg(err.message||String(err),true);}finally{btn.disabled=false;btn.textContent=label;}};};
+      expStart();try{await fn(SMA.mrModel,btn);smaMsg("Downloaded.");}catch(err){if(err.cancelled)smaMsg("Download cancelled.");else smaMsg(err.message||String(err),true);}finally{expEnd();btn.disabled=false;btn.textContent=label;}};};
     exp("mr-pdf",mrPDF,"Download PDF");exp("mr-ppt",mrPPT,"Download PPT");
     $("mr-csv").onclick=e=>{const R=SMA.mrModel.R;const q=s=>`"${String(s==null?"":s).replace(/"/g,'""')}"`;
       const rows=[["group","date","platform","account","reach","engagements","engagement_rate","url","caption"].join(",")];
