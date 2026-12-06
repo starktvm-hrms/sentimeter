@@ -15,6 +15,9 @@
 - X views (tab, deck slide, group report, builder element) share `xStats` in `src/app.template.html`.
 - X is collected automatically every day (`sma_extra.daily_due`, failed runs retried every 3 h). Past months: `sync_scrape(..., frm, to)` / "Fetch month" (X only).
 
+## Competitors
+- Competitors are tracked by monthly follower counts only. Don't collect competitors' posts: switched off on purpose to save the monthly Apify budget.
+
 ## Working on this repo
 - The app is built from `src/` by `python3 build.py`, which writes `public/` (commit both).
 - The live server pulls `main` about every 5 minutes. A deploy is confirmed when the live `index.html` matches the commit's `public/index.html`.
