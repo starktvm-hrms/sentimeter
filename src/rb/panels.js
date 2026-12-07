@@ -155,6 +155,13 @@ function widgetPanel(e) {
     cstyle: F("Show as", inSel(ck("cstyle"), [["bars", "Bar chart"], ["table", "Table"]], c.cstyle)),
     fnet: F("Network", inSel(ck("net"), FOLLOW_NETS, FOLLOW_NETS.some(x => x[0] === c.net) ? c.net : "facebook")),
     fmonths: F("Months", inSel(ck("months"), [2, 3, 4, 6, 12].map(m => [m, m === 2 ? "Reporting month vs previous month" : m + " months"]), String(c.months || 2)), "Followers at the end of each month, up to the report's month (to date for the current month)."),
+    fmanual: (() => { const b = brandOf(ST.doc, c); if (!b) return ""; const net = FOLLOW_NETS.some(x => x[0] === c.net) ? c.net : "facebook";
+      const Pp = rbPeriod(ST.doc, c.period), Fm = followCmp(b, net, Pp.allDays[Pp.allDays.length - 1] || localDay(new Date()), clamp(+c.months || 2, 2, 12));
+      const miss = Fm.pts.filter(p => p.auto == null);
+      return `<div class="rb-subh">Manual counts</div>${Fm.pts.map(p => `<div class="rb-f"><span>${esc(p.label)}${p.cur ? "" : " · end of month"}</span>${p.auto != null
+        ? `<div class="rb-note" style="margin:0">${Math.round(p.auto).toLocaleString("en-US")} <i>(automatic)</i></div>`
+        : `<input type="text" inputmode="numeric" data-fman="${net}|${p.mk}" value="${p.manual ? Math.round(p.v) : ""}" placeholder="Followers on ${esc(ordDate(p.day))}">`}</div>`).join("")}
+        <p class="rb-note" style="margin-top:4px">${miss.length ? "Only months without an automatic count can be typed. They're saved for the brand, so the report deck and the group report use them too; an automatic count always replaces them." : "All counts came automatically."}</p>`; })(),
     flayout: F("Show", inSel(ck("flayout"), [["side", "Sentence and bars"], ["chart", "Bars only"], ["text", "Sentence only"]], c.flayout || "side")),
     fcolor: F("Bar colour", inCol(ck("fcolor"), c.fcolor), "Empty = the report's accent colour"),
     fzero: inChk(ck("fzero"), c.fzero, "Start bars at zero (otherwise small changes are made visible)"),

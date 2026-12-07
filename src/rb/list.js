@@ -35,6 +35,12 @@ async function brandStyle(bid, fresh) {
   return BSTYLE[bid];
 }
 function brandLogoFor(bid) { const b = SMA.brands.find(x => x.id === bid); const u = b && b.logo ? logoUrl(b) : ""; if (!u) toast(bid ? "This brand has no logo yet: add one in Brand › Settings, or upload one here" : "Choose the report's brand first", 4500, true); return u; }
+/* manual follower counts (follower comparison): saved per brand, platform and month */
+if (!document.__rbFman) { document.__rbFman = 1; document.addEventListener("change", async ev => { const t = ev.target; if (!t || !t.dataset || !t.dataset.fman || !ST || !ST.doc) return;
+  const e = selEls()[0], b = e && brandOf(ST.doc, e.props.cfg); if (!b) return; const [net, month] = t.dataset.fman.split("|");
+  try { const r = await smaApi(`/brands/${b.id}/followers/manual`, { method: "POST", body: JSON.stringify({ net, month, value: t.value.trim() }) });
+    (SMA.extra[b.id] = SMA.extra[b.id] || {}).follow_manual = r.follow_manual || {}; toast("Follower count saved"); renderStage(); renderNavSoon(); renderRight(); }
+  catch (err) { toast(err.message || String(err), 5000, true); } }); }
 /* a colour input's "transparent" button */
 if (!document.__rbTransp) { document.__rbTransp = 1; document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest(".rb-transp"); if (!b) return; ev.preventDefault();
   const hx = b.parentElement.querySelector(".hex"); if (!hx) return; hx.value = "transparent"; b.parentElement.classList.add("is-transp");

@@ -744,8 +744,8 @@ function widgetBody(el, doc, c, w, h) {
 function followcmpBody(doc, c, b, P, w, h) {
   const net = FOLLOW_NETS.some(x => x[0] === c.net) ? c.net : "facebook", nl = FOLLOW_NETS.find(x => x[0] === net)[1];
   const F = followCmp(b, net, P.allDays[P.allDays.length - 1] || localDay(new Date()), clamp(+c.months || 2, 2, 12));
-  if (!F.has) return `<div class="rbc-empty">No ${esc(nl)} follower history for ${esc(b.name)} in these months yet. Daily snapshots are kept from now on; Facebook and YouTube can also be worked out from daily follows.</div>`;
-  return followCmpHTML(F, { w, h, color: c.fcolor || (doc.theme && doc.theme.accent), layout: c.flayout || "side", zero: !!c.fzero });
+  if (!F.has) return `<div class="rbc-empty">No ${esc(nl)} follower history for ${esc(b.name)} in these months yet: type the counts in this element's Content tab (Manual counts). Daily snapshots are kept from now on.</div>`;
+  return followCmpHTML(F, { w, h, color: c.fcolor || (doc.theme && doc.theme.accent), layout: c.flayout || "side", zero: !!c.fzero, hint: "Type the missing counts in this element's Content tab (Manual counts)." });
 }
 
 /* Brand page preview: the shared pageCardHTML (app) drawn at the element's size, with the platform mark */
@@ -795,7 +795,7 @@ function widgetFields(k) {
     hashtags: [...brand, "source", "platform", "alert", "style", "limit", ...per], growth: [...brand, "platform", ...per], geo: [...brand, "alert", "limit", ...per],
     xstats: [...brand, "xshow", "limit", ...per],
     pagecard: [...brand, "pnet", "pparts", "pimgs"],
-    followcmp: [...brand, "fnet", "fmonths", "flayout", "fcolor", "fzero"],
+    followcmp: [...brand, "fnet", "fmonths", "fmanual", "flayout", "fcolor", "fzero"],
     compposts: [...brand, "net3", "cmetric", "cstyle", "group", "limit", ...per]
   };
   return F[k] || brand;
@@ -829,6 +829,11 @@ function T(doc) {
   const pgNets = b ? PAGE_NETS.map(x => x[0]).filter(k => pageProfile(b, k) || pageNeeds(b, k)) : [];
   const pagesPage = title => { const out = []; for (let i = 0; i < pgNets.length; i += 2) out.push(page(pgNets.length > 2 ? `Brand pages ${i / 2 + 1}` : "Brand pages",
     [H(title + (pgNets.length > 2 ? ` (${i / 2 + 1}/${Math.ceil(pgNets.length / 2)})` : "")), ...pgNets.slice(i, i + 2).map((k, j) => isLand(doc) ? w("pagecard", 48 + j * 356, 150, 342, 400, { net: k }) : w("pagecard", 48, 150 + j * 400, 698, 380, { net: k }))])); return out; };
+  /* Follower growth: reporting month vs previous month (months: 4 for a quarter), one element per platform the brand has, two per page */
+  const fNets = b ? FOLLOW_NETS.filter(([k]) => followerSources(b, k).some(S => S.now != null) || ((((SMA.extra[b.id] || {}).follow_manual || {})[k]) && Object.keys(SMA.extra[b.id].follow_manual[k]).length)) : [];
+  const followPage = (title, months) => { const out = [];
+    if (isLand(doc)) return fNets.map(([k, nl]) => page("Follower growth · " + nl, [H(title + " · " + nl), w("followcmp", 48, 150, 698, 390, { net: k, months: months || 2, showTitle: false })])); for (let i = 0; i < fNets.length; i += 2) out.push(page(fNets.length > 2 ? `Follower growth ${i / 2 + 1}` : "Follower growth",
+    [H(title + (fNets.length > 2 ? ` (${i / 2 + 1}/${Math.ceil(fNets.length / 2)})` : "")), ...fNets.slice(i, i + 2).map(([k, nl], j) => w("followcmp", 48, 150 + j * 420, 698, 390, { net: k, months: months || 2, showTitle: true, title: nl + " · Growth percentage" }))])); return out; };
   const kpis = (y, list, cfg) => list.map((m, i) => w("kpi", 48 + i * 178, y, 164, 118, { metric: m, ...(cfg || {}) }));
   return {
     monthly: () => ({
@@ -844,6 +849,7 @@ function T(doc) {
         page("Platforms", [H("Platform performance"), w("platcompare", 48, 146, 698, 270, { title: "Engagements by platform", metric: "engagements" }),
           w("area", 48, 430, 698, 270, { title: "Impressions / views per day", metric: "impressions", split: true }),
           w("donut", 48, 716, 340, 280, { title: "Reach share", metric: "reach" }), w("growth", 402, 716, 344, 280, { title: "Audience growth" })]),
+        ...followPage("Follower growth"),
         page("Top content", [H("Top performing posts"), w("topposts", 48, 146, 698, 380, { title: "Top posts by engagement", limit: 3 }),
           w("bar", 48, 542, 698, 270, { title: "Posts published per day", metric: "posts", mode: "daily", split: true })]),
         page("All posts", [H("All posts this month"), w("postlist", 48, 146, 698, 900, { showTitle: false, limit: 9, cols: 3 })]),
@@ -905,6 +911,7 @@ function T(doc) {
         page("Quarter summary", [H("Quarter at a glance"), ...kpis(146, ["reach", "engagements", "followers_gained", "posts"]),
           w("area", 48, 282, 698, 290, { title: "Reach over the quarter", metric: "reach", split: true }), w("table", 48, 588, 698, 230, { title: "Platform-wise performance" }),
           t("text", 48, 836, 698, 120, "Quarter highlights and plans for the next quarter.", { color: "#5B5675" })]),
+        ...followPage("Follower growth over the quarter", 4),
         page("Content & audience", [H("Content and audience"), w("topposts", 48, 146, 698, 380, { title: "Best posts of the quarter", limit: 3 }), w("growth", 48, 542, 698, 280, { title: "Audience growth" })]),
         page("Market", [H("Sentiment and competitors"), w("sentiment", 48, 146, 340, 300), w("sov", 402, 146, 344, 300, { title: "Share of voice", net: "ig" }), w("competitor", 48, 462, 698, 420, { title: "Instagram followers vs competitors", net: "ig" })]),
         ...xPage("X over the quarter")
@@ -955,7 +962,7 @@ function landscapeFlow(doc, pages) {
     els.forEach(e => { const r = rows[rows.length - 1]; if (r && e.y < r.bot - 4) { r.els.push(e); r.bot = Math.max(r.bot, e.y + e.h); } else rows.push({ top: e.y, bot: e.y + e.h, els: [e] }); });
     const top0 = head ? head.y + head.h + 10 : 92;
     /* charts may get shorter (to 65%) so a page still fits on one landscape page; text, KPI cards and post lists keep their size */
-    const fixedK = e => e.type !== "widget" || ["kpi", "paidkpi", "paidsummary", "postlist", "table", "paidtable", "paidresults", "topposts", "paidtopads", "paidpreview", "topmentions", "paidviews", "xstats", "pagecard"].includes(e.props.kind);
+    const fixedK = e => e.type !== "widget" || ["kpi", "paidkpi", "paidsummary", "postlist", "table", "paidtable", "paidresults", "topposts", "paidtopads", "paidpreview", "topmentions", "paidviews", "xstats", "pagecard", "followcmp"].includes(e.props.kind);
     rows.forEach((r, i) => r.gap = i ? Math.max(12, Math.min(24, r.top - rows[i - 1].bot)) : 0);
     const gaps = rows.reduce((a, r) => a + r.gap, 0);
     const fixedH = rows.filter(r => r.els.some(fixedK)).reduce((a, r) => a + r.bot - r.top, 0);
@@ -2020,6 +2027,13 @@ function widgetPanel(e) {
     cstyle: F("Show as", inSel(ck("cstyle"), [["bars", "Bar chart"], ["table", "Table"]], c.cstyle)),
     fnet: F("Network", inSel(ck("net"), FOLLOW_NETS, FOLLOW_NETS.some(x => x[0] === c.net) ? c.net : "facebook")),
     fmonths: F("Months", inSel(ck("months"), [2, 3, 4, 6, 12].map(m => [m, m === 2 ? "Reporting month vs previous month" : m + " months"]), String(c.months || 2)), "Followers at the end of each month, up to the report's month (to date for the current month)."),
+    fmanual: (() => { const b = brandOf(ST.doc, c); if (!b) return ""; const net = FOLLOW_NETS.some(x => x[0] === c.net) ? c.net : "facebook";
+      const Pp = rbPeriod(ST.doc, c.period), Fm = followCmp(b, net, Pp.allDays[Pp.allDays.length - 1] || localDay(new Date()), clamp(+c.months || 2, 2, 12));
+      const miss = Fm.pts.filter(p => p.auto == null);
+      return `<div class="rb-subh">Manual counts</div>${Fm.pts.map(p => `<div class="rb-f"><span>${esc(p.label)}${p.cur ? "" : " · end of month"}</span>${p.auto != null
+        ? `<div class="rb-note" style="margin:0">${Math.round(p.auto).toLocaleString("en-US")} <i>(automatic)</i></div>`
+        : `<input type="text" inputmode="numeric" data-fman="${net}|${p.mk}" value="${p.manual ? Math.round(p.v) : ""}" placeholder="Followers on ${esc(ordDate(p.day))}">`}</div>`).join("")}
+        <p class="rb-note" style="margin-top:4px">${miss.length ? "Only months without an automatic count can be typed. They're saved for the brand, so the report deck and the group report use them too; an automatic count always replaces them." : "All counts came automatically."}</p>`; })(),
     flayout: F("Show", inSel(ck("flayout"), [["side", "Sentence and bars"], ["chart", "Bars only"], ["text", "Sentence only"]], c.flayout || "side")),
     fcolor: F("Bar colour", inCol(ck("fcolor"), c.fcolor), "Empty = the report's accent colour"),
     fzero: inChk(ck("fzero"), c.fzero, "Start bars at zero (otherwise small changes are made visible)"),
@@ -2441,6 +2455,12 @@ async function brandStyle(bid, fresh) {
   return BSTYLE[bid];
 }
 function brandLogoFor(bid) { const b = SMA.brands.find(x => x.id === bid); const u = b && b.logo ? logoUrl(b) : ""; if (!u) toast(bid ? "This brand has no logo yet: add one in Brand › Settings, or upload one here" : "Choose the report's brand first", 4500, true); return u; }
+/* manual follower counts (follower comparison): saved per brand, platform and month */
+if (!document.__rbFman) { document.__rbFman = 1; document.addEventListener("change", async ev => { const t = ev.target; if (!t || !t.dataset || !t.dataset.fman || !ST || !ST.doc) return;
+  const e = selEls()[0], b = e && brandOf(ST.doc, e.props.cfg); if (!b) return; const [net, month] = t.dataset.fman.split("|");
+  try { const r = await smaApi(`/brands/${b.id}/followers/manual`, { method: "POST", body: JSON.stringify({ net, month, value: t.value.trim() }) });
+    (SMA.extra[b.id] = SMA.extra[b.id] || {}).follow_manual = r.follow_manual || {}; toast("Follower count saved"); renderStage(); renderNavSoon(); renderRight(); }
+  catch (err) { toast(err.message || String(err), 5000, true); } }); }
 /* a colour input's "transparent" button */
 if (!document.__rbTransp) { document.__rbTransp = 1; document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest(".rb-transp"); if (!b) return; ev.preventDefault();
   const hx = b.parentElement.querySelector(".hex"); if (!hx) return; hx.value = "transparent"; b.parentElement.classList.add("is-transp");

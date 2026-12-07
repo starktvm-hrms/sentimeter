@@ -621,7 +621,7 @@ class H(BaseHTTPRequestHandler):
                 body = self.body()
                 v = body.get("promoted")
                 return self.send(200, {"promoted": sma_extra.set_promoted(pr.group(1), body.get("key"), None if v is None else bool(v), email)}) or True
-            ex = re.fullmatch(r"/api/sma/brands/(b[0-9a-f]{8})/(extra|x/sync|competitors/sync|competitors/posts|competitors/manual|apify/(facebook|instagram|x|linkedin|youtube|tiktok)/sync)", path)
+            ex = re.fullmatch(r"/api/sma/brands/(b[0-9a-f]{8})/(extra|x/sync|competitors/sync|competitors/posts|competitors/manual|followers/manual|apify/(facebook|instagram|x|linkedin|youtube|tiktok)/sync)", path)
             if ex:
                 bid, what = ex.group(1), ex.group(2)
                 if not sma.get_brand(bid):
@@ -658,6 +658,13 @@ class H(BaseHTTPRequestHandler):
                     except RuntimeError:
                         return self.send(409, {"error": "Competitor posts are already being collected."}) or True
                     return self.send(202, {"started": True}) or True
+                if what == "followers/manual" and m == "POST":
+                    body = self.body()
+                    try:
+                        sma_extra.set_follow_manual(bid, str(body.get("net", "")), str(body.get("month", "")), body.get("value"), (getattr(self, "user", None) or {}).get("email", "") if isinstance(getattr(self, "user", None), dict) else "")
+                    except ValueError as e:
+                        return self.send(400, {"error": str(e)}) or True
+                    return self.send(200, {"ok": True, "follow_manual": sma_extra.load(bid, "follow_manual.json").get("counts") or {}}) or True
                 if what == "competitors/manual" and m == "POST":
                     body = self.body()
                     sma_extra.set_manual(bid, body.get("month"), body.get("platform"), body.get("handle"), body.get("value"))

@@ -3309,7 +3309,9 @@ function followCmp(b, net, end, n) {
   const today = localDay(new Date()), [ey, em] = end.split("-").map(Number), pts = [];
   for (let i = n - 1; i >= 0; i--) {
     const last = new Date(Date.UTC(ey, em - i, 0)).toISOString().slice(0, 10), mo = new Date(Date.UTC(ey, em - 1 - i, 1)), cur = last >= today, day = cur ? today : last;
-    pts.push({ day, cur, label: mo.toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" }) + (cur ? " (to date)" : ""), v: followersAt(b, net, day) });
+    const mk = mo.toISOString().slice(0, 7), auto = followersAt(b, net, day), man = ((((SMA.extra[b.id] || {}).follow_manual || {})[net] || {})[mk]);
+    pts.push({ day, cur, mk, auto, manual: auto == null && man != null, label: mo.toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" }) + (cur ? " (to date)" : ""),
+      v: auto != null ? auto : man != null ? +man : null });   // the automatic count always wins; a typed one fills a gap
   }
   const a = pts.find(p => p.v != null), z = pts.slice().reverse().find(p => p.v != null);
   return { net, pts, a, z, pct: a && z && a !== z && a.v ? (z.v - a.v) / a.v * 100 : null, has: pts.some(p => p.v != null) };
@@ -3328,7 +3330,7 @@ function followCmpHTML(F, o) {
   const vs = F.pts.map(p => p.v).filter(v => v != null), mx = Math.max(...vs), mn = Math.min(...vs), base = o.zero || mx === mn ? 0 : Math.max(0, mn - (mx - mn) * 2.5);
   const s = Math.max(.5, Math.min(2, Math.min(w / 698, h / 360))), px = v => U(v * s);
   const W = F.pct == null ? null : followCmpWords(F);
-  const text = !W ? `<div style="font-size:${px(16)};color:#6B726D">Not enough follower history to compare these months yet.</div>`
+  const text = !W ? `<div style="font-size:${px(16)};color:#6B726D">Not enough follower history to compare these months yet.${o.hint ? " " + o.hint : ""}</div>`
     : `<div style="font-size:${px(19)};line-height:1.9;color:#17132B">${esc(W[0])}${W[1] ? `<span style="color:${F.pct >= 0 ? "#16A34A" : "#DC2626"}">${W[1]}</span>${W[2]}<b style="font-size:${px(30)};color:${col};font-weight:800">${W[3]}</b>` : ""}</div>`;
   const cw = o.layout === "chart" ? w : (w - 24 * s) / 2, chartH = h - 8, barArea = chartH - 56 * s, bw = Math.min(120 * s, cw / F.pts.length * .62);
   const chart = `<div style="height:${U(chartH)};display:flex;flex-direction:column;justify-content:flex-end"><div style="display:flex;align-items:flex-end;justify-content:space-around;height:${U(barArea)};border-bottom:1.5px solid #8A879C">

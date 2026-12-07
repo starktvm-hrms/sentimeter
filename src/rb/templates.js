@@ -26,6 +26,11 @@ function T(doc) {
   const pgNets = b ? PAGE_NETS.map(x => x[0]).filter(k => pageProfile(b, k) || pageNeeds(b, k)) : [];
   const pagesPage = title => { const out = []; for (let i = 0; i < pgNets.length; i += 2) out.push(page(pgNets.length > 2 ? `Brand pages ${i / 2 + 1}` : "Brand pages",
     [H(title + (pgNets.length > 2 ? ` (${i / 2 + 1}/${Math.ceil(pgNets.length / 2)})` : "")), ...pgNets.slice(i, i + 2).map((k, j) => isLand(doc) ? w("pagecard", 48 + j * 356, 150, 342, 400, { net: k }) : w("pagecard", 48, 150 + j * 400, 698, 380, { net: k }))])); return out; };
+  /* Follower growth: reporting month vs previous month (months: 4 for a quarter), one element per platform the brand has, two per page */
+  const fNets = b ? FOLLOW_NETS.filter(([k]) => followerSources(b, k).some(S => S.now != null) || ((((SMA.extra[b.id] || {}).follow_manual || {})[k]) && Object.keys(SMA.extra[b.id].follow_manual[k]).length)) : [];
+  const followPage = (title, months) => { const out = [];
+    if (isLand(doc)) return fNets.map(([k, nl]) => page("Follower growth · " + nl, [H(title + " · " + nl), w("followcmp", 48, 150, 698, 390, { net: k, months: months || 2, showTitle: false })])); for (let i = 0; i < fNets.length; i += 2) out.push(page(fNets.length > 2 ? `Follower growth ${i / 2 + 1}` : "Follower growth",
+    [H(title + (fNets.length > 2 ? ` (${i / 2 + 1}/${Math.ceil(fNets.length / 2)})` : "")), ...fNets.slice(i, i + 2).map(([k, nl], j) => w("followcmp", 48, 150 + j * 420, 698, 390, { net: k, months: months || 2, showTitle: true, title: nl + " · Growth percentage" }))])); return out; };
   const kpis = (y, list, cfg) => list.map((m, i) => w("kpi", 48 + i * 178, y, 164, 118, { metric: m, ...(cfg || {}) }));
   return {
     monthly: () => ({
@@ -41,6 +46,7 @@ function T(doc) {
         page("Platforms", [H("Platform performance"), w("platcompare", 48, 146, 698, 270, { title: "Engagements by platform", metric: "engagements" }),
           w("area", 48, 430, 698, 270, { title: "Impressions / views per day", metric: "impressions", split: true }),
           w("donut", 48, 716, 340, 280, { title: "Reach share", metric: "reach" }), w("growth", 402, 716, 344, 280, { title: "Audience growth" })]),
+        ...followPage("Follower growth"),
         page("Top content", [H("Top performing posts"), w("topposts", 48, 146, 698, 380, { title: "Top posts by engagement", limit: 3 }),
           w("bar", 48, 542, 698, 270, { title: "Posts published per day", metric: "posts", mode: "daily", split: true })]),
         page("All posts", [H("All posts this month"), w("postlist", 48, 146, 698, 900, { showTitle: false, limit: 9, cols: 3 })]),
@@ -102,6 +108,7 @@ function T(doc) {
         page("Quarter summary", [H("Quarter at a glance"), ...kpis(146, ["reach", "engagements", "followers_gained", "posts"]),
           w("area", 48, 282, 698, 290, { title: "Reach over the quarter", metric: "reach", split: true }), w("table", 48, 588, 698, 230, { title: "Platform-wise performance" }),
           t("text", 48, 836, 698, 120, "Quarter highlights and plans for the next quarter.", { color: "#5B5675" })]),
+        ...followPage("Follower growth over the quarter", 4),
         page("Content & audience", [H("Content and audience"), w("topposts", 48, 146, 698, 380, { title: "Best posts of the quarter", limit: 3 }), w("growth", 48, 542, 698, 280, { title: "Audience growth" })]),
         page("Market", [H("Sentiment and competitors"), w("sentiment", 48, 146, 340, 300), w("sov", 402, 146, 344, 300, { title: "Share of voice", net: "ig" }), w("competitor", 48, 462, 698, 420, { title: "Instagram followers vs competitors", net: "ig" })]),
         ...xPage("X over the quarter")
@@ -152,7 +159,7 @@ function landscapeFlow(doc, pages) {
     els.forEach(e => { const r = rows[rows.length - 1]; if (r && e.y < r.bot - 4) { r.els.push(e); r.bot = Math.max(r.bot, e.y + e.h); } else rows.push({ top: e.y, bot: e.y + e.h, els: [e] }); });
     const top0 = head ? head.y + head.h + 10 : 92;
     /* charts may get shorter (to 65%) so a page still fits on one landscape page; text, KPI cards and post lists keep their size */
-    const fixedK = e => e.type !== "widget" || ["kpi", "paidkpi", "paidsummary", "postlist", "table", "paidtable", "paidresults", "topposts", "paidtopads", "paidpreview", "topmentions", "paidviews", "xstats", "pagecard"].includes(e.props.kind);
+    const fixedK = e => e.type !== "widget" || ["kpi", "paidkpi", "paidsummary", "postlist", "table", "paidtable", "paidresults", "topposts", "paidtopads", "paidpreview", "topmentions", "paidviews", "xstats", "pagecard", "followcmp"].includes(e.props.kind);
     rows.forEach((r, i) => r.gap = i ? Math.max(12, Math.min(24, r.top - rows[i - 1].bot)) : 0);
     const gaps = rows.reduce((a, r) => a + r.gap, 0);
     const fixedH = rows.filter(r => r.els.some(fixedK)).reduce((a, r) => a + r.bot - r.top, 0);

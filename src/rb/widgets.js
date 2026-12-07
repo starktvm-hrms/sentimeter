@@ -210,8 +210,8 @@ function widgetBody(el, doc, c, w, h) {
 function followcmpBody(doc, c, b, P, w, h) {
   const net = FOLLOW_NETS.some(x => x[0] === c.net) ? c.net : "facebook", nl = FOLLOW_NETS.find(x => x[0] === net)[1];
   const F = followCmp(b, net, P.allDays[P.allDays.length - 1] || localDay(new Date()), clamp(+c.months || 2, 2, 12));
-  if (!F.has) return `<div class="rbc-empty">No ${esc(nl)} follower history for ${esc(b.name)} in these months yet. Daily snapshots are kept from now on; Facebook and YouTube can also be worked out from daily follows.</div>`;
-  return followCmpHTML(F, { w, h, color: c.fcolor || (doc.theme && doc.theme.accent), layout: c.flayout || "side", zero: !!c.fzero });
+  if (!F.has) return `<div class="rbc-empty">No ${esc(nl)} follower history for ${esc(b.name)} in these months yet: type the counts in this element's Content tab (Manual counts). Daily snapshots are kept from now on.</div>`;
+  return followCmpHTML(F, { w, h, color: c.fcolor || (doc.theme && doc.theme.accent), layout: c.flayout || "side", zero: !!c.fzero, hint: "Type the missing counts in this element's Content tab (Manual counts)." });
 }
 
 /* Brand page preview: the shared pageCardHTML (app) drawn at the element's size, with the platform mark */
@@ -261,7 +261,7 @@ function widgetFields(k) {
     hashtags: [...brand, "source", "platform", "alert", "style", "limit", ...per], growth: [...brand, "platform", ...per], geo: [...brand, "alert", "limit", ...per],
     xstats: [...brand, "xshow", "limit", ...per],
     pagecard: [...brand, "pnet", "pparts", "pimgs"],
-    followcmp: [...brand, "fnet", "fmonths", "flayout", "fcolor", "fzero"],
+    followcmp: [...brand, "fnet", "fmonths", "fmanual", "flayout", "fcolor", "fzero"],
     compposts: [...brand, "net3", "cmetric", "cstyle", "group", "limit", ...per]
   };
   return F[k] || brand;

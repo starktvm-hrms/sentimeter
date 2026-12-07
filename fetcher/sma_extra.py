@@ -178,7 +178,8 @@ def data(bid):
         d = load(bid, fname(k))
         d.pop("sync_log", None)
         ap[k] = d
-    return {"x": ap["x"], "apify": ap, "competitors": load(bid, "competitors.json"), "promoted": load(bid, "promoted.json").get("tags") or {}}
+    return {"x": ap["x"], "apify": ap, "competitors": load(bid, "competitors.json"), "promoted": load(bid, "promoted.json").get("tags") or {},
+            "follow_manual": load(bid, "follow_manual.json").get("counts") or {}}
 
 
 # ---------------- promoted (paid) post tags: set by hand, override the platforms' own signals ----------------
@@ -751,6 +752,30 @@ def sync_competitor_posts(bid, month=None):
         sma.log(f"competitor posts {bid} {month}: {e}")
     d.setdefault("content_attempt", {})[month] = sma.iso()
     save(bid, "competitors.json", d)
+
+
+FOLLOW_NETS = ("facebook", "instagram", "youtube", "x", "linkedin", "tiktok")
+
+
+def set_follow_manual(bid, net, month, value, user=""):
+    """A brand's own follower count at the end of a month, typed by hand. Used only where no automatic count exists."""
+    if net not in FOLLOW_NETS or not re.fullmatch(r"20\d\d-(0[1-9]|1[0-2])", str(month)):
+        raise ValueError("Unknown platform or month.")
+    d = load(bid, "follow_manual.json")
+    c = d.setdefault("counts", {}).setdefault(net, {})
+    if value in (None, ""):
+        c.pop(month, None)
+    else:
+        try:
+            v = int(str(value).replace(",", "").strip())
+        except ValueError:
+            raise ValueError("Type a whole number.")
+        if v < 0 or v > 5_000_000_000:
+            raise ValueError("That follower count is out of range.")
+        c[month] = v
+    d.setdefault("log", []).append({"at": sma.iso(), "by": user, "net": net, "month": month, "value": value})
+    d["log"] = d["log"][-200:]
+    save(bid, "follow_manual.json", d)
 
 
 def set_manual(bid, month, platform, handle, value):
