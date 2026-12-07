@@ -154,11 +154,11 @@ def clean_settings(body):
         if len(terms) > 10 or any(len(x) > 60 or "\n" in x for x in terms):
             raise ValueError("Search terms: up to 10, each at most 60 characters")
         target["search_terms"] = terms
-    if "monthly_limit" in body:
-        n = int(body["monthly_limit"])
-        if not 0 <= n <= max_monthly():
-            raise ValueError(f"The monthly limit can be at most {max_monthly()} posts per brand on this server.")
-        target["monthly_limit"] = n
+    if "apify_reserve_pct" in body:   # share of each Apify account's monthly limit kept for brand data; listening uses the rest
+        n = int(body["apify_reserve_pct"])
+        if not 0 <= n <= 90:
+            raise ValueError("Keep for brand data: 0 to 90 percent.")
+        s["apify_reserve_pct"] = n
     if brand:
         if any(target["accounts"].values()) or target["search_terms"] or "monthly_limit" in target:
             s["brand_sources"][brand] = target
@@ -854,7 +854,7 @@ class H(BaseHTTPRequestHandler):
                          "apify_other": len(kl["other"]), "youtube": bool(env.get("YOUTUBE_API_KEY"))},
                 "key_status": fetch.key_status(env),
                 "usage": {"month": month, "used": mu.get("posts", 0), "brands": mu.get("brands") or {"": {"posts": mu.get("posts", 0)}},
-                          "runs": mu.get("runs", [])[-40:], "last_daily_run": u.get("last_daily_run")},
+                          "runs": mu.get("runs", [])[-40:], "last_daily_run": u.get("last_daily_run"), "budget": mu.get("budget") or {}},
                 "running": running(), "public": True, "user": getattr(self, "user", None), "max_monthly": max_monthly(),
                 "next_manual_run_in": max(0, int(LAST_MANUAL_RUN[0] + 1800 - time.time()))}
 

@@ -22,11 +22,16 @@ function T(doc) {
   /* X page for brands that collect X (Settings › Apify integration): the brand's own posts only */
   const xOn = !!(b && ((((b.extra || {}).config || {}).apify || {}).x || ((((SMA.extra[b.id] || {}).x || {}).posts) || []).length));
   const xPage = title => xOn ? [page("X", [H(title || "X performance"), w("xstats", 48, 146, 698, 470, { showTitle: false })])] : [];
+  /* Brand pages: how each connected page looks now (two per page) */
+  const pgNets = b ? PAGE_NETS.map(x => x[0]).filter(k => pageProfile(b, k) || pageNeeds(b, k)) : [];
+  const pagesPage = title => { const out = []; for (let i = 0; i < pgNets.length; i += 2) out.push(page(pgNets.length > 2 ? `Brand pages ${i / 2 + 1}` : "Brand pages",
+    [H(title + (pgNets.length > 2 ? ` (${i / 2 + 1}/${Math.ceil(pgNets.length / 2)})` : "")), ...pgNets.slice(i, i + 2).map((k, j) => isLand(doc) ? w("pagecard", 48 + j * 356, 150, 342, 400, { net: k }) : w("pagecard", 48, 150 + j * 400, 698, 380, { net: k }))])); return out; };
   const kpis = (y, list, cfg) => list.map((m, i) => w("kpi", 48 + i * 178, y, 164, 118, { metric: m, ...(cfg || {}) }));
   return {
     monthly: () => ({
       period: { preset: "last_month" }, pages: [
         cover("{{report_title}}"),
+        ...pagesPage("Our pages"),
         page("Executive summary", [H("Executive summary"),
           t("text", 48, 142, 698, 70, "{{brand_name}}'s social media performance for {{reporting_period}}. Summarise the highlights here: reach, engagement, audience growth and how people talked about the brand."),
           ...kpis(226, ["reach", "engagements", "engagement_rate", "followers_gained"]),
@@ -53,7 +58,8 @@ function T(doc) {
           w("line", 48, 282, 698, 300, { title: "Engagements per day", metric: "engagements", split: true }), w("table", 48, 598, 698, 220, { title: "By platform" }),
           t("text", 48, 836, 698, 120, "This week: note wins, issues and next week's plan.", { color: "#5B5675" })]),
         page("Content", [H("Top posts this week"), w("topposts", 48, 146, 698, 380, { title: "Top posts", limit: 3 }), w("sentiment", 48, 542, 340, 280), w("topmentions", 402, 542, 344, 400, { limit: 3 })]),
-        ...xPage("X this week")
+        ...xPage("X this week"),
+        ...pagesPage("Our pages")
       ]
     }),
     campaign: () => ({
@@ -92,6 +98,7 @@ function T(doc) {
     quarterly: () => ({
       period: { preset: "last_quarter" }, pages: [
         cover("Quarterly marketing report"),
+        ...pagesPage("Our pages"),
         page("Quarter summary", [H("Quarter at a glance"), ...kpis(146, ["reach", "engagements", "followers_gained", "posts"]),
           w("area", 48, 282, 698, 290, { title: "Reach over the quarter", metric: "reach", split: true }), w("table", 48, 588, 698, 230, { title: "Platform-wise performance" }),
           t("text", 48, 836, 698, 120, "Quarter highlights and plans for the next quarter.", { color: "#5B5675" })]),
@@ -145,7 +152,7 @@ function landscapeFlow(doc, pages) {
     els.forEach(e => { const r = rows[rows.length - 1]; if (r && e.y < r.bot - 4) { r.els.push(e); r.bot = Math.max(r.bot, e.y + e.h); } else rows.push({ top: e.y, bot: e.y + e.h, els: [e] }); });
     const top0 = head ? head.y + head.h + 10 : 92;
     /* charts may get shorter (to 65%) so a page still fits on one landscape page; text, KPI cards and post lists keep their size */
-    const fixedK = e => e.type !== "widget" || ["kpi", "paidkpi", "paidsummary", "postlist", "table", "paidtable", "paidresults", "topposts", "paidtopads", "paidpreview", "topmentions", "paidviews", "xstats"].includes(e.props.kind);
+    const fixedK = e => e.type !== "widget" || ["kpi", "paidkpi", "paidsummary", "postlist", "table", "paidtable", "paidresults", "topposts", "paidtopads", "paidpreview", "topmentions", "paidviews", "xstats", "pagecard"].includes(e.props.kind);
     rows.forEach((r, i) => r.gap = i ? Math.max(12, Math.min(24, r.top - rows[i - 1].bot)) : 0);
     const gaps = rows.reduce((a, r) => a + r.gap, 0);
     const fixedH = rows.filter(r => r.els.some(fixedK)).reduce((a, r) => a + r.bot - r.top, 0);

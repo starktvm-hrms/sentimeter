@@ -15,6 +15,12 @@
 - X views (tab, deck slide, group report, builder element) share `xStats` in `src/app.template.html`.
 - X is collected automatically every day (`sma_extra.daily_due`, failed runs retried every 3 h). Past months: `sync_scrape(..., frm, to)` / "Fetch month" (X only).
 
+## Listening budget
+- Listening has no fixed post limit per brand: each day collects as many posts as the Apify budget allows (`fetch.apify_budget`, `src_social`).
+  - Daily spend = (each Apify account's monthly limit × (1 − reserve) − used) / days left in Apify's billing cycle, split evenly between the listening jobs on those keys.
+  - The reserve ("Keep for brand data", `apify_reserve_pct`, default 25%) protects the brands' own data: own posts, the daily X run, follower counts.
+  - Every run is capped in results and dollars. Always keep the Apify budget in mind when adding collection.
+
 ## Competitors
 - Competitors are tracked by monthly follower counts only. Don't collect competitors' posts: switched off on purpose to save the monthly Apify budget.
 

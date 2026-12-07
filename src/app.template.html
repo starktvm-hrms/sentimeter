@@ -943,14 +943,14 @@ textarea{width:100%;min-height:110px;resize:vertical;font:14px/1.55 var(--f-mono
         <span class="hint" id="adm-msg" role="status"></span>
       </div></div>
 
-      <div class="card"><div class="card-head"><h2 id="bud-title">Monthly limit</h2><span class="hint" id="bud-month"></span></div><div class="card-body">
-        <div class="kpi"><span class="big" id="bud-used">0</span><span class="hint" id="bud-of">of 5,000 posts this month</span></div>
+      <div class="card"><div class="card-head"><h2 id="bud-title">Listening & Apify budget</h2><span class="hint" id="bud-month"></span></div><div class="card-body">
+        <div class="kpi"><span class="big" id="bud-used">0</span><span class="hint" id="bud-of">posts collected this month</span></div>
         <div class="track" style="height:10px;border-radius:5px;background:var(--sunk);overflow:hidden"><div id="bud-bar" style="height:100%;width:0;background:var(--accent)"></div></div>
         <p class="hint" style="margin:0" id="bud-note"></p>
         <div class="tbl-wrap" id="bud-runs"></div>
         <div class="tbl-wrap" id="bud-all"></div>
         <div class="toolbar" id="bud-admin" hidden>
-          <label for="bud-limit" style="font-weight:600" id="bud-limit-l">Posts per month</label><input type="text" id="bud-limit" inputmode="numeric" style="width:110px">
+          <label for="bud-limit" style="font-weight:600" id="bud-limit-l">Keep for brand data (%)</label><input type="text" id="bud-limit" inputmode="numeric" style="width:70px" title="Share of each Apify account's monthly limit kept for the brands' own data (own posts, daily X, follower counts). Listening uses the rest.">
           <label for="run-time" style="font-weight:600">Daily run (India time)</label><input type="time" id="run-time" value="09:00" style="width:120px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:7px 10px">
           <span class="spacer"></span>
           <button class="btn" id="run-now" type="button">Run today's collection now</button>
@@ -1676,21 +1676,22 @@ function fmtInt(n){return Number(n||0).toLocaleString("en-IN");}
 function daysLeftInMonth(){const ist=new Date(Date.now()+5.5*36e5);const y=ist.getUTCFullYear(),mo=ist.getUTCMonth();const dim=new Date(Date.UTC(y,mo+1,0)).getUTCDate();return dim-ist.getUTCDate()+1;}
 function renderBudget(){
   const pub=LIVE&&LIVE.social;const g=ADM?SRC_BRAND:"";const bsrc=ADM?(ADM.settings.brand_sources||{}):{};
-  const limOf=n=>Math.min(n&&bsrc[n]&&bsrc[n].monthly_limit!=null?bsrc[n].monthly_limit:(ADM?ADM.settings.monthly_limit:5000),ADM?ADM.max_monthly||5000:5000);
   const usedOf=n=>ADM?(((ADM.usage.brands||{})[n]||{}).posts||0):(pub?pub.used:0);
-  const used=usedOf(g),limit=ADM?limOf(g):(pub?pub.limit:5000);
+  const used=usedOf(g),bud=(ADM?ADM.usage.budget:pub&&pub.budget)||{},res=ADM?(ADM.settings.apify_reserve_pct??25):null;
   const runs=ADM?ADM.usage.runs.filter(r=>(r.group||"Shared")===(g||"Shared")):(pub&&pub.last_run?[pub.last_run]:[]);
-  if(ADM){const names=[""].concat(Object.keys(bsrc).sort());
-    $("bud-all").innerHTML=names.length>1?tbl([["Sources for"],["Used","r"],["Limit","r"],["",""]],names.map(n=>{const u=usedOf(n),l=limOf(n);return [n?esc(n):"Shared (all alerts)",fmtInt(u),fmtInt(l),`<div style="width:110px;height:6px;border-radius:3px;background:var(--sunk);overflow:hidden"><div style="height:100%;width:${Math.min(100,l?u/l*100:0)}%;background:${u>=l?"var(--neg)":u>=l*.8?"var(--c4)":"var(--accent)"}"></div></div>`];})):"";}
-  $("bud-title").textContent=g?`Monthly limit · ${g}`:"Monthly limit · Shared";if(ADM)$("bud-limit-l").textContent=g?`Posts per month for ${g}`:"Posts per month for the shared list (also the default for new brands)";
-  $("bud-used").textContent=fmtInt(used);$("bud-of").textContent=`of ${fmtInt(limit)} posts this month`;
+  const KG={meta:"Facebook & Instagram keys",x_linkedin:"X & LinkedIn keys",other:"Other keys",default:"Default keys"};const usd=v=>"$"+(+v||0).toFixed(2);
+  $("bud-title").textContent=g?`Listening & Apify budget · ${g}`:"Listening & Apify budget · Shared";
+  $("bud-used").textContent=fmtInt(used);$("bud-of").textContent=`posts collected this month${g?" for "+g:" for the shared list"} · no fixed limit per brand`;
   $("bud-month").textContent=ADM?ADM.usage.month:(pub?pub.month:"");
-  $("bud-bar").style.width=Math.min(100,limit?used/limit*100:0)+"%";$("bud-bar").style.background=used>=limit?"var(--neg)":used>=limit*.8?"var(--c4)":"var(--accent)";
-  const dl=daysLeftInMonth();const allow=Math.max(0,Math.floor((limit-used)/dl));
-  $("bud-note").textContent=`${fmtInt(Math.max(0,limit-used))} left for ${dl} day${dl>1?"s":""}, so about ${fmtInt(allow)} posts per day. Apify charges for every result an actor returns, including older posts that are then dropped, and each run is capped at the day's allowance.`;
-  $("bud-runs").innerHTML=runs.length?tbl([["Date"],["Allowance","r"],["Results by platform"]],runs.slice().reverse().map(r=>[r.date+(r.time?" "+r.time:""),r.allowance,r.note?esc(r.note):Object.entries(r.jobs||{}).map(([k,v])=>`${esc(k)}${v.token?` <span class="hint">(${{meta:"FB & IG",x_linkedin:"X & LinkedIn",other:"other",default:"default"}[v.token]||esc(v.token)} token)</span>`:""}: ${v.error?`<span class="neg-c" title="${esc(v.error)}">failed</span>`:v.skipped?esc(v.skipped):`${v.billed} billed, ${v.kept_today} kept`}`).join(" · ")||"no accounts set"])):`<p class="hint" style="margin:0">No daily runs yet this month.</p>`;
-  $("bud-admin").hidden=!ADM;if(ADM&&document.activeElement!==$("bud-limit"))$("bud-limit").value=limit;
-  if(ADM){$("bud-note").textContent+=` The server allows at most ${fmtInt(ADM.max_monthly)} posts a month, and each Apify run is also capped in dollars.`+(ADM.next_manual_run_in?` Next manual run possible in ${Math.ceil(ADM.next_manual_run_in/60)} min.`:"");}
+  const B=Object.entries(bud);const tot=B.reduce((a,[,b])=>a+(+b.limit||0),0),spent=B.reduce((a,[,b])=>a+(+b.used||0),0);
+  $("bud-bar").style.width=Math.min(100,tot?spent/tot*100:0)+"%";$("bud-bar").style.background=tot&&spent>=tot*.95?"var(--neg)":tot&&spent>=tot*.8?"var(--c4)":"var(--accent)";
+  $("bud-all").innerHTML=(B.length?tbl([["Apify account"],["Used","r"],["Monthly limit","r"],["Listening today","r"],["",""]],B.map(([k,b])=>[KG[k]||esc(k),usd(b.used),usd(b.limit),`${usd(b.day_usd)} <span class="hint">· ${b.jobs} job${b.jobs>1?"s":""}, ${b.days_left} day${b.days_left>1?"s":""} left</span>`,
+      `<div style="width:110px;height:6px;border-radius:3px;background:var(--sunk);overflow:hidden"><div style="height:100%;width:${Math.min(100,b.limit?b.used/b.limit*100:0)}%;background:${b.used>=b.limit*.95?"var(--neg)":b.used>=b.limit*.8?"var(--c4)":"var(--accent)"}"></div></div>`])):"")
+    +(ADM&&Object.keys(bsrc).length?tbl([["Sources for"],["Posts this month","r"]],[""].concat(Object.keys(bsrc).sort()).map(n=>[n?esc(n):"Shared (all alerts)",fmtInt(usedOf(n))])):"");
+  $("bud-note").textContent=`Every brand collects as many posts as the Apify budget allows: each day gets the credit left in the Apify billing cycle (after keeping ${res??25}% for brand data: own posts, the daily X run and follower counts), split evenly between all listening jobs on those keys. Credit a day doesn't use carries over to the next days. Apify charges per result, and each run is capped in results and dollars.`+(B.length?"":" The budget appears here after the next daily run.");
+  $("bud-runs").innerHTML=runs.length?tbl([["Date"],["Max results","r"],["Results by platform"]],runs.slice().reverse().map(r=>[r.date+(r.time?" "+r.time:""),fmtInt(r.allowance),r.note?esc(r.note):Object.entries(r.jobs||{}).map(([k,v])=>`${esc(k)}${v.token?` <span class="hint">(${{meta:"FB & IG",x_linkedin:"X & LinkedIn",other:"other",default:"default"}[v.token]||esc(v.token)} token)</span>`:""}: ${v.error?`<span class="neg-c" title="${esc(v.error)}">failed</span>`:v.skipped?esc(v.skipped):`${v.billed} billed, ${v.kept_today} kept${v.usd!=null?` ($${(+v.usd).toFixed(2)})`:""}`}`).join(" · ")||"no accounts set"])):`<p class="hint" style="margin:0">No daily runs yet this month.</p>`;
+  $("bud-admin").hidden=!ADM;if(ADM){$("bud-limit-l").textContent="Keep for brand data (%)";if(document.activeElement!==$("bud-limit"))$("bud-limit").value=res;}
+  if(ADM&&ADM.next_manual_run_in)$("bud-note").textContent+=` Next manual run possible in ${Math.ceil(ADM.next_manual_run_in/60)} min.`;
 }
 function renderSources(){
   const on=!!ADM;$("src-connect").hidden=!!(ADM&&ADM.public);$("src-badge").textContent=on?"Connected":"Not connected";$("adm-forget").hidden=!on;$("adm-connect").hidden=on;$("adm-key").hidden=on;
@@ -1703,7 +1704,7 @@ function renderSources(){
   if(SRC_AUTO!==CURB){SRC_AUTO=CURB;const cn=curBrandName();if(cn&&bnames.includes(cn)&&SRC_BRAND!==cn){SRC_BRAND=cn;acctDraft=null;}}
   if(SRC_BRAND&&!bnames.includes(SRC_BRAND))SRC_BRAND="";
   $("src-brand").innerHTML=`<option value="">Shared (all alerts)</option>`+bnames.map(n=>{const c=bsrc[n]?Object.values(bsrc[n].accounts||{}).reduce((a,l)=>a+l.length,0):0;return `<option value="${esc(n)}" ${n===SRC_BRAND?"selected":""}>${esc(n)}${c?` (${c} account${c>1?"s":""})`:""}</option>`;}).join("");
-  $("src-brand-hint").textContent=SRC_BRAND?`Posts from these accounts appear only in alerts with the brand "${SRC_BRAND}". Actors, news, tokens and the monthly limit below are shared by all brands.`:"Posts from shared accounts appear in every alert that includes brand profiles. Pick a brand to give it its own accounts and search terms.";
+  $("src-brand-hint").textContent=SRC_BRAND?`Posts from these accounts appear only in alerts with the brand "${SRC_BRAND}". Actors, news, tokens and the Apify budget below are shared by all brands.`:"Posts from shared accounts appear in every alert that includes brand profiles. Pick a brand to give it its own accounts and search terms.";
   if(!acctDraft){const own=SRC_BRAND?(bsrc[SRC_BRAND]||{}):st;acctDraft=JSON.parse(JSON.stringify({accounts:own.accounts||{},actors:st.actors,keyword_search:st.keyword_search,search_terms:own.search_terms||[],include_mentions:st.include_mentions!==false,news:st.news||{google_news:true,bing_news:true}}));}
   const ns=(LIVE&&LIVE.sources)||{};
   $("news-form").innerHTML=[["google_news","Google News (English, Malayalam, Hindi)"],["bing_news","Bing News (India)"]].map(([k,n])=>`<label><input type="checkbox" id="news-${k}" ${acctDraft.news[k]!==false?"checked":""}> <span class="src" style="background:var(--c2)">N</span> ${n}</label>`).join("");
@@ -1764,7 +1765,7 @@ async function saveSources(){
   {const i=$("kw-terms").querySelector("input");if(i&&i.value.trim()){i.value.split(",").map(x=>x.trim()).filter(Boolean).forEach(v=>{if(!acctDraft.search_terms.includes(v))acctDraft.search_terms.push(v);});i.value="";}}
   const lim=parseInt($("bud-limit").value,10);const rt=$("run-time").value;if(/^\d\d:\d\d$/.test(rt))acctDraft.run_after=rt;
   $("src-msg").textContent="Saving…";
-  try{ADM=await adm("/settings",{method:"PUT",body:JSON.stringify(Object.assign({},acctDraft,isNaN(lim)?{}:{monthly_limit:lim},SRC_BRAND?{brand:SRC_BRAND}:{}))});acctDraft=null;$("src-msg").textContent="Saved. The next daily run uses these settings.";renderSources();}
+  try{ADM=await adm("/settings",{method:"PUT",body:JSON.stringify(Object.assign({},acctDraft,isNaN(lim)?{}:{apify_reserve_pct:lim},SRC_BRAND?{brand:SRC_BRAND}:{}))});acctDraft=null;$("src-msg").textContent="Saved. The next daily run uses these settings.";renderSources();}
   catch(e){$("src-msg").textContent=e.message;}
 }
 function pollRun(){clearInterval(runPoll);$("run-log").hidden=false;$("run-now").disabled=true;
@@ -1782,7 +1783,7 @@ $("key-save").onclick=async()=>{const b={};const F=[["key-apify","apify_token"],
   if($("key-add").checked)b.mode="add";
   try{ADM=await adm("/keys",{method:"POST",body:JSON.stringify(b)});F.forEach(([id])=>$(id).value="");$("key-msg").textContent="Saved on the server.";renderSources();}catch(e){$("key-msg").textContent=e.message;}};
 $("run-now").onclick=async()=>{
-  if(!runArm){runArm=true;const dl=daysLeftInMonth();$("run-now").textContent=`Run now (posts since the last run): uses up to ${fmtInt(Math.floor((ADM.settings.monthly_limit-ADM.usage.used)/dl))} posts. Click again`;setTimeout(()=>{runArm=false;$("run-now").textContent="Run today's collection now";},6000);return;}
+  if(!runArm){runArm=true;$("run-now").textContent=`Run now (posts since the last run, within today's Apify budget). Click again`;setTimeout(()=>{runArm=false;$("run-now").textContent="Run today's collection now";},6000);return;}
   runArm=false;$("run-now").textContent="Run today's collection now";
   try{await adm("/run",{method:"POST"});pollRun();}catch(e){$("bud-note").textContent=e.message;}};
 

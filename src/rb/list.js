@@ -190,7 +190,7 @@ async function renderStep1(root) {
       const b2 = SMA.brands.find(x => x.id === NEWR.brand);
       let doc;
       if (NEWR.tpl.startsWith("s:")) { doc = await fetchDoc(NEWR.tpl.slice(2)); delete doc.id; doc.kind = "report"; doc.template_for = ""; doc.brand = NEWR.brand; doc.pages.forEach(p => p.elements.forEach(e => e.id = uid())); }
-      else { doc = newDoc({ brand: NEWR.brand, orientation: NEWR.orient }); if (isPaidList()) doc.type = "paid"; if (NEWR.tpl.startsWith("b:")) applyBuiltin(doc, NEWR.tpl.slice(2)); }
+      else { doc = newDoc({ brand: NEWR.brand, orientation: NEWR.orient }); if (isPaidList()) doc.type = "paid"; if (NEWR.tpl.startsWith("b:")) { if (b2) { try { await grpLoad(b2, false); } catch (e) {} } applyBuiltin(doc, NEWR.tpl.slice(2)); } }
       if (isPaidList()) doc.type = "paid";
       doc.client = NEWR.client || (b2 ? b2.name : ""); doc.compare = NEWR.compare;
       if (!NEWR.tpl.startsWith("s:")) applyBrandStyle(doc, await brandStyle(NEWR.brand, true));   // the brand's own header and footer (saved templates keep theirs)

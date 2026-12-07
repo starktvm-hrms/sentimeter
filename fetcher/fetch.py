@@ -13,7 +13,7 @@ Sources (each skipped cleanly when disabled or missing a key):
 
 Usage: fetch.py [--config fetcher/config.json] [--out public/data/mentions.json] [--only google_news,reddit] [--force]
 """
-import argparse, calendar, email.utils, fcntl, hashlib, html, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
+import argparse, calendar, email.utils, fcntl, hashlib, html, json, math, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 
@@ -594,6 +594,39 @@ def test_keys(env=None):
     return out
 
 
+LISTEN_DEFAULT_COST = 0.0005   # USD per result before a real run has measured the actor
+LISTEN_MAX_PER_RUN = 3000      # results per actor run (one job of one brand per day)
+LISTEN_FALLBACK_PER_JOB = 200  # results per job when the Apify limits can't be read
+
+
+def apify_budget(group, env=None):
+    """This billing cycle's Apify credit behind a key group, summed over distinct accounts (two keys of one account count once).
+    {"limit", "used", "days_left", "accounts"} in USD, or None when no key's limits can be read. Free: no actor runs."""
+    L = key_lists(env)
+    toks = L.get(group) or L.get("default") or []
+    seen, lim, used, days = set(), 0.0, 0.0, None
+    for t in toks:
+        try:
+            me = (apify_call("/users/me", t, timeout=20) or {}).get("data") or {}
+            uid = me.get("id") or me.get("username") or key_fp(t)
+            if uid in seen:
+                continue
+            d = (apify_call("/users/me/limits", t, timeout=20) or {}).get("data") or {}
+            cap, cur = (d.get("limits") or {}).get("maxMonthlyUsageUsd"), (d.get("current") or {}).get("monthlyUsageUsd")
+            if cap is None or cur is None:
+                continue
+            seen.add(uid)
+            lim += float(cap)
+            used += float(cur)
+            end = parse_date(((d.get("monthlyUsageCycle") or {}).get("endAt")) or "")
+            if end:
+                dl = max(1, math.ceil((end - NOW).total_seconds() / 86400))
+                days = dl if days is None else min(days, dl)
+        except Exception as e:
+            log(f"apify budget {key_mask(t)}: {e}")
+    return {"limit": round(lim, 2), "used": round(used, 2), "days_left": days, "accounts": len(seen)} if seen else None
+
+
 def with_keys(group, fn, env=None, label=""):
     """Run fn(token) with this fetch's key; when Apify refuses a key, try the next one. Returns (result, token used)."""
     order = key_order(group, env)
@@ -658,9 +691,14 @@ def apify_error(e, path=""):
     return reason + (". " + hint if hint else "")
 
 
-def apify_run_capped(actor, payload, token, max_items):
-    """Start an actor run that Apify itself caps at max_items results, wait, return (items, billed_count)."""
-    q = urllib.parse.urlencode({"maxItems": max_items, "maxTotalChargeUsd": os.environ.get("SENTIMETER_MAX_USD_PER_RUN", "1"), "waitForFinish": 60})
+LAST_RUN = {}   # cost of the latest actor run: {"usd": ...}
+
+
+def apify_run_capped(actor, payload, token, max_items, max_usd=None):
+    """Start an actor run that Apify itself caps at max_items results (and max_usd dollars), wait, return (items, billed_count)."""
+    LAST_RUN.clear()
+    cap_usd = max_usd if max_usd is not None else float(os.environ.get("SENTIMETER_MAX_USD_PER_RUN", "1"))
+    q = urllib.parse.urlencode({"maxItems": max_items, "maxTotalChargeUsd": f"{max(0.05, cap_usd):.2f}", "waitForFinish": 60})
     run = apify_call(f"/acts/{urllib.parse.quote(actor, safe='~')}/runs?{q}", token, data=payload, timeout=90)["data"]
     t0 = time.time()
     while run["status"] in ("READY", "RUNNING") and time.time() - t0 < 900:
@@ -674,6 +712,18 @@ def apify_run_capped(actor, payload, token, max_items):
         billed = len(items)
     if run["status"] not in ("SUCCEEDED", "TIMED-OUT"):
         log(f"apify {actor} run ended {run['status']}")
+    try:   # what the run cost: the actor's price (per result or per event), else the platform usage
+        pi = run.get("pricingInfo") or {}
+        model = pi.get("pricingModel") or ""
+        if model == "PRICE_PER_DATASET_ITEM" and pi.get("pricePerUnitUsd") is not None:
+            LAST_RUN["usd"] = float(pi["pricePerUnitUsd"]) * billed
+        elif model == "PAY_PER_EVENT":
+            ev = ((pi.get("pricingPerEvent") or {}).get("actorChargeEvents")) or {}
+            LAST_RUN["usd"] = sum(float((ev.get(k) or {}).get("eventPriceUsd") or 0) * int(c or 0) for k, c in (run.get("chargedEventCounts") or {}).items())
+        else:
+            LAST_RUN["usd"] = float(run.get("usageTotalUsd") or 0)
+    except Exception:
+        pass
     return items if isinstance(items, list) else [], billed
 
 
@@ -854,7 +904,9 @@ def alert_keywords_by_brand():
 
 
 def src_social(cfg, kws, force=False):
-    """Daily run. Each brand (and the shared list) has its own monthly limit and is collected separately."""
+    """Daily run. Each brand (and the shared list) is collected separately, as many posts as the Apify budget allows:
+    this cycle's credit, less a reserve kept for brand data (own posts, X daily, follower counts), spread evenly over the
+    days left and over every listening job that uses those keys."""
     st = load_settings()
     now_l = local_now(st.get("timezone", "Asia/Kolkata"))
     today = now_l.strftime("%Y-%m-%d")
@@ -874,7 +926,7 @@ def src_social(cfg, kws, force=False):
         mu["brands"] = {"": {"posts": mu.get("posts", 0)}}
     days_in_month = calendar.monthrange(now_l.year, now_l.month)[1]
     days_left = days_in_month - now_l.day + 1
-    ceiling = int(os.environ.get("SENTIMETER_MAX_MONTHLY") or 5000)
+    reserve = max(0, min(90, int(st.get("apify_reserve_pct", 25)))) / 100
     actors = st["actors"]
     kw_by_brand = alert_keywords_by_brand()
     handle = lambda a: a.rstrip("/").rsplit("/", 1)[-1].lstrip("@")
@@ -886,17 +938,16 @@ def src_social(cfg, kws, force=False):
     for low, (bname, h) in sorted(bxh.items()):   # brands with an X handle in Settings but no Sources list of their own
         if low not in have:
             groups.append((bname, {}, [], int(st.get("monthly_limit", 5000))))
+    plans = []
     for gname, gacc, gterms, glimit in groups:
         label = gname or "Shared"
         bu = mu["brands"].setdefault(gname, {"posts": 0})
-        remaining = max(0, min(glimit, ceiling) - bu["posts"])
-        allowance = remaining // days_left if days_left else 0
         accounts = {p: [a.strip() for a in gacc.get(p, []) if a.strip()] for p in PLATFORMS}
         auto_x = (bxh.get(gname.strip().lower()) or (None, None))[1] if gname else None
         if auto_x and auto_x.lower() not in {handle(a).lower() for a in accounts["x"]}:
             accounts["x"].append(auto_x)   # the brand's X handle from its Settings counts for listening too
         terms = [s.strip() for s in gterms if s.strip()] or [k for k in kw_by_brand.get(gname.lower(), []) if k.strip()][:10]
-        run_log = {"date": today, "time": now_l.strftime("%H:%M"), "group": label, "allowance": allowance, "limit": min(glimit, ceiling), "jobs": {}}
+        run_log = {"date": today, "time": now_l.strftime("%H:%M"), "group": label, "allowance": 0, "jobs": {}}
         yt_free = accounts["youtube"] and actors.get("youtube") == "youtube-data-api"
         if yt_free:  # YouTube through the free API does not use the Apify budget
             key = os.environ.get("YOUTUBE_API_KEY")
@@ -931,21 +982,45 @@ def src_social(cfg, kws, force=False):
             mu["runs"] = (mu["runs"] + [run_log])[-120:]
             continue
         no_token_everywhere = False
-        if allowance < 1:
-            log(f"social [{label}] skipped: monthly limit reached ({bu['posts']}/{min(glimit, ceiling)})")
-            run_log["note"] = "monthly limit reached"
-            mu["runs"] = (mu["runs"] + [run_log])[-120:]
-            continue
-        share = max(1, allowance // len(jobs))
-        left = allowance
+        plans.append((gname, label, bu, accounts, terms, jobs, mention_terms, mention_only, run_log))
+
+    # today's spend per key group: (credit - reserve - used) / days left, shared by every job on those keys
+    njobs = {}
+    for pl in plans:
+        for p in pl[5]:
+            tg = token_for(p)[1]
+            njobs[tg] = njobs.get(tg, 0) + 1
+    budgets, per_job_usd = {}, {}
+    for tg, n in njobs.items():
+        B = apify_budget(tg)
+        budgets[tg] = B
+        if B:
+            dl = B["days_left"] or days_left
+            day = max(0.0, B["limit"] * (1 - reserve) - B["used"]) / max(1, dl)
+            per_job_usd[tg] = day / n
+            mu.setdefault("budget", {})[tg] = {**B, "days_left": dl, "reserve_pct": round(reserve * 100), "day_usd": round(day, 3), "jobs": n, "at": iso(NOW)}
+            log(f"social budget [{tg}]: ${B['used']:.2f} of ${B['limit']:.2f} used, {round(reserve * 100)}% kept for brand data, ${day:.2f} for {n} job(s) today")
+        else:
+            per_job_usd[tg] = None
+            log(f"social budget [{tg}]: Apify limits unreadable; {LISTEN_FALLBACK_PER_JOB} results per job")
+    costs = usage.setdefault("cost_per_result", {})
+
+    for gname, label, bu, accounts, terms, jobs, mention_terms, mention_only, run_log in plans:
         for p in jobs:
-            if left < 1:
-                run_log["jobs"][p] = {"skipped": "daily allowance used"}
-                continue
-            total = min(share, left)
+            actor = actors.get(p) or DEFAULT_ACTORS[p]
+            tg0 = token_for(p)[1]
+            usd = per_job_usd.get(tg0)
+            cpr = float(costs.get(actor) or LISTEN_DEFAULT_COST)
+            if usd is None:
+                total, cap_usd = LISTEN_FALLBACK_PER_JOB, None
+            else:
+                total, cap_usd = min(LISTEN_MAX_PER_RUN, int(usd / cpr)), usd * 1.15
+                if total < 20:
+                    run_log["jobs"][p] = {"skipped": "Apify budget for this month used (the reserve is kept for brand data)"}
+                    continue
+            run_log["allowance"] += total
             n = len(accounts.get(p) or [1])
             per = max(1, total // n)
-            actor = actors.get(p) or DEFAULT_ACTORS[p]
             token, tgroup = token_for(p)
             if not token:
                 run_log["jobs"][p] = {"skipped": "no Apify token for this platform"}
@@ -954,13 +1029,15 @@ def src_social(cfg, kws, force=False):
                 base_terms = [] if (p == "x_search" and mention_only) else terms
                 jt = base_terms + [m for m in mention_terms.get(p, []) if m.lower() not in {x.lower() for x in base_terms}]
                 payload = platform_input(p, accounts.get(p, []), jt, per, total, since, actor)
-                (items, billed), used = with_keys(tgroup, lambda t: apify_run_capped(actor, payload, t, total), label=f"{label} {p}")
+                (items, billed), used = with_keys(tgroup, lambda t: apify_run_capped(actor, payload, t, total, cap_usd), label=f"{label} {p}")
+                spent = LAST_RUN.get("usd")
+                if spent and billed >= 10:   # learn the actor's real price per result
+                    costs[actor] = round((float(costs.get(actor) or spent / billed) + spent / billed) / 2, 6)
                 tgroup = f"{tgroup} key {key_mask(used)}"
             except Exception as e:
                 log(f"social [{label}] {p} failed:", e)
                 run_log["jobs"][p] = {"error": str(e)[:200], "token": tgroup}
                 continue
-            left -= billed
             bu["posts"] += billed
             mu["posts"] += billed
             kept = 0
@@ -980,7 +1057,7 @@ def src_social(cfg, kws, force=False):
                 if m["date"] >= iso(day_start):
                     out.append(m)
                     kept += 1
-            run_log["jobs"][p] = {"actor": actor, "billed": billed, "kept_today": kept, "token": tgroup}
+            run_log["jobs"][p] = {"actor": actor, "billed": billed, "kept_today": kept, "token": tgroup, "max": total, "usd": round(spent, 3) if spent else None}
             log(f"social [{label}] {p} ({tgroup} token): {billed} results billed, {kept} since {iso(day_start)}")
         mu["runs"] = (mu["runs"] + [run_log])[-120:]
     seen = {}
@@ -1126,7 +1203,7 @@ def main():
         u = load_usage()
         st = load_settings()
         month = local_now(st.get("timezone", "Asia/Kolkata")).strftime("%Y-%m")
-        social = {"month": month, "used": u.get("months", {}).get(month, {}).get("posts", 0), "limit": min(int(st.get("monthly_limit", 5000)), int(os.environ.get("SENTIMETER_MAX_MONTHLY") or 5000)),
+        social = {"month": month, "used": u.get("months", {}).get(month, {}).get("posts", 0), "budget": u.get("months", {}).get(month, {}).get("budget") or {},
                   "last_daily_run": u.get("last_daily_run"), "last_run": (u.get("months", {}).get(month, {}).get("runs") or [None])[-1]}
         json.dump({"updated": iso(NOW), "keywords": kws, "sources": status, "social": social, "mentions": ms}, f, ensure_ascii=False, separators=(",", ":"))
     os.replace(tmp, a.out)
