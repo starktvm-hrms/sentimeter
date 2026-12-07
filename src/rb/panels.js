@@ -154,7 +154,7 @@ function widgetPanel(e) {
     cmetric: F("Compare by", inSel(ck("cmetric"), CPM, c.cmetric)),
     cstyle: F("Show as", inSel(ck("cstyle"), [["bars", "Bar chart"], ["table", "Table"]], c.cstyle)),
     fnet: F("Network", inSel(ck("net"), FOLLOW_NETS, FOLLOW_NETS.some(x => x[0] === c.net) ? c.net : "facebook")),
-    fmonths: F("Months", inSel(ck("months"), [2, 3, 4, 6, 12].map(m => [m, m === 2 ? "2 (this month's change)" : m + " months"]), String(c.months || 2)), "Followers on the 1st of each month, up to the end of the report's month (today for the current month)."),
+    fmonths: F("Months", inSel(ck("months"), [2, 3, 4, 6, 12].map(m => [m, m === 2 ? "Reporting month vs previous month" : m + " months"]), String(c.months || 2)), "Followers at the end of each month, up to the report's month (to date for the current month)."),
     flayout: F("Show", inSel(ck("flayout"), [["side", "Sentence and bars"], ["chart", "Bars only"], ["text", "Sentence only"]], c.flayout || "side")),
     fcolor: F("Bar colour", inCol(ck("fcolor"), c.fcolor), "Empty = the report's accent colour"),
     fzero: inChk(ck("fzero"), c.fzero, "Start bars at zero (otherwise small changes are made visible)"),

@@ -2508,6 +2508,7 @@ function mrModel(b,Pin){
   if(rc.sections.handles&&hItems.length)slides.push({type:"handles",items:hItems});
   if(rc.sections.pages!==false){const nets=PAGE_NETS.map(x=>x[0]).filter(k=>pageProfile(b,k));for(let i=0;i<nets.length;i+=2)slides.push({type:"pages",nets:nets.slice(i,i+2),page:i/2+1,pages:Math.ceil(nets.length/2)});}
   slides.push({type:"dash",cards,period},{type:"table",rows:plats});
+  if(rc.sections.follow!==false){const end=P.allDays[P.allDays.length-1];FOLLOW_NETS.map(x=>x[0]).filter(k=>plats.some(p=>p.key===k)).forEach(k=>{const F=followCmp(b,k,end,2);if(F.pct!=null)slides.push({type:"follow",F});});}
   const postSlides=(title,list,kind)=>{const rk=rankOf(list);const sh=srt(list);const n=Math.max(1,Math.ceil(sh.length/2));
     for(let i=0;i<n;i++)slides.push({type:"posts",title,kind,cards:sh.slice(i*2,i*2+2).map(g=>({g,rank:rk(g)})),page:i+1,pages:n,empty:!sh.length});};
   plats.filter(p=>p.key==="facebook"||p.key==="instagram").forEach(p=>slides.push({type:"plat",p}));
@@ -2678,6 +2679,7 @@ function slExtraHTML(b,M,s){
     ${Object.keys(s.by).length?`<div class="sl-pubby">${Object.entries(s.by).map(([k,o])=>`<span>${slChip(k)} ${MRP[k].n}: ${o.ok} posted${o.fail?`, ${o.fail} failed`:""}</span>`).join("")}</div>`:""}
     ${s.rows.length?`<table class="sl-pubt"><thead><tr><th>Date</th><th>Post</th><th>Platforms</th></tr></thead><tbody>${s.rows.map(r=>`<tr><td>${pubDay(r.when)}</td><td>${esc(r.text.slice(0,110)||"(No caption)")}</td><td>${r.plats.map(p=>`<span class="sl-pp ${p.pending?"pend":p.ok?"ok":"bad"}">${slChip(p.k)}${p.pending?"⏱":p.ok?"✓":"✗"}</span>`).join("")}</td></tr>`).join("")}</tbody></table>`
       :`<div class="sl-empty" style="height:auto;margin-top:8cqw">No posts were published or scheduled through Sentimeter in this ${M.P.word}.</div>`}</div></section>`;
+  if(s.type==="follow")return `<section class="sl">${slHead("03 / Channel analysis",(MRP[s.F.net]||{n:s.F.net}).n+" - Growth percentage")}<div class="sl-body">${followCmpHTML(s.F,{w:914,h:418,u:v=>(v/10).toFixed(2)+"cqw",color:"#3BB7A9",layout:"side"})}</div></section>`;
   if(s.type==="pages")return `<section class="sl">${slHead("01 / Channels","Brand pages"+(s.pages>1?` (${s.page}/${s.pages})`:"")+" - "+b.name)}<div class="sl-body"><div style="display:flex;gap:2cqw;justify-content:center;align-items:center;height:100%">
     ${s.nets.map(k=>`<div style="width:44.7cqw">${pageCardHTML(b,{net:k},447,418,{u:v=>(v/10).toFixed(2)+"cqw",accent:"#5bb542"})}</div>`).join("")}</div></div></section>`;
   if(s.type==="handles")return `<section class="sl">${slHead("01 / Channels","Management of SM Channels")}<div class="sl-body"><div style="display:flex;flex-wrap:wrap;gap:2.2cqw;justify-content:center;align-content:center;height:100%;padding:0 6cqw">
@@ -2797,6 +2799,17 @@ async function mrPPTExtra(pptx,s,sd,M,head,chip,imgs){
       s.addTable(rows,{x:.43,y:2.18,w:9.14,colW:[.8,5.14,3.2],rowH:.3,fontFace:F,margin:.04});}
     else s.addText(`No posts were published or scheduled through Sentimeter in this ${M.P.word}.`,{x:.43,y:2.8,w:9.14,h:.4,fontFace:F,fontSize:11,color:C.mut,align:"center"});
     return true;}
+  if(sd.type==="follow"){const Fo=sd.F,Wd=followCmpWords(Fo);head(s,"03 / Channel analysis",(MRP[Fo.net]||{n:Fo.net}).n+" - Growth percentage");
+    const T=[{text:Wd[0],options:{color:"17132B"}}];if(Wd[1])T.push({text:Wd[1],options:{color:Fo.pct>=0?"16A34A":"DC2626"}},{text:Wd[2],options:{color:"17132B"}},{text:Wd[3],options:{color:"3BB7A9",bold:true,fontSize:24}});
+    s.addText(T,{x:.5,y:1.3,w:4.1,h:3.4,fontFace:F,fontSize:15,valign:"middle",margin:0,lineSpacingMultiple:1.5});
+    const pts=Fo.pts,vs=pts.map(p=>p.v).filter(v=>v!=null),mx=Math.max(...vs),mn=Math.min(...vs),base=mx===mn?0:Math.max(0,mn-(mx-mn)*2.5);
+    const x0=5,cw=4.5,yb=4.75,top=1.75,n=pts.length,slot=cw/n,bw=Math.min(1.2,slot*.6);
+    s.addShape(pptx.shapes.LINE,{x:x0,y:yb,w:cw,h:0,line:{color:"8A879C",width:1.25}});
+    pts.forEach((p,i)=>{const cx=x0+slot*i+slot/2,hh=p.v==null?0:Math.max(.06,(p.v-base)/((mx-base)||1)*(yb-top-.45));
+      if(hh)s.addShape(pptx.shapes.ROUNDED_RECTANGLE,{x:cx-bw/2,y:yb-hh,w:bw,h:hh+.12,rectRadius:.12,fill:{color:"3BB7A9"},line:{color:"3BB7A9",width:0}});
+      if(hh)s.addShape(pptx.shapes.RECTANGLE,{x:cx-bw/2,y:yb,w:bw,h:.14,fill:{color:"FFFFFF"},line:{color:"FFFFFF",width:0}});
+      s.addText(p.v==null?"–":Math.round(p.v).toLocaleString("en-US"),{x:cx-1,y:yb-hh-.45,w:2,h:.35,fontFace:F,fontSize:16,bold:true,color:"111111",align:"center",margin:0});
+      s.addText(p.label,{x:cx-1.1,y:yb+.1,w:2.2,h:.3,fontFace:F,fontSize:10.5,color:"333333",align:"center",margin:0});});}
   if(sd.type==="pages"){head(s,"01 / Channels","Brand pages"+(sd.pages>1?` (${sd.page}/${sd.pages})`:"")+" - "+b.name);const n=sd.nets.length,w=4.47,gap=.2,x0=5-(n*w+(n-1)*gap)/2;
     sd.nets.forEach((k,i)=>{const p=Object.assign({name:b.name},pageProfile(b,k)||{}),x=x0+i*(w+gap),im=imgs["pg|"+k]||{},ig=k==="instagram",N=v=>v==null?"–":compact(v);
       const h=ig?2.1:Math.min(4.1,Math.min(w/({youtube:6.2,x:3,linkedin:4}[k]||2.63),1.85)+1.05*.6+1.55),y0=1.05+(4.2-h)/2;
@@ -3035,7 +3048,7 @@ function mrAllPosts(b,M){const img=p=>p.thumb?thumbUrl(b.id,p.thumb):p.pic;
 function mrAllSlides(b,M,mode){if(!mode||mode==="off")return [];const all=mrAllPosts(b,M);if(!all.length)return [];
   const per=mode==="table"?12:8,pages=Math.ceil(all.length/per);
   return Array.from({length:pages},(_,i)=>({type:"allposts",mode,items:all.slice(i*per,i*per+per),from:i*per,total:all.length,page:i+1,pages}));}
-function grpModel(g,bs){const SOCIAL=["cover","handles","pages","dash","table","plat","xtab","posts"];const mode=SMA.grpAll||"cards";
+function grpModel(g,bs){const SOCIAL=["cover","handles","pages","dash","table","follow","plat","xtab","posts"];const mode=SMA.grpAll||"cards";
   const parts=bs.map(b=>{const M=mrModel(b);return {b,M:{...M,slides:M.slides.filter(x=>SOCIAL.includes(x.type)).concat(mrAllSlides(b,M,mode),paidSlides(b,M.P,SMA.grpPaid!=="off"),mrPubSlides(b,M.P))}};});
   const P=parts[0].M.P,toDate=parts.some(x=>x.M.toDate);
   const file=`${g.name} - Social Media ${P.kind==="week"?"Weekly Report":P.kind==="quarter"?"Quarterly Report":"Report"} - ${P.label}`.replace(/[–—]/g,"-").replace(/[\\/:*?"<>|]+/g," ").replace(/\s+/g," ").trim();
@@ -3290,6 +3303,41 @@ function followersAt(b, net, day) {
     return null;
   });
   return vals.length && vals.every(v => v != null) ? vals.reduce((a, v) => a + v, 0) : null;
+}
+/* Monthly follower comparison: followers at the end of the reporting month vs the months before (the current month: to date) */
+function followCmp(b, net, end, n) {
+  const today = localDay(new Date()), [ey, em] = end.split("-").map(Number), pts = [];
+  for (let i = n - 1; i >= 0; i--) {
+    const last = new Date(Date.UTC(ey, em - i, 0)).toISOString().slice(0, 10), mo = new Date(Date.UTC(ey, em - 1 - i, 1)), cur = last >= today, day = cur ? today : last;
+    pts.push({ day, cur, label: mo.toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" }) + (cur ? " (to date)" : ""), v: followersAt(b, net, day) });
+  }
+  const a = pts.find(p => p.v != null), z = pts.slice().reverse().find(p => p.v != null);
+  return { net, pts, a, z, pct: a && z && a !== z && a.v ? (z.v - a.v) / a.v * 100 : null, has: pts.some(p => p.v != null) };
+}
+const ordDate = d => { const x = +d.slice(8), s = x % 10 === 1 && x !== 11 ? "st" : x % 10 === 2 && x !== 12 ? "nd" : x % 10 === 3 && x !== 13 ? "rd" : "th";
+  return x + s + " " + new Date(d + "T00:00:00Z").toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" }); };
+function followCmpWords(F) {   // [before, word, after, pct text] of the sentence
+  const nl = (FOLLOW_NETS.find(x => x[0] === F.net) || [0, F.net])[1], who = F.net === "youtube" ? "subscribers" : "followers";
+  const head = `From ${ordDate(F.a.day)} to ${ordDate(F.z.day)}, the number of ${nl} ${who} `;
+  if (Math.abs(F.pct) < .005) return [head + "stayed the same", "", "", ""];
+  return [head + `showed ${Math.abs(F.pct) < 1 ? "a slight" : "an"} `, F.pct >= 0 ? "increase" : "decrease", " of ", Math.abs(F.pct).toFixed(2) + "%"];
+}
+/* o: {w, h} design size, u (design px -> CSS length), color, layout side|chart|text, zero */
+function followCmpHTML(F, o) {
+  const U = o.u || (v => Math.round(v) + "px"), w = o.w, h = o.h, col = o.color || "#6739F5";
+  const vs = F.pts.map(p => p.v).filter(v => v != null), mx = Math.max(...vs), mn = Math.min(...vs), base = o.zero || mx === mn ? 0 : Math.max(0, mn - (mx - mn) * 2.5);
+  const s = Math.max(.5, Math.min(2, Math.min(w / 698, h / 360))), px = v => U(v * s);
+  const W = F.pct == null ? null : followCmpWords(F);
+  const text = !W ? `<div style="font-size:${px(16)};color:#6B726D">Not enough follower history to compare these months yet.</div>`
+    : `<div style="font-size:${px(19)};line-height:1.9;color:#17132B">${esc(W[0])}${W[1] ? `<span style="color:${F.pct >= 0 ? "#16A34A" : "#DC2626"}">${W[1]}</span>${W[2]}<b style="font-size:${px(30)};color:${col};font-weight:800">${W[3]}</b>` : ""}</div>`;
+  const cw = o.layout === "chart" ? w : (w - 24 * s) / 2, chartH = h - 8, barArea = chartH - 56 * s, bw = Math.min(120 * s, cw / F.pts.length * .62);
+  const chart = `<div style="height:${U(chartH)};display:flex;flex-direction:column;justify-content:flex-end"><div style="display:flex;align-items:flex-end;justify-content:space-around;height:${U(barArea)};border-bottom:1.5px solid #8A879C">
+    ${F.pts.map(p => { const hh = p.v == null ? 0 : Math.max(6, (p.v - base) / ((mx - base) || 1) * (barArea - 44 * s));
+      return `<div style="display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%"><b style="font-size:${px(21)};font-weight:800;margin-bottom:${px(10)};color:#111">${p.v == null ? "–" : Math.round(p.v).toLocaleString("en-US")}</b><div style="width:${U(bw)};height:${U(hh)};background:${col};border-radius:${px(14)} ${px(14)} 0 0"></div></div>`; }).join("")}</div>
+    <div style="display:flex;justify-content:space-around;margin-top:${px(10)}">${F.pts.map(p => `<span style="width:${U(bw + 20 * s)};text-align:center;font-size:${px(14)};color:#333">${esc(p.label)}</span>`).join("")}</div></div>`;
+  if (o.layout === "chart") return chart;
+  if (o.layout === "text") return `<div style="height:100%;display:flex;align-items:center">${text}</div>`;
+  return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:${px(24)};height:100%;align-items:center"><div>${text}</div>${chart}</div>`;
 }
 /* fetch a page's current look from the platform when the stored one has no picture or cover yet (once per session; force = the panel's Refresh button) */
 const PG_TRIED = {};
@@ -3675,13 +3723,14 @@ function compRowsHTML(b){const D=compDraft(b);const months=(((SMA.extra[b.id]||{
     <div class="toolbar" style="margin-top:8px"><button class="btn" type="button" data-cadd="${g}">Add ${g==="national"?"national":"international"} competitor</button></div></div>`).join("")+
     (mk?`<p class="hint" style="margin:8px 0 0">Follower counts for ${new Date(mk+"-01T00:00:00").toLocaleDateString("en-IN",{month:"long",year:"numeric"})}. Correct a number by typing over it (press Enter); clear it to go back to the collected value.</p>`:"");}
 function smaSettingsReport(b){const e=b.extra||{},c=e.config||{sections:{},handles:{}},x=e.x||{},cp=e.competitors||{};
-  const al=S.alerts||[];const sec=(k,l,d)=>`<label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" data-rsec="${k}" ${c.sections[k]||(k==="pages"&&c.sections[k]==null)?"checked":""} style="margin-top:3px"><span><b>${l}</b><br><span class="hint">${d}</span></span></label>`;
+  const al=S.alerts||[];const sec=(k,l,d)=>`<label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" data-rsec="${k}" ${c.sections[k]||((k==="pages"||k==="follow")&&c.sections[k]==null)?"checked":""} style="margin-top:3px"><span><b>${l}</b><br><span class="hint">${d}</span></span></label>`;
   const bAl=brandAlert(b.name);
   return `<div class="card"><div class="card-head"><h2>Report</h2><span class="pill neu">Weekly · monthly · quarterly</span></div><div class="card-body">
     <p class="hint" style="margin:0">Extra sections for this brand's report deck (Report deck tab), on top of the standard Stark template. Every brand can make weekly, monthly and quarterly reports.</p>
     <div class="form">
       <span class="f">Sections</span><div style="display:flex;flex-direction:column;gap:10px">
         ${sec("handles","Channel handles","A 'Management of SM Channels' slide with the handles below.")}
+        ${sec("follow","Follower comparison","A 'Growth percentage' slide per platform: followers at the end of the reporting month vs the previous month.")}
         ${sec("pages","Brand pages","How each page looks now (cover, picture, name, followers, intro) for Facebook, Instagram, YouTube, X and LinkedIn.")}
         ${sec("listening","Listening & sentiment","Top UGC, sentiment, tracked keywords, mention trend, countries, hashtags and negative posts from a listening alert.")}
         ${sec("competitors","Competitor analysis","Competitor list and Facebook/Instagram follower comparisons, collected monthly with Apify (Facebook/Instagram token).")}</div>
