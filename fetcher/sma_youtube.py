@@ -395,6 +395,8 @@ def sync(bid, full=False, cid=None):
                             "views": _n(st.get("viewCount")), "videos": _n(st.get("videoCount")),
                             "uploads": ((c.get("contentDetails") or {}).get("relatedPlaylists") or {}).get("uploads", ""),
                             "bio": str(s.get("description") or "")[:600]}
+            if d["channel"]["subscribers"] is not None:   # daily snapshot: monthly subscriber comparisons
+                d.setdefault("followers_hist", {})[today.isoformat()] = d["channel"]["subscribers"]
             th = s.get("thumbnails") or {}
             d["channel"]["pic"] = sma.cache_profile_img(bid, "yt_pic_" + cid, ((th.get("high") or th.get("medium") or th.get("default") or {}).get("url")))
             ban = (((c.get("brandingSettings") or {}).get("image") or {}).get("bannerExternalUrl") or "")

@@ -3261,6 +3261,36 @@ function pageProfile(b, net) {
   if (net === "x" || net === "linkedin") return ap.handle || ap.name ? { name: ap.name || ap.handle, handle: net === "x" && ap.handle ? "@" + ap.handle : "", followers: ap.followers, following: ap.following, bio: ap.bio, verified: ap.verified, pic: T(ap.pic), cover: T(ap.cover) } : null;
   return null;
 }
+/* followers at the end of a day (YYYY-MM-DD) for one network: a stored daily snapshot near that day, else today's count
+   less the daily net follows since then (when the daily data covers the gap), else null */
+const FOLLOW_NETS = [["facebook", "Facebook"], ["instagram", "Instagram"], ["youtube", "YouTube"], ["x", "X"], ["linkedin", "LinkedIn"], ["tiktok", "TikTok"]];
+function followerSources(b, net) {
+  const md = SMA.meta[b.id] || {}, today = localDay(new Date());
+  if (net === "facebook") return [{ now: (md.page || {}).followers, hist: md.fb_followers_hist, daily: md.fb_daily, net: x => x.follows == null && x.unfollows == null ? null : (+x.follows || 0) - (+x.unfollows || 0), today }];
+  if (net === "instagram") return [{ now: (md.ig || {}).followers, hist: md.ig_followers_hist, daily: md.ig_daily, net: x => x.followers_gained == null ? null : +x.followers_gained, today }];
+  if (net === "youtube") { const chs = Object.values(SMA.ytAll[b.id] || {}).filter(y => y.channel);
+    if (chs.length) return chs.map(y => ({ now: y.channel.subscribers, hist: y.followers_hist, daily: y.daily, net: x => x.subs_gained == null && x.subs_lost == null ? null : (+x.subs_gained || 0) - (+x.subs_lost || 0), today })); }
+  const d = apData(b, net) || {};
+  return [{ now: (d.profile || {}).followers, hist: d.followers_hist, daily: null, net: null, today }];
+}
+function followersAt(b, net, day) {
+  const vals = followerSources(b, net).map(S => {
+    const hk = Object.keys(S.hist || {}).sort(), gap = (a, z) => Math.round((new Date(z) - new Date(a)) / 864e5);
+    if (day >= S.today) return S.now != null ? +S.now : hk.length ? +S.hist[hk[hk.length - 1]] : null;
+    const before = hk.filter(k => k <= day).pop();
+    if (before && gap(before, day) <= 3) return +S.hist[before];
+    if (S.now != null && S.daily && S.net) {   // back from today with the daily net follows
+      let sum = 0, have = 0, span = 0;
+      for (let t = new Date(day + "T12:00:00Z"); ; ) { t = new Date(t.getTime() + 864e5); const k = t.toISOString().slice(0, 10); if (k > S.today) break; span++;
+        const v = S.daily[k] ? S.net(S.daily[k]) : null; if (v != null) { sum += v; have++; } }
+      if (span && have >= span - 3) return +S.now - sum;
+    }
+    const after = hk.find(k => k > day);
+    if (after && gap(day, after) <= 3) return +S.hist[after];
+    return null;
+  });
+  return vals.length && vals.every(v => v != null) ? vals.reduce((a, v) => a + v, 0) : null;
+}
 /* fetch a page's current look from the platform when the stored one has no picture or cover yet (once per session; force = the panel's Refresh button) */
 const PG_TRIED = {};
 function pageNeeds(b, net) {

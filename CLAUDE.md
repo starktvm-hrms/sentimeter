@@ -20,6 +20,7 @@
   - Daily spend = (each Apify account's monthly limit × (1 − reserve) − used) / days left in Apify's billing cycle, split evenly between the listening jobs on those keys.
   - The reserve ("Keep for brand data", `apify_reserve_pct`, default 25%) protects the brands' own data: own posts, the daily X run, follower counts.
   - Every run is capped in results and dollars. Always keep the Apify budget in mind when adding collection.
+- Stored mentions are capped per brand (`max_mentions`, 20,000 newest per brand in `fetcher/config.json`; a post matching two brands counts for both, posts of no brand share one allowance).
 
 ## Competitors
 - Competitors are tracked by monthly follower counts only. Don't collect competitors' posts: switched off on purpose to save the monthly Apify budget.

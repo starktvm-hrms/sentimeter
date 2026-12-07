@@ -153,6 +153,11 @@ function widgetPanel(e) {
     net3: F("Network", inSel(ck("net"), [["fb", "Facebook"], ["ig", "Instagram"], ["x", "X"]], c.net), "Posts made in the report's month (the month of the period's last day)."),
     cmetric: F("Compare by", inSel(ck("cmetric"), CPM, c.cmetric)),
     cstyle: F("Show as", inSel(ck("cstyle"), [["bars", "Bar chart"], ["table", "Table"]], c.cstyle)),
+    fnet: F("Network", inSel(ck("net"), FOLLOW_NETS, FOLLOW_NETS.some(x => x[0] === c.net) ? c.net : "facebook")),
+    fmonths: F("Months", inSel(ck("months"), [2, 3, 4, 6, 12].map(m => [m, m === 2 ? "2 (this month's change)" : m + " months"]), String(c.months || 2)), "Followers on the 1st of each month, up to the end of the report's month (today for the current month)."),
+    flayout: F("Show", inSel(ck("flayout"), [["side", "Sentence and bars"], ["chart", "Bars only"], ["text", "Sentence only"]], c.flayout || "side")),
+    fcolor: F("Bar colour", inCol(ck("fcolor"), c.fcolor), "Empty = the report's accent colour"),
+    fzero: inChk(ck("fzero"), c.fzero, "Start bars at zero (otherwise small changes are made visible)"),
     pnet: F("Page", inSel(ck("net"), PAGE_NETS, PAGE_NETS.some(x => x[0] === c.net) ? c.net : "facebook"), "The page as it is now: picture, cover, name, followers and intro from the latest sync."),
     pparts: `<div class="rb-chks">${inChk(ck("pcover"), c.pcover !== false, "Cover image")}${inChk(ck("pstats"), c.pstats !== false, "Followers")}${inChk(ck("pbio"), c.pbio !== false, "Intro / bio")}${inChk(ck("pmeta"), c.pmeta !== false, "Category & website")}</div>`,
     pimgs: `<div class="rb-btnrow"><button type="button" class="btn" data-act="pc:live">↻ Refresh from the live page</button></div><p class="rb-note" style="margin-top:4px">Also refreshed by every sync. Facebook, Instagram and YouTube come from the connected accounts; X from one Apify profile lookup.</p>

@@ -1093,7 +1093,7 @@ def main():
         return
     cfg = json.load(open(a.config))
     kws, excl_words = list(cfg["keywords"]), list(cfg.get("excluded", []))
-    alert_kws = list(kws)
+    alert_kws, alerts = list(kws), []
     try:  # follow the keywords of the alerts people edit on the site
         shared = json.load(open(os.environ.get("SENTIMETER_SHARED", "/var/lib/sentimeter/shared.json")))
         alerts = shared.get("alerts") or []
@@ -1196,7 +1196,23 @@ def main():
         if m.get("platform") == "X" and m.get("reach_basis") != "views":
             m["reach"], m["reach_basis"] = 0, "views"  # was the author's follower count; X reach is now post views
     cutoff = iso(NOW - timedelta(days=cfg.get("keep_days", 45)))
-    ms = sorted((m for m in byid.values() if m.get("date", "") >= cutoff and has_kw(m) and not any(r.search(m.get("text") or "") for r in excl)), key=lambda m: m["date"], reverse=True)[: cfg.get("max_mentions", 6000)]
+    allm = sorted((m for m in byid.values() if m.get("date", "") >= cutoff and has_kw(m) and not any(r.search(m.get("text") or "") for r in excl)), key=lambda m: m["date"], reverse=True)
+    # the newest max_mentions per brand (a brand's alert keywords or its own profiles); posts of no brand share one allowance
+    cap = int(cfg.get("max_mentions", 20000))
+    by_brand = {}
+    for al in alerts:
+        by_brand.setdefault((al.get("brand") or "").strip().lower(), []).extend(kw_regex(k) for k in al.get("keywords", []) if k.strip())
+    counts, ms = {}, []
+    for m in allm:
+        txt = (m.get("title") or "") + " " + (m.get("text") or "")
+        bs = {str(x).strip().lower() for x in (m.get("brands") or [])} | {bn for bn, rs in by_brand.items() if bn and any(r.search(txt) for r in rs)}
+        bs = bs or {""}
+        if any(counts.get(bn, 0) < cap for bn in bs):
+            ms.append(m)
+            for bn in bs:
+                counts[bn] = counts.get(bn, 0) + 1
+    if len(ms) < len(allm):
+        log(f"kept {len(ms)} of {len(allm)} mentions (newest {cap} per brand)")
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
     tmp = a.out + ".tmp"
     with open(tmp, "w") as f:

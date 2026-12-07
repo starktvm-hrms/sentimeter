@@ -412,6 +412,8 @@ def sync(bid, full=False):
                 sma.log(f"fb page details {bid}: {e}")
                 d["page"]["cover"] = sma.cache_profile_img(bid, "fb_cover_" + str(page_id), None)
             d["page"]["pic"] = sma.cache_profile_img(bid, "fb_pic_" + str(page_id), ((p.get("picture") or {}).get("data") or {}).get("url"))
+            if p.get("followers_count") is not None:   # daily snapshot: monthly follower comparisons
+                d.setdefault("fb_followers_hist", {})[datetime.now(timezone.utc).strftime("%Y-%m-%d")] = p.get("followers_count")
         except Exception as e:
             errors.append(f"Facebook Page: {e}")
         fb = d.setdefault("fb_daily", {})
@@ -494,6 +496,8 @@ def sync(bid, full=False):
                 a = graph(bid, ig_id, {"fields": "id,username,name,followers_count,follows_count,media_count"})
                 d["ig"] = {"id": a.get("id"), "username": a.get("username"), "name": a.get("name"), "followers": a.get("followers_count"),
                            "follows": a.get("follows_count"), "media_count": a.get("media_count")}
+                if a.get("followers_count") is not None:   # daily snapshot (Instagram gives only 30 days of daily follower data)
+                    d.setdefault("ig_followers_hist", {})[datetime.now(timezone.utc).strftime("%Y-%m-%d")] = a.get("followers_count")
                 try:
                     q = graph(bid, ig_id, {"fields": "biography,website,profile_picture_url"})
                     d["ig"].update({"bio": q.get("biography") or "", "website": q.get("website") or ""})

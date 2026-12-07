@@ -571,10 +571,11 @@ const WIDGETS = {
   growth: { label: "Audience growth", ic: "growth", w: 460, h: 260, cfg: {} },
   geo: { label: "Geographic insights", ic: "geo", w: 360, h: 260, cfg: { limit: 8, alert: "" } },
   xstats: { label: "X performance", ic: "kpi", w: 698, h: 440, cfg: { xshow: "all", limit: 5 } },
+  followcmp: { label: "Monthly follower comparison", ic: "growth", w: 698, h: 360, cfg: { showTitle: false, net: "facebook", months: 2, flayout: "side", fzero: false, fcolor: "" } },
   pagecard: { label: "Brand page preview", ic: "posts", w: 698, h: 380, cfg: { showTitle: false, net: "facebook", pcover: true, pbio: true, pstats: true, pmeta: true, coverImg: "", picImg: "", bioText: "" } },
   compposts: { label: "Competitor posts", ic: "competitor", w: 698, h: 360, cfg: { net: "fb", cmetric: "eng", cstyle: "bars", group: "all", limit: 10 } }
 };
-const WIDGET_GROUPS = [["Metrics", ["kpi", "table", "platcompare", "growth"]], ["Charts", ["line", "bar", "area", "pie", "donut"]],
+const WIDGET_GROUPS = [["Metrics", ["kpi", "table", "platcompare", "growth", "followcmp"]], ["Charts", ["line", "bar", "area", "pie", "donut"]],
   ["Listening & competitors", ["sentiment", "topmentions", "hashtags", "geo", "competitor", "sov"]], ["Content", ["pagecard", "postlist", "topposts"]], ["X (public data)", ["xstats"]]];
 
 function manualRows(txt) {
@@ -712,6 +713,7 @@ function widgetBody(el, doc, c, w, h) {
   }
   if (k === "xstats") return xstatsBody(doc, c, b, P, w, h);
   if (k === "pagecard") return pagecardBody(doc, c, b, w, h);
+  if (k === "followcmp") return followcmpBody(doc, c, b, P, w, h);
   if (k === "compposts") {
     const net = ["fb", "ig", "x"].includes(c.net) ? c.net : "fb", R = compContent(b, P.month, net), m = c.cmetric || "eng";
     if (!R) return `<div class="rbc-empty">No competitor ${(CPP.find(x => x[0] === net) || [])[1]} posts collected for ${esc(cmpMonthName(P.month))}: collect them in Competitor Analysis › Competitors' posts</div>`;
@@ -736,6 +738,35 @@ function widgetBody(el, doc, c, w, h) {
     return svgBars({ w, h, labels: cs.map(x => x[0]), series: [{ name: "Share of located mentions", values: cs.map(x => Math.round(x[2] * 1000) / 10), color: doc.theme.accent }], horizontal: true, legend: false });
   }
   return "";
+}
+
+/* Monthly follower comparison: followers on the 1st of each month up to the end of the report's month, and the change */
+function followcmpBody(doc, c, b, P, w, h) {
+  const net = FOLLOW_NETS.some(x => x[0] === c.net) ? c.net : "facebook", nl = FOLLOW_NETS.find(x => x[0] === net)[1];
+  const n = clamp(+c.months || 2, 2, 12), today = localDay(new Date()), end = P.allDays[P.allDays.length - 1] || today;
+  const [ey, em] = end.split("-").map(Number), pts = [];
+  for (let i = n - 2; i >= -1; i--) {   // the 1st of each month; the last point closes the report's month
+    const dt = new Date(Date.UTC(ey, em - 1 - i, 1)), k = dt.toISOString().slice(0, 10), fut = k > today;
+    const day = fut ? today : k, prev = new Date(new Date(day + "T12:00:00Z").getTime() - 864e5).toISOString().slice(0, 10);
+    pts.push({ day, label: fut ? "Today" : dt.toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" }), v: followersAt(b, net, fut ? today : prev) });
+  }
+  if (!pts.some(p => p.v != null)) return `<div class="rbc-empty">No ${esc(nl)} follower history for ${esc(b.name)} in these months yet. Daily snapshots are kept from now on; Facebook and YouTube can also be worked out from daily follows.</div>`;
+  const col = c.fcolor || (doc.theme && doc.theme.accent) || "#6739F5", vs = pts.map(p => p.v).filter(v => v != null);
+  const mx = Math.max(...vs), mn = Math.min(...vs), base = c.fzero || mx === mn ? 0 : Math.max(0, mn - (mx - mn) * 2.5);
+  const ord = d => { const x = +d.slice(8), s = x % 10 === 1 && x !== 11 ? "st" : x % 10 === 2 && x !== 12 ? "nd" : x % 10 === 3 && x !== 13 ? "rd" : "th";
+    return x + s + " " + new Date(d + "T00:00:00Z").toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" }); };
+  const a = pts.find(p => p.v != null), z = pts.slice().reverse().find(p => p.v != null);
+  const pct = a !== z && a.v ? (z.v - a.v) / a.v * 100 : null, up = pct != null && pct >= 0;
+  const s = clamp(Math.min(w / 698, h / 360), .5, 2), px = v => Math.round(v * s) + "px";
+  const text = pct == null ? "" : `<div style="font-size:${px(19)};line-height:1.9;color:#17132B">From ${ord(a.day)} to ${a === z ? "" : ord(z.day)}, the number of ${esc(nl)} ${net === "youtube" ? "subscribers" : "followers"} ${Math.abs(pct) < .005 ? "stayed the same" : `showed ${Math.abs(pct) < 1 ? "a slight" : "an"} <span style="color:${up ? "#16A34A" : "#DC2626"}">${up ? "increase" : "decrease"}</span> of <b style="font-size:${px(30)};color:${col};font-weight:800">${Math.abs(pct).toFixed(2)}%</b>`}</div>`;
+  const chartH = h - 8, barArea = chartH - Math.round(56 * s), bw = Math.min(Math.round(120 * s), Math.round((c.flayout === "chart" ? w : w * .5) / pts.length * .62));
+  const chart = `<div style="height:${chartH}px;display:flex;flex-direction:column;justify-content:flex-end"><div style="display:flex;align-items:flex-end;justify-content:space-around;height:${barArea}px;border-bottom:1.5px solid #8A879C">
+    ${pts.map(p => { const hh = p.v == null ? 0 : Math.max(6, Math.round((p.v - base) / ((mx - base) || 1) * (barArea - Math.round(44 * s))));
+      return `<div style="display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%"><b style="font-size:${px(21)};font-weight:800;margin-bottom:${px(10)};color:#111">${p.v == null ? "–" : Math.round(p.v).toLocaleString("en-US")}</b><div style="width:${bw}px;height:${hh}px;background:${col};border-radius:${px(14)} ${px(14)} 0 0"></div></div>`; }).join("")}</div>
+    <div style="display:flex;justify-content:space-around;margin-top:${px(10)}">${pts.map(p => `<span style="width:${bw + 20}px;text-align:center;font-size:${px(14)};color:#333">${esc(p.label)}</span>`).join("")}</div></div>`;
+  if (c.flayout === "chart") return chart;
+  if (c.flayout === "text") return `<div style="height:100%;display:flex;align-items:center">${text}</div>`;
+  return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:${px(24)};height:100%;align-items:center"><div>${text}</div>${chart}</div>`;
 }
 
 /* Brand page preview: the shared pageCardHTML (app) drawn at the element's size, with the platform mark */
@@ -785,6 +816,7 @@ function widgetFields(k) {
     hashtags: [...brand, "source", "platform", "alert", "style", "limit", ...per], growth: [...brand, "platform", ...per], geo: [...brand, "alert", "limit", ...per],
     xstats: [...brand, "xshow", "limit", ...per],
     pagecard: [...brand, "pnet", "pparts", "pimgs"],
+    followcmp: [...brand, "fnet", "fmonths", "flayout", "fcolor", "fzero"],
     compposts: [...brand, "net3", "cmetric", "cstyle", "group", "limit", ...per]
   };
   return F[k] || brand;
@@ -2007,6 +2039,11 @@ function widgetPanel(e) {
     net3: F("Network", inSel(ck("net"), [["fb", "Facebook"], ["ig", "Instagram"], ["x", "X"]], c.net), "Posts made in the report's month (the month of the period's last day)."),
     cmetric: F("Compare by", inSel(ck("cmetric"), CPM, c.cmetric)),
     cstyle: F("Show as", inSel(ck("cstyle"), [["bars", "Bar chart"], ["table", "Table"]], c.cstyle)),
+    fnet: F("Network", inSel(ck("net"), FOLLOW_NETS, FOLLOW_NETS.some(x => x[0] === c.net) ? c.net : "facebook")),
+    fmonths: F("Months", inSel(ck("months"), [2, 3, 4, 6, 12].map(m => [m, m === 2 ? "2 (this month's change)" : m + " months"]), String(c.months || 2)), "Followers on the 1st of each month, up to the end of the report's month (today for the current month)."),
+    flayout: F("Show", inSel(ck("flayout"), [["side", "Sentence and bars"], ["chart", "Bars only"], ["text", "Sentence only"]], c.flayout || "side")),
+    fcolor: F("Bar colour", inCol(ck("fcolor"), c.fcolor), "Empty = the report's accent colour"),
+    fzero: inChk(ck("fzero"), c.fzero, "Start bars at zero (otherwise small changes are made visible)"),
     pnet: F("Page", inSel(ck("net"), PAGE_NETS, PAGE_NETS.some(x => x[0] === c.net) ? c.net : "facebook"), "The page as it is now: picture, cover, name, followers and intro from the latest sync."),
     pparts: `<div class="rb-chks">${inChk(ck("pcover"), c.pcover !== false, "Cover image")}${inChk(ck("pstats"), c.pstats !== false, "Followers")}${inChk(ck("pbio"), c.pbio !== false, "Intro / bio")}${inChk(ck("pmeta"), c.pmeta !== false, "Category & website")}</div>`,
     pimgs: `<div class="rb-btnrow"><button type="button" class="btn" data-act="pc:live">↻ Refresh from the live page</button></div><p class="rb-note" style="margin-top:4px">Also refreshed by every sync. Facebook, Instagram and YouTube come from the connected accounts; X from one Apify profile lookup.</p>
