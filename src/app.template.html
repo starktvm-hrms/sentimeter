@@ -2037,6 +2037,11 @@ async function smaRefresh(){
   if(a&&a.closest&&a.closest("#sma-root")&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)){const r=smaRoute();const b=r.bid&&SMA.brands.find(x=>x.id===r.bid);clearTimeout(SMA.poll);if(b&&smaBusy(b))SMA.poll=setTimeout(smaRefresh,2000);return;}
   renderSMA();
 }
+function bfCardHTML(fold){const c=`<div class="card no-print"><div class="card-head"><h2>Fetch a past month for every brand</h2><span class="hint">Facebook & Instagram for that month, YouTube & LinkedIn for the past year, X posts of that month</span></div><div class="card-body">
+    <div style="display:flex;flex-wrap:wrap;gap:6px 14px;margin-bottom:8px">${(()=>{const o=[];const n=new Date();for(let i=1;i<=12;i++){const d=new Date(Date.UTC(n.getFullYear(),n.getMonth()-i,1));o.push(`<label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" data-bfm="${d.toISOString().slice(0,7)}"> ${d.toLocaleDateString("en-IN",{month:"short",year:"numeric",timeZone:"UTC"})}</label>`);}return o.join("");})()}</div>
+    <div class="toolbar" style="margin:0"><button class="btn primary" type="button" id="bf-go">Fetch the ticked months for all brands</button><span class="hint" id="bf-msg"></span></div>
+    <p class="hint" style="margin:8px 0 0">Runs in the background (a few minutes). Facebook, Instagram, YouTube and LinkedIn use the connected accounts at no cost; X uses one Apify run per brand for that month's own posts. Instagram keeps followers-per-day for the last 30 days only, so older months show reach, views and interactions but not new followers.</p>
+    <div id="bf-log" class="hint" style="margin-top:6px"></div></div></div>`;return fold?`<details class="no-print" style="margin:0 0 12px"><summary class="btn" style="list-style:none;cursor:pointer;display:inline-flex">⤓ Fetch past months for every brand</summary><div style="margin-top:10px">${c}</div></details>`:c;}
 /* fetch one past month for every brand (background run on the server) */
 let BF_POLL=null;
 function bfPaint(B){const msg=$("bf-msg"),log=$("bf-log"),go=$("bf-go");if(!msg)return;
@@ -2051,11 +2056,7 @@ function bfBind(){const go=$("bf-go");if(!go)return;
 function renderBrands(root){
   root.innerHTML=`<div class="page-head"><div><h1>Social Media Analytics</h1><p class="sub">Performance reports from each brand's own social accounts, connected through the platforms' official APIs.</p></div></div>
   <div class="card"><div class="card-body"><div class="toolbar"><input type="text" id="sma-new" placeholder="New brand name, e.g. Kerala Tourism" style="flex:1;min-width:220px" aria-label="New brand name"><button class="btn primary" id="sma-add" type="button">Add brand</button><span id="sma-msg" class="hint"></span></div></div></div>
-  <div class="card no-print"><div class="card-head"><h2>Fetch a past month for every brand</h2><span class="hint">Facebook & Instagram for that month, YouTube & LinkedIn for the past year, X posts of that month</span></div><div class="card-body">
-    <div style="display:flex;flex-wrap:wrap;gap:6px 14px;margin-bottom:8px">${(()=>{const o=[];const n=new Date();for(let i=1;i<=12;i++){const d=new Date(Date.UTC(n.getFullYear(),n.getMonth()-i,1));o.push(`<label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" data-bfm="${d.toISOString().slice(0,7)}"> ${d.toLocaleDateString("en-IN",{month:"short",year:"numeric",timeZone:"UTC"})}</label>`);}return o.join("");})()}</div>
-    <div class="toolbar" style="margin:0"><button class="btn primary" type="button" id="bf-go">Fetch the ticked months for all brands</button><span class="hint" id="bf-msg"></span></div>
-    <p class="hint" style="margin:8px 0 0">Runs in the background (a few minutes). Facebook, Instagram, YouTube and LinkedIn use the connected accounts at no cost; X uses one Apify run per brand for that month's own posts. Instagram keeps followers-per-day for the last 30 days only, so older months show reach, views and interactions but not new followers.</p>
-    <div id="bf-log" class="hint" style="margin-top:6px"></div></div></div>
+  ${bfCardHTML()}
   <div class="eyebrow">Brands</div>
   ${SMA.brands.length?`<div class="brand-grid">${SMA.brands.map(b=>{const li=b.linkedin,s=b.linkedin_summary||{};const ok=li.connected&&li.org_urn;
     const ms=b.meta_summary||{};const fbOk=b.meta.page_connected,igOk=fbOk&&b.meta.ig_id;const ytOk=b.youtube.connected&&b.youtube.channel_id;const ys=b.youtube_summary||{};const n=[ok,fbOk,igOk,ytOk].filter(Boolean).length;
@@ -3709,7 +3710,7 @@ function smaReport(b){
   const sw=`<div class="tabs no-print" role="tablist" style="border:1px solid var(--line);border-radius:12px;overflow:hidden;max-width:680px">${opts.map(([k,n,ok])=>`<button role="tab" type="button" data-plat="${k}" aria-selected="${k===SMA.plat}" ${ok?"":`title="Not connected" style="opacity:.5"`}>${n}</button>`).join("")}</div>`;
   if((SMA.plat==="facebook"||SMA.plat==="instagram")&&audNeeds(b)&&!AUD_TRIED[b.id])audEnsure(b).then(ch=>{if(ch&&SMA.plat&&current()==="sma")renderSMA();});
   const body=SMA.plat==="linkedin"?smaReportLI(b):SMA.plat==="youtube"?ytChannelPicker(b,"Channel")+smaReportYT(b):SMA.plat==="x"?smaReportX(b):smaReportMeta(b,SMA.plat);
-  return sw+body;
+  return bfCardHTML(true)+sw+body;
 }
 const RANGE_PRESETS=[["today","Today"],["yesterday","Yesterday"],[7,"Last 7 days"],[30,"Last 30 days"],["this_month","This month"],["last_month","Last month"],[90,"Last 90 days"],[365,"Last 365 days"]];
 function presetDays(r){const t=localDay(new Date()),span=(a,z)=>{const o=[];for(let d=a;d<=z&&o.length<800;d=addDays(d,1))o.push(d);return o;};
@@ -3750,7 +3751,7 @@ function periodControl(days,hasPrev,daily){
   const last=ks[ks.length-1];
   const cover=!fixed||!ks.length?"":days[n-1]>last?` <span class="neg-c">The platform has reported figures up to ${fmtDay(last)} ${last.slice(0,4)} (statistics arrive a day or two late); later days show as zero until it does.</span>`
     :days[0]<ks[0]?` <span class="neg-c">Stored data starts on ${fmtDay(ks[0])} ${ks[0].slice(0,4)}; earlier days count as zero.</span>`:"";
-  return `<select class="select" id="li-range" aria-label="Period">${RANGE_PRESETS.map(([v,l])=>`<option value="${v}" ${v===SMA.range?"selected":""}>${l}</option>`).join("")}<option value="custom" ${isC?"selected":""}>Custom range…</option></select>
+  return `<select class="select" id="li-range" aria-label="Period">${[...RANGE_PRESETS.slice(0,3),[14,"Last 14 days"],...RANGE_PRESETS.slice(3)].map(([v,l])=>{const w=windowFor(v);return `<option value="${v}" ${v===SMA.range?"selected":""}>${l} · ${spanLabel(w[0],w[w.length-1])}</option>`;}).join("")}<option value="custom" ${isC?"selected":""}>Custom range${isC&&SMA.custom?" · "+spanLabel(SMA.custom.from,SMA.custom.to):"…"}</option></select>
     ${isC?`<span class="toolbar" style="gap:6px"><label class="hint" for="sma-from">From</label><input type="date" id="sma-from" value="${SMA.custom.from}" max="${SMA.custom.to}"><label class="hint" for="sma-to">To</label><input type="date" id="sma-to" value="${SMA.custom.to}" min="${SMA.custom.from}"><button class="btn primary" type="button" id="sma-apply" style="padding:7px 12px">Apply</button></span>`:""}
     <span class="hint">${fmtDay(days[0])}${days[0].slice(0,4)!==days[n-1].slice(0,4)?", "+days[0].slice(0,4):""} to ${fmtDay(days[n-1])}, ${days[n-1].slice(0,4)} · ${n} day${n>1?"s":""}${hasPrev?" · compared with the previous "+n+" days":""}${cover}</span>`;
 }
@@ -4178,6 +4179,7 @@ function bindBrand(b,tab){
       try{await smaApi(`/brands/${b.id}`,{method:"PUT",body:JSON.stringify(body)});await smaRefresh();smaMsg("Saved.");}catch(e){smaMsg(e.message,true);}};
     if($("meta-page-save"))$("meta-page-save").onclick=async()=>{try{await smaApi(`/brands/${b.id}/meta/page`,{method:"POST",body:JSON.stringify({page_id:$("meta-page").value})});delete SMA.meta[b.id];await smaRefresh();smaMsg("Page saved. Syncing its data now.");}catch(e){smaMsg(e.message,true);}};
   }
+  if(tab==="report")bfBind();
   if(tab==="report"&&$("li-range")){
     $("li-range").onchange=e=>{const v=e.target.value;
       if(v==="custom"){SMA.custom=SMA.shown?{from:SMA.shown[0],to:SMA.shown[1]}:(SMA.custom||{from:addDays(new Date().toISOString().slice(0,10),-30),to:addDays(new Date().toISOString().slice(0,10),-1)});SMA.range="custom";}
