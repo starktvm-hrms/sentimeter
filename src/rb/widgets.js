@@ -204,7 +204,7 @@ function widgetBody(el, doc, c, w, h) {
   if (k === "growth") {
     const d = dailySeries(doc, c, "followers_gained", true);
     const ser = d.series.map(s => { let a = 0; return { ...s, values: s.values.map(v => v == null ? (a || null) : (a += v)) }; });
-    const fol = byPlatform(doc, c, "followers", P).filter(r => r.value != null);
+    const fol = byPlatform(doc, c, "followers", P).filter(r => r.value != null && (!c.platform || c.platform === "all" || r.key === c.platform));   // only the chosen platform's legend
     const chartH = Math.max(60, h - (fol.length ? 30 : 0));
     return svgLine({ w, h: chartH, labels: d.days.map(x => fmtD(x)), series: ser }) +
       (fol.length ? `<div class="rbw-foot">${fol.map(r => `<span><i class="rbw-dot" style="background:${PLAT_COLORS[r.key] || "#999"}"></i>${esc(r.name)} <b>${compact(r.value)}</b></span>`).join("")}</div>` : "");
