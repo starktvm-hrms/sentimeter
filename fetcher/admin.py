@@ -739,7 +739,7 @@ class H(BaseHTTPRequestHandler):
                     return self.send(200, {"backfill": sma_meta.BACKFILL}) or True
                 if m == "POST":
                     try:
-                        return self.send(202, {"backfill": sma_meta.backfill_all(str(self.body().get("month", "")), (self.user or {}).get("email", "") if isinstance(getattr(self, "user", None), dict) else "")}) or True
+                        return self.send(202, {"backfill": sma_meta.backfill_all(self.body().get("months") or str(self.body().get("month", "")), (self.user or {}).get("email", "") if isinstance(getattr(self, "user", None), dict) else "")}) or True
                     except (ValueError, RuntimeError) as e:
                         return self.send(400, {"error": str(e)}) or True
                 return self.send(405, {"error": "Method not allowed"}) or True

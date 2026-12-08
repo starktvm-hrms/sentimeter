@@ -681,18 +681,26 @@ BACKFILL = {"running": False, "month": None, "log": [], "started": None, "finish
 
 
 def backfill_all(month, user=""):
+    """month: "YYYY-MM" or a list of them (oldest first)."""
+    months = sorted({str(x) for x in (month if isinstance(month, list) else [month])})[:12]
+    if not months:
+        raise ValueError("Choose a month.")
+    return _backfill(months, user)
+
+
+def _backfill(months, user=""):
     """Fetch one past month for every brand: Facebook + Instagram (that month), YouTube and LinkedIn (a full sync: their APIs
     give the past year), X (the brand's own posts of that month via Apify: a small, capped run). Runs in the background."""
     import sma_youtube, sma_extra
     if BACKFILL["running"]:
         raise RuntimeError("A past-month fetch is already running.")
-    if not re.fullmatch(r"20\d\d-(0[1-9]|1[0-2])", str(month or "")):
-        raise ValueError("Choose a month.")
-    m0 = datetime.strptime(month + "-01", "%Y-%m-%d").date()
-    m1 = ((m0.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1))
-    if m0 > datetime.now(timezone.utc).date():
-        raise ValueError("That month hasn't started yet.")
-    BACKFILL.update({"running": True, "month": month, "log": [], "started": sma.iso(), "finished": None, "by": user})
+    for month in months:
+        if not re.fullmatch(r"20\d\d-(0[1-9]|1[0-2])", month):
+            raise ValueError("Choose a month.")
+        if datetime.strptime(month + "-01", "%Y-%m-%d").date() > datetime.now(timezone.utc).date():
+            raise ValueError("That month hasn't started yet.")
+    span = lambda mo: (datetime.strptime(mo + "-01", "%Y-%m-%d").date(), ((datetime.strptime(mo + "-01", "%Y-%m-%d").date().replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)))
+    BACKFILL.update({"running": True, "month": months[-1], "months": months, "log": [], "started": sma.iso(), "finished": None, "by": user})
     note = lambda t: BACKFILL["log"].append({"at": sma.iso(), "text": t[:300]})
 
     def run():
@@ -701,11 +709,12 @@ def backfill_all(month, user=""):
                 bid, name = b["id"], b.get("name") or b["id"]
                 m = cfg(b)
                 if m.get("page_id") and sma.secret(bid, "fb_page_token"):
-                    try:
-                        sync(bid, month=month)
-                        note(f"{name}: Facebook & Instagram {month} fetched")
-                    except Exception as e:
-                        note(f"{name}: Facebook & Instagram failed ({e})")
+                    for month in months:
+                        try:
+                            sync(bid, month=month)
+                            note(f"{name}: Facebook & Instagram {month} fetched")
+                        except Exception as e:
+                            note(f"{name}: Facebook & Instagram {month} failed ({e})")
                 try:
                     if sma_youtube.active(b):
                         for cid in [c.get("id") if isinstance(c, dict) else c for c in (sma_youtube.channels(b) or [])]:
@@ -722,13 +731,15 @@ def backfill_all(month, user=""):
                     note(f"{name}: LinkedIn failed ({e})")
                 try:
                     if sma_extra.config(b)["handles"].get("x") and sma_extra.config(b)["apify"].get("x"):
-                        sma_extra.sync_scrape(bid, "x", False, m0.isoformat(), m1.isoformat())
-                        note(f"{name}: X posts of {month} fetched")
+                        for month in months:
+                            m0, m1 = span(month)
+                            sma_extra.sync_scrape(bid, "x", False, m0.isoformat(), m1.isoformat())
+                            note(f"{name}: X posts of {month} fetched")
                 except Exception as e:
                     note(f"{name}: X failed ({e})")
         finally:
             BACKFILL.update({"running": False, "finished": sma.iso()})
-            sma.log(f"backfill {month}: done ({len(BACKFILL['log'])} steps)")
+            sma.log(f"backfill {','.join(months)}: done ({len(BACKFILL['log'])} steps)")
     threading.Thread(target=run, daemon=True).start()
     return BACKFILL
 

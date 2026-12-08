@@ -2040,20 +2040,20 @@ async function smaRefresh(){
 /* fetch one past month for every brand (background run on the server) */
 let BF_POLL=null;
 function bfPaint(B){const msg=$("bf-msg"),log=$("bf-log"),go=$("bf-go");if(!msg)return;
-  const ml=B.month?new Date(B.month+"-15").toLocaleDateString("en-IN",{month:"long",year:"numeric"}):"";
+  const ml=(B.months||(B.month?[B.month]:[])).map(x=>new Date(x+"-15").toLocaleDateString("en-IN",{month:"long",year:"numeric"})).join(" and ");
   if(go)go.disabled=!!B.running;msg.textContent=B.running?`Fetching ${ml} for every brand…`:B.finished?`${ml}: finished ${relAgo(B.finished)}. Open a brand's reports to see it.`:"";
   log.innerHTML=(B.log||[]).slice(-14).map(l=>`<div class="${/failed/.test(l.text)?"neg-c":""}">${esc(l.text)}</div>`).join("");}
 async function bfStatus(){try{const B=(await smaApi("/backfill")).backfill||{};bfPaint(B);clearTimeout(BF_POLL);if(B.running)BF_POLL=setTimeout(bfStatus,5000);else if(B.finished&&BF_POLL!==null){BF_POLL=null;SMA.brands=null;Object.keys(SMA.metaFor).forEach(k=>delete SMA.metaFor[k]);}}catch(e){}}
 function bfBind(){const go=$("bf-go");if(!go)return;
-  go.onclick=async()=>{const m=$("bf-month").value;go.disabled=true;$("bf-msg").textContent="Starting…";
-    try{const r=await smaApi("/backfill",{method:"POST",body:JSON.stringify({month:m})});bfPaint(r.backfill||{});BF_POLL=setTimeout(bfStatus,4000);}catch(e){go.disabled=false;$("bf-msg").textContent=e.message;$("bf-msg").className="hint neg-c";}};
+  go.onclick=async()=>{const ms=[...document.querySelectorAll("[data-bfm]")].filter(i=>i.checked).map(i=>i.dataset.bfm);if(!ms.length){$("bf-msg").textContent="Tick at least one month.";return;}go.disabled=true;$("bf-msg").textContent="Starting…";
+    try{const r=await smaApi("/backfill",{method:"POST",body:JSON.stringify({months:ms})});bfPaint(r.backfill||{});BF_POLL=setTimeout(bfStatus,4000);}catch(e){go.disabled=false;$("bf-msg").textContent=e.message;$("bf-msg").className="hint neg-c";}};
   bfStatus();}
 function renderBrands(root){
   root.innerHTML=`<div class="page-head"><div><h1>Social Media Analytics</h1><p class="sub">Performance reports from each brand's own social accounts, connected through the platforms' official APIs.</p></div></div>
   <div class="card"><div class="card-body"><div class="toolbar"><input type="text" id="sma-new" placeholder="New brand name, e.g. Kerala Tourism" style="flex:1;min-width:220px" aria-label="New brand name"><button class="btn primary" id="sma-add" type="button">Add brand</button><span id="sma-msg" class="hint"></span></div></div></div>
   <div class="card no-print"><div class="card-head"><h2>Fetch a past month for every brand</h2><span class="hint">Facebook & Instagram for that month, YouTube & LinkedIn for the past year, X posts of that month</span></div><div class="card-body">
-    <div class="toolbar" style="margin:0"><select class="select" id="bf-month" aria-label="Month">${(()=>{const o=[];const n=new Date();for(let i=1;i<=13;i++){const d=new Date(Date.UTC(n.getFullYear(),n.getMonth()-i,1));o.push(`<option value="${d.toISOString().slice(0,7)}">${d.toLocaleDateString("en-IN",{month:"long",year:"numeric",timeZone:"UTC"})}</option>`);}return o.join("");})()}</select>
-      <button class="btn primary" type="button" id="bf-go">Fetch for all brands</button><span class="hint" id="bf-msg"></span></div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px 14px;margin-bottom:8px">${(()=>{const o=[];const n=new Date();for(let i=1;i<=12;i++){const d=new Date(Date.UTC(n.getFullYear(),n.getMonth()-i,1));o.push(`<label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" data-bfm="${d.toISOString().slice(0,7)}"> ${d.toLocaleDateString("en-IN",{month:"short",year:"numeric",timeZone:"UTC"})}</label>`);}return o.join("");})()}</div>
+    <div class="toolbar" style="margin:0"><button class="btn primary" type="button" id="bf-go">Fetch the ticked months for all brands</button><span class="hint" id="bf-msg"></span></div>
     <p class="hint" style="margin:8px 0 0">Runs in the background (a few minutes). Facebook, Instagram, YouTube and LinkedIn use the connected accounts at no cost; X uses one Apify run per brand for that month's own posts. Instagram keeps followers-per-day for the last 30 days only, so older months show reach, views and interactions but not new followers.</p>
     <div id="bf-log" class="hint" style="margin-top:6px"></div></div></div>
   <div class="eyebrow">Brands</div>
@@ -3072,8 +3072,8 @@ function smaMonthly(b){
     <div class="card" style="position:absolute;z-index:30;top:42px;left:0;padding:10px 14px;min-width:230px;display:flex;flex-direction:column;gap:6px">${[...new Map(M.allPlats.map(p=>[p.key,p])).values()].map(p=>`<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-mrplat="${p.key}" ${!M.only||!M.only.length||M.only.includes(p.key)?"checked":""}> ${esc(MRP[p.key]?MRP[p.key].n:p.name)}</label>`).join("")}
     <span class="hint">Cards, the platform table, charts, legends and slides show only the ticked platforms.</span></div></details>`:"";
   const toolbar=`<div class="toolbar no-print" style="margin:4px 0 14px">
-    <select class="select" id="mr-kind" aria-label="Report type">${[["week","Weekly report"],["month","Monthly report"],["quarter","Quarterly report"],["range","Date range report"]].map(([k,l])=>`<option value="${k}" ${M.P.kind===k?"selected":""}>${l}</option>`).join("")}</select>
-    ${M.P.kind==="range"?rangeCtl("mr",SMA):M.P.kind==="quarter"?`<select class="select" id="mr-quarter" aria-label="Report quarter">${mrQuarters().map(([k,l])=>`<option value="${k}" ${k===SMA.quarter?"selected":""}>${l}</option>`).join("")}</select>`
+    ${periodMenu("mr-kind",M.P.kind)}
+    ${M.P.kind==="range"?periodCustom("mr","range"):M.P.kind==="quarter"?`<select class="select" id="mr-quarter" aria-label="Report quarter">${mrQuarters().map(([k,l])=>`<option value="${k}" ${k===SMA.quarter?"selected":""}>${l}</option>`).join("")}</select>`
     :M.P.kind==="week"?`<select class="select" id="mr-week" aria-label="Report week">${mrWeeks().map(([k,l])=>`<option value="${k}" ${k===SMA.week?"selected":""}>${l}</option>`).join("")}</select>`
       :`<select class="select" id="mr-month" aria-label="Report month">${mrMonths().map(([k,l])=>`<option value="${k}" ${k===SMA.month?"selected":""}>${l}</option>`).join("")}</select>`}
     ${platPick}
@@ -3722,6 +3722,17 @@ function spanLabel(a,z){const s=new Date(a+"T00:00:00"),e=new Date(z+"T00:00:00"
   if(s.getDate()===1&&addDays(z,1).slice(8)==="01"&&a.slice(0,7)===z.slice(0,7))return s.toLocaleDateString("en-IN",{month:"long",year:"numeric"});
   return s.getFullYear()===e.getFullYear()?`${s.toLocaleDateString("en-IN",o)} – ${e.toLocaleDateString("en-IN",{...o,year:"numeric"})}`:`${s.toLocaleDateString("en-IN",{...o,year:"numeric"})} – ${e.toLocaleDateString("en-IN",{...o,year:"numeric"})}`;}
 /* the period picker used by the report decks: presets plus a custom range */
+/* period menu: weekly / monthly / quarterly reports, then date presets (with their dates) and a custom range */
+function periodMenu(id,kind){const P=[...RANGE_PRESETS.slice(0,3),[14,"Last 14 days"],...RANGE_PRESETS.slice(3)];
+  return `<select class="select" id="${id}" aria-label="Report period">${[["week","Weekly report"],["month","Monthly report"],["quarter","Quarterly report"]].map(([v,l])=>`<option value="${v}" ${kind===v?"selected":""}>${l}</option>`).join("")}
+    <optgroup label="Date range">${P.map(([v,l])=>{const w=windowFor(v);return `<option value="r:${v}" ${kind==="range"&&(SMA.rkey??30)===v?"selected":""}>${l} · ${spanLabel(w[0],w[w.length-1])}</option>`;}).join("")}
+    <option value="r:custom" ${kind==="range"&&SMA.rkey==="custom"?"selected":""}>Custom range${kind==="range"&&SMA.rkey==="custom"&&SMA.rfrom?" · "+spanLabel(SMA.rfrom,SMA.rto):"…"}</option></optgroup></select>`;}
+function periodCustom(pre,kind){return kind==="range"&&SMA.rkey==="custom"?`<span class="toolbar" style="gap:6px;margin:0"><input type="date" id="${pre}-rfrom" value="${esc(SMA.rfrom||"")}" aria-label="From"><span class="hint">to</span><input type="date" id="${pre}-rto" value="${esc(SMA.rto||"")}" aria-label="To"><button class="btn primary" type="button" id="${pre}-rapply" style="padding:7px 12px">Apply</button></span>`:"";}
+function bindPeriodMenu(id,pre,re){const s=$(id);if(s)s.onchange=e=>{const v=e.target.value;
+    if(v.startsWith("r:")){const key=v.slice(2);if(key==="custom"&&!SMA.rfrom){const w=windowFor(SMA.rkey==="custom"||SMA.rkey==null?30:SMA.rkey);SMA.rfrom=w[0];SMA.rto=w[w.length-1];}SMA.pkind="range";SMA.rkey=key==="custom"?"custom":isNaN(+key)?key:+key;}
+    else SMA.pkind=v;SMA.mrLimit=SMA.pkind==="quarter"?20:0;re();};
+  const ap=$(pre+"-rapply");if(ap)ap.onclick=()=>{const f=$(pre+"-rfrom").value,t=$(pre+"-rto").value;if(!f||!t||f>t){alert("Choose a start date on or before the end date.");return;}
+    if((new Date(t)-new Date(f))/864e5>730){alert("Choose a range of up to 2 years.");return;}SMA.rfrom=f;SMA.rto=t;re();};}
 function rangeCtl(pre,st){const key=st.rkey??30,isC=key==="custom";
   return `<select class="select" id="${pre}-rkey" aria-label="Period">${RANGE_PRESETS.map(([v,l])=>`<option value="${v}" ${v===key?"selected":""}>${l}</option>`).join("")}<option value="custom" ${isC?"selected":""}>Custom range…</option></select>
     ${isC?`<span class="toolbar" style="gap:6px"><input type="date" id="${pre}-rfrom" value="${st.rfrom||""}" aria-label="From"><span class="hint">to</span><input type="date" id="${pre}-rto" value="${st.rto||""}" aria-label="To"><button class="btn primary" type="button" id="${pre}-rapply" style="padding:7px 12px">Apply</button></span>`:""}`;}
@@ -4141,7 +4152,7 @@ function bindBrand(b,tab){
   if(tab==="monthly"){
     if($("mr-month"))$("mr-month").onchange=e=>{SMA.month=e.target.value;renderSMA();};
     if($("mr-week"))$("mr-week").onchange=e=>{SMA.week=e.target.value;renderSMA();};
-    if($("mr-kind"))$("mr-kind").onchange=e=>{SMA.pkind=e.target.value;SMA.mrLimit=SMA.pkind==="quarter"?20:0;renderSMA();};
+    bindPeriodMenu("mr-kind","mr",renderSMA);
     if($("mr-quarter"))$("mr-quarter").onchange=e=>{SMA.quarter=e.target.value;renderSMA();};
     bindRangeCtl("mr",SMA,renderSMA);
     $("mr-sort").onchange=e=>{SMA.mrSort=e.target.value;renderSMA();};
