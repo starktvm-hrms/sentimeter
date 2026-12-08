@@ -3127,8 +3127,10 @@ function grpEditorHTML(){const E=GRP.edit;return `<div class="card no-print"><di
   <p class="hint" style="margin:0">The numbers show the order brands appear in the report (the order you tick them).</p>
   <div class="form-actions">${E.id?`<button class="btn danger" type="button" id="grp-del">Delete group</button>`:""}<span class="spacer"></span><button class="btn" type="button" id="grp-cancel">Cancel</button><button class="btn primary" type="button" id="grp-save">Save group</button></div></div></div>`;}
 function grpToolbar(){const k=SMA.pkind||"month";return `<div class="toolbar no-print" style="margin:0">
-  <select class="select" id="grp-kind" aria-label="Report type">${[["week","Weekly report"],["month","Monthly report"],["quarter","Quarterly report"],["range","Date range report"]].map(([v,l])=>`<option value="${v}" ${k===v?"selected":""}>${l}</option>`).join("")}</select>
-  ${k==="range"?rangeCtl("grp",SMA):k==="quarter"?`<select class="select" id="grp-quarter" aria-label="Report quarter">${mrQuarters().map(([v,l])=>`<option value="${v}" ${v===SMA.quarter?"selected":""}>${l}</option>`).join("")}</select>`
+  <select class="select" id="grp-kind" aria-label="Report period">${[["week","Weekly report"],["month","Monthly report"],["quarter","Quarterly report"]].map(([v,l])=>`<option value="${v}" ${k===v?"selected":""}>${l}</option>`).join("")}
+    <optgroup label="Date range">${[...RANGE_PRESETS.slice(0,3),[14,"Last 14 days"],...RANGE_PRESETS.slice(3)].map(([v,l])=>{const w=windowFor(v);return `<option value="r:${v}" ${k==="range"&&(SMA.rkey??30)===v?"selected":""}>${l} · ${spanLabel(w[0],w[w.length-1])}</option>`;}).join("")}
+    <option value="r:custom" ${k==="range"&&SMA.rkey==="custom"?"selected":""}>Custom range${k==="range"&&SMA.rkey==="custom"&&SMA.rfrom?" · "+spanLabel(SMA.rfrom,SMA.rto):"…"}</option></optgroup></select>
+  ${k==="range"?(SMA.rkey==="custom"?`<span class="toolbar" style="gap:6px;margin:0"><input type="date" id="grp-rfrom" value="${esc(SMA.rfrom||"")}" aria-label="From"><span class="hint">to</span><input type="date" id="grp-rto" value="${esc(SMA.rto||"")}" aria-label="To"><button class="btn primary" type="button" id="grp-rapply" style="padding:7px 12px">Apply</button></span>`:""):k==="quarter"?`<select class="select" id="grp-quarter" aria-label="Report quarter">${mrQuarters().map(([v,l])=>`<option value="${v}" ${v===SMA.quarter?"selected":""}>${l}</option>`).join("")}</select>`
    :k==="week"?`<select class="select" id="grp-week" aria-label="Report week">${mrWeeks().map(([v,l])=>`<option value="${v}" ${v===SMA.week?"selected":""}>${l}</option>`).join("")}</select>`
    :`<select class="select" id="grp-month" aria-label="Report month">${mrMonths().map(([v,l])=>`<option value="${v}" ${v===SMA.month?"selected":""}>${l}</option>`).join("")}</select>`}
   ${(()=>{const G=GRP.model;if(!G)return "";const all=[...new Map(G.parts.flatMap(x=>x.M.allPlats).map(p=>[p.key,p])).values()];if(all.length<2)return "";const only=SMA.grpOnly;
@@ -3188,7 +3190,11 @@ function bindGroup(){const msg=t=>{const m=$("grp-msg");if(m){m.textContent=t;m.
   if($("grp-del"))$("grp-del").onclick=async e=>{if(GRP.arm!=="del"){GRP.arm="del";e.currentTarget.textContent="Click again to delete";return;}GRP.arm=null;
     try{const j=await smaApi("/groups",{method:"PUT",body:JSON.stringify({groups:GRP.groups.filter(x=>x.id!==GRP.edit.id)})});GRP.groups=j.groups;GRP.edit=null;GRP.sel=null;keepSel();await renderGroupReport(true);msg("Group deleted.");}catch(err2){err(err2.message);}};
   const re=()=>renderGroupReport(true);
-  if($("grp-kind"))$("grp-kind").onchange=e=>{SMA.pkind=e.target.value;SMA.mrLimit=SMA.pkind==="quarter"?20:0;re();};
+  if($("grp-kind"))$("grp-kind").onchange=e=>{const v=e.target.value;
+    if(v.startsWith("r:")){const key=v.slice(2);if(key==="custom"&&!SMA.rfrom){const w=windowFor(SMA.rkey==="custom"||SMA.rkey==null?30:SMA.rkey);SMA.rfrom=w[0];SMA.rto=w[w.length-1];}SMA.pkind="range";SMA.rkey=key==="custom"?"custom":isNaN(+key)?key:+key;}
+    else SMA.pkind=v;SMA.mrLimit=SMA.pkind==="quarter"?20:0;re();};
+  if($("grp-rapply"))$("grp-rapply").onclick=()=>{const f=$("grp-rfrom").value,t=$("grp-rto").value;if(!f||!t||f>t){alert("Choose a start date on or before the end date.");return;}
+    if((new Date(t)-new Date(f))/864e5>730){alert("Choose a range of up to 2 years.");return;}SMA.rfrom=f;SMA.rto=t;re();};
   if($("grp-month"))$("grp-month").onchange=e=>{SMA.month=e.target.value;re();};
   if($("grp-week"))$("grp-week").onchange=e=>{SMA.week=e.target.value;re();};
   if($("grp-quarter"))$("grp-quarter").onchange=e=>{SMA.quarter=e.target.value;re();};
@@ -4301,7 +4307,7 @@ async function renderOverview(){const root=$("ov-root");
   if(!SMA.brands){root.innerHTML=pageHeader(`${greeting()}${firstName()?", "+esc(firstName()):""} 👋`,"Loading your brands…");return;}
   if(!b){root.innerHTML=pageHeader(`${greeting()}${firstName()?", "+esc(firstName()):""} 👋`,"Add your first brand to get started.")+`<a class="btn primary" href="#sma">Add a brand</a>`;bindHeader();return;}
   if(!PUB.ovFor||PUB.ovFor!==b.id+extraKey(b)+(b.meta.last_sync||"")){root.innerHTML=pageHeader(`${greeting()}${firstName()?", "+esc(firstName()):""} 👋`,`Loading ${esc(b.name)}…`);await ensureBrandData(b);PUB.ovFor=b.id+extraKey(b)+(b.meta.last_sync||"");if(current()!=="overview")return;}
-  const N=PUB.range,days=windowFor(N),prev=days.map(k=>addDays(k,-days.length));
+  const N=PUB.range,days=N==="custom"?rangeWindow({rkey:"custom",rfrom:PUB.rfrom,rto:PUB.rto}):windowFor(N),prev=days.map(k=>addDays(k,-days.length));
   const A=dashAgg(b,days),P=dashAgg(b,prev);
   const al=dashAlert(b);const inR=(m,ds)=>ds.includes(m.day);const base=al?MENTIONS.filter(m=>!isHidden(m)&&matches(m,al)):[];
   const cur=base.filter(m=>inR(m,days)),pm=base.filter(m=>inR(m,prev));const sp=splits(cur),pp=splits(pm);
@@ -4322,7 +4328,8 @@ async function renderOverview(){const root=$("ov-root");
     return `<div class="donut-row"><svg viewBox="0 0 160 160" width="170" height="170">${s}<text x="80" y="80" text-anchor="middle" font-size="26" font-weight="800" fill="currentColor">${Math.round(sp.p*100)}%</text><text x="80" y="100" text-anchor="middle" font-size="12" fill="currentColor" opacity=".7">Positive</text></svg>
       <div class="dleg">${[["Positive","#22c55e",sp.p],["Neutral","#f5b72d",sp.u],["Negative","#ef4444",sp.n]].map(([l,c,v])=>`<div><i style="background:${c}"></i>${l}<b>${Math.round(v*100)}%</b></div>`).join("")}</div></div>`;})();
   const chart=A.tr!=null||A.te!=null?lineChart(days,[{label:"reach",color:"#7c4dff",values:A.reach},{label:"engagements",color:"#3b82f6",values:A.eng}],{area:true,H:170}):`<div class="hint" style="padding:30px 0">Connect a platform or turn on Apify in Brand settings to see reach and engagements.</div>`;
-  root.innerHTML=pageHeader(`${greeting()}${firstName()?", "+esc(firstName()):""} 👋`,"Here's what's happening with your brands today.",`<select class="select ph-range" id="ov-range" aria-label="Date range">${[...RANGE_PRESETS.slice(0,3),[14,"Last 14 days"],...RANGE_PRESETS.slice(3)].map(([v,l])=>{const w=windowFor(v);return `<option value="${v}" ${N===v?"selected":""}>${l} · ${spanLabel(w[0],w[w.length-1])}</option>`;}).join("")}</select>`)+`
+  root.innerHTML=pageHeader(`${greeting()}${firstName()?", "+esc(firstName()):""} 👋`,"Here's what's happening with your brands today.",`<select class="select ph-range" id="ov-range" aria-label="Date range">${[...RANGE_PRESETS.slice(0,3),[14,"Last 14 days"],...RANGE_PRESETS.slice(3)].map(([v,l])=>{const w=windowFor(v);return `<option value="${v}" ${N===v?"selected":""}>${l} · ${spanLabel(w[0],w[w.length-1])}</option>`;}).join("")}<option value="custom" ${N==="custom"?"selected":""}>Custom range${N==="custom"?" · "+spanLabel(days[0],days[days.length-1]):"…"}</option></select>
+    ${N==="custom"?`<span class="toolbar" style="gap:6px;margin:0"><input type="date" id="ov-rfrom" value="${esc(PUB.rfrom||days[0])}" aria-label="From"><span class="hint">to</span><input type="date" id="ov-rto" value="${esc(PUB.rto||days[days.length-1])}" aria-label="To"><button class="btn primary" type="button" id="ov-rapply" style="padding:7px 12px">Apply</button></span>`:""}`)+`
   <div class="ov-grid">
     <div class="ov-main">
       <div class="card ov-top"><div class="ov-brandrow"><label class="ov-bsel">${brandLogo(b)}<select id="ov-brand" aria-label="Brand">${SMA.brands.map(x=>`<option value="${x.id}" ${x.id===b.id?"selected":""}>${esc(x.name)}</option>`).join("")}</select></label>
@@ -4343,7 +4350,9 @@ async function renderOverview(){const root=$("ov-root");
         :`<p class="hint" style="margin:0">${al?"No mentions in this period.":`No listening alerts for ${esc(b.name)} yet. <button class="btn" type="button" data-addsec="${esc(b.name)}" id="ov-addal">Add an alert</button>`}</p>`}</div></div>
   </div>`;
   bindHeader();
-  $("ov-range").onchange=e=>{const v=e.target.value;PUB.range=isNaN(+v)?v:+v;renderOverview();};
+  $("ov-range").onchange=e=>{const v=e.target.value;if(v==="custom"&&!PUB.rfrom){const w=windowFor(PUB.range==="custom"?30:PUB.range);PUB.rfrom=w[0];PUB.rto=w[w.length-1];}PUB.range=v==="custom"?"custom":isNaN(+v)?v:+v;renderOverview();};
+  if($("ov-rapply"))$("ov-rapply").onclick=()=>{const f=$("ov-rfrom").value,t=$("ov-rto").value;if(!f||!t||f>t){alert("Choose a start date on or before the end date.");return;}
+    if((new Date(t)-new Date(f))/864e5>730){alert("Choose a range of up to 2 years.");return;}PUB.rfrom=f;PUB.rto=t;renderOverview();};
   $("ov-brand").onchange=e=>{setCurBrand(e.target.value);save();render();};
   document.querySelectorAll("#ov-root [data-dtab]").forEach(x=>x.onclick=()=>{PUB.dtab=x.dataset.dtab;renderOverview();});
   if($("ov-addal"))$("ov-addal").onclick=e=>$("alert-list").onclick(e);
