@@ -240,7 +240,10 @@ async function renderEditor(root, seq) {
   renderTop(); renderNav(); renderStage(); renderRight();
   bindEditor(root);
 }
-function setPeriod(p) { ST.doc.period = p; MODELS.clear(); commit("period"); ensureData(ST.doc).then(() => { renderTop(); renderStage(); renderNavSoon(); }); }
+function setPeriod(p) { ST.doc.period = p; MODELS.clear(); commit("period");
+  const own = ST.doc.pages.reduce((a, pg) => a + pg.elements.filter(e => e.type === "widget" && e.props.cfg && e.props.cfg.period && e.props.cfg.period.preset && e.props.cfg.period.preset !== "report").length, 0);
+  ensureData(ST.doc).then(() => { renderTop(); renderStage(); renderNavSoon(); renderRight();
+    if (own) toast(`Report period updated. ${own} element${own > 1 ? "s keep their" : " keeps its"} own period (set Period to "Report period" in their Content tab to follow the report).`, 6000); }); }
 
 function bindEditor(root) {
   const host = $q("#rb-stage-host"), scroll = $q("#rb-scroll");

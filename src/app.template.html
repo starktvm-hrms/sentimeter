@@ -3071,6 +3071,9 @@ function smaMonthly(b){
   return toolbar+`<p class="hint no-print" style="margin:-4px 0 12px">${M.slides.length} slides · ${esc(M.period)}${M.toDate?` (${M.P.word} to date)`:""}. Statistics are as of the last sync.${(()=>{if(SMA.mrPaid==="off"||!b.meta||!b.meta.can_read_ads)return "";const D=ADS.data[paidKey(b.id,M.P.from,M.P.to,"campaign")],e=ADS.err[paidKey(b.id,M.P.from,M.P.to,"campaign")];
     return D&&D.need_choice?` Paid pages: choose ${esc(b.name)}'s ad accounts on the <a href="#sma-${b.id}-ads">Paid ads</a> tab first.`:e?` Paid pages unavailable: ${esc(e)}`:D&&!paidOK(D)?` No paid ad delivery in this ${M.P.word}.`:"";})()}</p>${followMissingHTML([b],M.P)}<div class="deck-wrap"><div class="deck" id="mr-deck">${M.slides.map(s=>slHTML(b,M,s)).join("")}</div></div>`;
 }
+/* the group report's platform filter (all brands, remembered in this browser) */
+document.addEventListener("change",ev=>{const t=ev.target;if(!t||!t.dataset||!t.dataset.grpplat)return;const boxes=[...document.querySelectorAll("[data-grpplat]")],keys=boxes.filter(i=>i.checked).map(i=>i.dataset.grpplat);
+  if(!keys.length){t.checked=true;return;}SMA.grpOnly=keys.length===boxes.length?null:keys;try{localStorage.setItem("sentimeter-grp-plats",JSON.stringify(SMA.grpOnly));}catch(e){}renderGroupReport(true);});
 /* the monthly deck's platform filter (per brand, remembered in this browser) */
 document.addEventListener("change",ev=>{const t=ev.target;if(!t||!t.dataset||!t.dataset.mrplat)return;const b=SMA.brands&&SMA.brands.find(x=>x.id===(SMA.mrModel&&SMA.mrModel.b&&SMA.mrModel.b.id));if(!b)return;
   const keys=[...document.querySelectorAll("[data-mrplat]")].filter(i=>i.checked).map(i=>i.dataset.mrplat),all=document.querySelectorAll("[data-mrplat]").length;
@@ -3111,7 +3114,8 @@ function mrAllSlides(b,M,mode){if(!mode||mode==="off")return [];const all=mrAllP
   const per=mode==="table"?12:8,pages=Math.ceil(all.length/per);
   return Array.from({length:pages},(_,i)=>({type:"allposts",mode,items:all.slice(i*per,i*per+per),from:i*per,total:all.length,page:i+1,pages}));}
 function grpModel(g,bs){const SOCIAL=["cover","handles","pages","dash","table","follow","audience","content","plat","xtab","xtop","posts"];const mode=SMA.grpAll||"cards";
-  const parts=bs.map(b=>{const M=mrModel(b);return {b,M:{...M,slides:M.slides.filter(x=>SOCIAL.includes(x.type)).concat(mrAllSlides(b,M,mode),paidSlides(b,M.P,SMA.grpPaid!=="off"),mrPubSlides(b,M.P))}};});
+  SMA.grpOnly=SMA.grpOnly===undefined?(()=>{try{return JSON.parse(localStorage.getItem("sentimeter-grp-plats")||"null");}catch(e){return null;}})():SMA.grpOnly;
+  const parts=bs.map(b=>{const M=mrModel(b,null,{only:SMA.grpOnly});return {b,M:{...M,slides:M.slides.filter(x=>SOCIAL.includes(x.type)).concat(mrAllSlides(b,M,mode),paidSlides(b,M.P,SMA.grpPaid!=="off"),mrPubSlides(b,M.P))}};});
   const P=parts[0].M.P,toDate=parts.some(x=>x.M.toDate);
   const file=`${g.name} - Social Media ${P.kind==="week"?"Weekly Report":P.kind==="quarter"?"Quarterly Report":"Report"} - ${P.label}`.replace(/[–—]/g,"-").replace(/[\\/:*?"<>|]+/g," ").replace(/\s+/g," ").trim();
   return {g,bs,parts,P,toDate,file,count:parts.reduce((a,x)=>a+x.M.slides.length,0)+2};}
@@ -3127,6 +3131,10 @@ function grpToolbar(){const k=SMA.pkind||"month";return `<div class="toolbar no-
   ${k==="range"?rangeCtl("grp",SMA):k==="quarter"?`<select class="select" id="grp-quarter" aria-label="Report quarter">${mrQuarters().map(([v,l])=>`<option value="${v}" ${v===SMA.quarter?"selected":""}>${l}</option>`).join("")}</select>`
    :k==="week"?`<select class="select" id="grp-week" aria-label="Report week">${mrWeeks().map(([v,l])=>`<option value="${v}" ${v===SMA.week?"selected":""}>${l}</option>`).join("")}</select>`
    :`<select class="select" id="grp-month" aria-label="Report month">${mrMonths().map(([v,l])=>`<option value="${v}" ${v===SMA.month?"selected":""}>${l}</option>`).join("")}</select>`}
+  ${(()=>{const G=GRP.model;if(!G)return "";const all=[...new Map(G.parts.flatMap(x=>x.M.allPlats).map(p=>[p.key,p])).values()];if(all.length<2)return "";const only=SMA.grpOnly;
+    return `<details class="mr-plats" style="position:relative"><summary class="btn" style="list-style:none;cursor:pointer">Platforms: ${only&&only.length?all.filter(p=>only.includes(p.key)).map(p=>esc(MRP[p.key]?MRP[p.key].n:p.name)).join(", "):"All"} ▾</summary>
+    <div class="card" style="position:absolute;z-index:30;top:42px;left:0;padding:10px 14px;min-width:230px;display:flex;flex-direction:column;gap:6px">${all.map(p=>`<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-grpplat="${p.key}" ${!only||!only.length||only.includes(p.key)?"checked":""}> ${esc(MRP[p.key]?MRP[p.key].n:p.name)}</label>`).join("")}
+    <span class="hint">Every brand's cards, tables, charts, legends and slides show only the ticked platforms.</span></div></details>`;})()}
   <select class="select" id="grp-sort" aria-label="Sort posts"><option value="date" ${SMA.mrSort==="date"?"selected":""}>Posts by date</option><option value="eng" ${SMA.mrSort==="eng"?"selected":""}>Posts by engagement</option><option value="reach" ${SMA.mrSort==="reach"?"selected":""}>Posts by reach</option></select>
   <select class="select" id="grp-limit" aria-label="Posts shown">${[[0,"All posts"],[10,"Top 10"],[20,"Top 20"]].map(([v,l])=>`<option value="${v}" ${SMA.mrLimit===v?"selected":""}>${l}</option>`).join("")}</select>
   <label class="nopaid"><input type="checkbox" id="grp-nopaid" ${SMA.noPaid?"checked":""}> Leave out promoted posts</label>
