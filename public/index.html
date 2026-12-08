@@ -2173,6 +2173,7 @@ async function renderSMA(){
   const stale=SMA.dataFor[b.id]!==(b.linkedin.last_sync||"");const mstale=SMA.metaFor[b.id]!==(b.meta.last_sync||"");const ystale=SMA.ytFor[b.id]!==((b.youtube.channel_id||"")+"|"+(b.youtube.last_sync||""));
   if((r.tab==="report"||r.tab==="source")&&(!SMA.data[b.id]||stale||!SMA.meta[b.id]||mstale||!SMA.yt[b.id]||ystale)){if(!SMA.data[b.id])root.innerHTML=`<p class="hint">Loading ${esc(b.name)}…</p>`;await Promise.all([smaLoadData(b),smaLoadMeta(b),smaLoadYT(b)]);}
   if(r.tab==="monthly"&&(!SMA.data[b.id]||stale||!SMA.meta[b.id]||mstale||SMA.ytAllFor[b.id]!==ytAllKey(b)||SMA.extraFor[b.id]!==extraKey(b))){if(!SMA.data[b.id]||!SMA.ytAll[b.id])root.innerHTML=`<p class="hint">Loading ${esc(b.name)}…</p>`;await Promise.all([smaLoadData(b),smaLoadMeta(b),smaLoadYTAll(b),smaLoadExtra(b)]);}
+  if(r.tab==="monthly"&&((b.extra||{}).config||{sections:{}}).sections.audience!==false&&audNeeds(b)&&!AUD_TRIED[b.id]){root.innerHTML=`<p class="hint">Reading ${esc(b.name)}'s audience from Meta…</p>`;await Promise.race([audEnsure(b),new Promise(r=>setTimeout(r,8000))]);}
   if(r.tab==="monthly"&&((b.extra||{}).config||{sections:{}}).sections.pages!==false){const need=PAGE_NETS.map(x=>x[0]).filter(n=>!PG_TRIED[b.id+n]&&pageNeeds(b,n));
     if(need.length){root.innerHTML=`<p class="hint">Reading ${esc(b.name)}'s pages…</p>`;await Promise.race([pageEnsure(b,need),new Promise(r=>setTimeout(r,8000))]);}}
   if(r.tab==="monthly"&&SMA.mrPaid!=="off"&&b.meta.can_read_ads){const P=mrPeriod(b),pv=P.prevDays||[];
@@ -3212,8 +3213,8 @@ function renderBuilder(){const root=$("rb-root");
   if(AUTH_MODE!=="server"){root.innerHTML=`<div class="page-head"><div><h1>Custom Report Builder</h1><p class="sub">This needs the Sentimeter server and a login.</p></div></div>`;return;}
   if(window.RBX){window.RBX.render(root);return;}
   root.innerHTML=`<p class="hint" style="padding:24px">Loading the report builder…</p>`;
-  RB_LOAD=RB_LOAD||Promise.all([new Promise((ok,bad)=>{const l=document.createElement("link");l.rel="stylesheet";l.href="rb.css?v=2f6da9ff92";l.onload=ok;l.onerror=bad;document.head.appendChild(l);}),
-    fetch("rb.js?v=2f6da9ff92",{cache:"force-cache"}).then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.text();}).then(code=>{eval(code+"\n//# sourceURL=rb.js");})]);  // evaluated in the app's scope so the builder shares its live data
+  RB_LOAD=RB_LOAD||Promise.all([new Promise((ok,bad)=>{const l=document.createElement("link");l.rel="stylesheet";l.href="rb.css?v=7aa41d220a";l.onload=ok;l.onerror=bad;document.head.appendChild(l);}),
+    fetch("rb.js?v=7aa41d220a",{cache:"force-cache"}).then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.text();}).then(code=>{eval(code+"\n//# sourceURL=rb.js");})]);  // evaluated in the app's scope so the builder shares its live data
   const mine=RB_LOAD;if(RB_LOAD.waiting)return;RB_LOAD.waiting=true;
   mine.then(()=>{if(current()==="builder")window.RBX.render(root);}).catch(()=>{RB_LOAD=null;root.innerHTML=`<p class="neg-c" style="padding:24px">Could not load the report builder. Check the connection and reload.</p>`;});}
 
@@ -3273,6 +3274,8 @@ async function renderGroupReport(quick){const root=$("grp-root");const seq=++GRP
   if(!bs.length){root.innerHTML=top+`<div class="card"><p class="empty">This group has no brands left. Click <b>Edit group</b> to add some.</p></div>`;bindGroup();return;}
   if(!quick){root.innerHTML=top+`<p class="hint">Loading ${bs.length} brand${bs.length>1?"s":""}…</p>`;bindGroup();await Promise.all(bs.map(b=>grpLoad(b,true)));
     const pgNeed=bs.filter(b=>((b.extra||{}).config||{sections:{}}).sections.pages!==false).map(b=>[b,PAGE_NETS.map(x=>x[0]).filter(n=>!PG_TRIED[b.id+n]&&pageNeeds(b,n))]).filter(x=>x[1].length);
+    const aNeed=bs.filter(b=>((b.extra||{}).config||{sections:{}}).sections.audience!==false&&audNeeds(b)&&!AUD_TRIED[b.id]);
+    if(aNeed.length){root.innerHTML=top+`<p class="hint">Reading the brands' audience from Meta…</p>`;bindGroup();await Promise.race([Promise.all(aNeed.map(b=>audEnsure(b))),new Promise(r=>setTimeout(r,10000))]);}
     if(pgNeed.length){root.innerHTML=top+`<p class="hint">Reading the brands' pages…</p>`;bindGroup();await Promise.race([Promise.all(pgNeed.map(([b,n])=>pageEnsure(b,n))),new Promise(r=>setTimeout(r,10000))]);}
     if(seq!==GRP.seq||current()!=="groupreport")return;}
   if(SMA.grpPaid!=="off"&&bs.some(b=>b.meta&&b.meta.can_read_ads)){const P=mrPeriod(bs[0]);const miss=bs.some(b=>b.meta&&b.meta.can_read_ads&&!ADS.data[paidKey(b.id,P.from,P.to,"campaign")]&&!ADS.err[paidKey(b.id,P.from,P.to,"campaign")]);
@@ -3548,7 +3551,7 @@ function audienceOf(b, net, endMonth) {
     if (a.countries) { A.countries = pct(Object.entries(a.countries).map(([c, v]) => [c.length === 2 ? countryName(c) : c, v]), fol); A.src.countries = "auto"; }
   }
   if (net === "youtube") {
-    const yd = Object.values(SMA.ytAll[b.id] || {}).find(y => y.breakdowns), bd = (yd || {}).breakdowns || {};
+    const yd = [SMA.yt[b.id], ...Object.values(SMA.ytAll[b.id] || {})].find(y => y && y.breakdowns), bd = (yd || {}).breakdowns || {};
     if ((bd.age_gender || []).length) { const by = {};
       bd.age_gender.forEach(r => { const ag = String(r.ageGroup || "").replace("age", ""); by[ag] = by[ag] || [0, 0]; if (r.gender === "male") by[ag][0] += +r.viewerPercentage || 0; else if (r.gender === "female") by[ag][1] += +r.viewerPercentage || 0; });
       A.age = AUD_AGES.filter(x => by[x]).map(x => [x, by[x][0], by[x][1]]); A.src.age = "auto"; }
@@ -3587,6 +3590,28 @@ function audienceHTML(Au, o) {
   if (show === "places") return `<div style="height:100%;overflow:hidden">${places}${foot}</div>`;
   return `<div style="height:100%;overflow:hidden;display:flex;flex-direction:column;gap:${px(12)}">${ageBox(h * .5)}${places}${foot}</div>`;
 }
+/* read the Facebook/Instagram audience from Meta now when no snapshot exists yet (once per session; force = the Refresh button) */
+const AUD_TRIED = {};
+const audNeeds = b => !!(b.meta && b.meta.page_connected) && !((SMA.meta[b.id] || {}).audience);
+async function audEnsure(b, force) {
+  if (!force && (AUD_TRIED[b.id] || !audNeeds(b))) return false;
+  AUD_TRIED[b.id] = 1;
+  try { const r = await smaApi(`/brands/${b.id}/audience/refresh`, { method: "POST", body: JSON.stringify({ force: !!force }) }); if (r.refreshed) { await smaLoadMeta(b); return true; } if (force && r.notes && r.notes.length) throw new Error(r.notes.join("; ")); return false; }
+  catch (e) { if (force) throw e; return false; }
+}
+/* the Platform reports card: Facebook / Instagram / YouTube */
+function audienceCard(b, net) {
+  const Au = audienceOf(b, net, "9999-12"), nl = (AUD_NETS.find(x => x[0] === net) || [0, net])[1];
+  const meta = net !== "youtube";
+  return `<div class="card"><div class="card-head"><h2>Audience & demographics</h2><span class="hint">${meta ? `${nl} followers${Au.asOf ? " · Meta snapshot of " + new Date(Au.asOf + "-15").toLocaleDateString("en-IN", { month: "long", year: "numeric" }) : ""}` : "YouTube viewers, last 90 days"}</span>
+    ${meta ? `<span class="spacer" style="flex:1"></span><button class="btn" type="button" data-audref="${b.id}">↻ Fetch from Meta</button>` : ""}</div><div class="card-body">
+    ${Au.has ? `<div style="height:560px">${audienceHTML(Au, { w: 1000, h: 560, show: "all", limit: 8 })}</div>` : `<p class="empty">${meta ? "No audience from Meta yet. Click Fetch from Meta (Meta gives it for accounts with at least 100 followers)." : "No audience data yet: it arrives with the next YouTube sync."}</p>`}
+    ${net === "facebook" && Au.src.age !== "auto" ? `<p class="hint" style="margin:8px 0 0">Meta no longer shares Facebook age & gender through its API (since March 2024). ${Au.src.age === "manual" ? "The age & gender shown were typed in." : "Type them in from Meta Business Suite in a report's Audience element (Content tab)."}</p>` : ""}
+    <p class="hint" style="margin:6px 0 0" id="audref-msg-${b.id}"></p></div></div>`;
+}
+if (!document.__audref) { document.__audref = 1; document.addEventListener("click", async ev => { const t = ev.target.closest && ev.target.closest("[data-audref]"); if (!t) return;
+  const b = (SMA.brands || []).find(x => x.id === t.dataset.audref); if (!b) return; t.disabled = true; t.textContent = "Reading from Meta…";
+  try { await audEnsure(b, true); renderSMA(); } catch (e) { t.disabled = false; t.textContent = "↻ Fetch from Meta"; const m = $("audref-msg-" + b.id); if (m) { m.textContent = e.message || String(e); m.className = "hint neg-c"; } } }); }
 /* missing follower counts for the follower comparison (monthly and group decks): typed per brand, platform and month */
 function followMissing(bs, P) {
   const end = P.allDays[P.allDays.length - 1], rows = [];
@@ -3723,6 +3748,7 @@ function smaReport(b){
   const opts=[["linkedin","LinkedIn",b.linkedin.connected&&b.linkedin.org_urn],["facebook","Facebook",b.meta.page_connected],["instagram","Instagram",b.meta.page_connected&&!!b.meta.ig_id],["youtube","YouTube",b.youtube.connected&&!!b.youtube.channel_id],["x","X",apOn(b,"x")||!!((((SMA.extra[b.id]||{}).x||{}).posts||[]).length)]];
   if(!SMA.plat||!opts.find(o=>o[0]===SMA.plat&&o[2]))SMA.plat=(opts.find(o=>o[2])||opts[0])[0];
   const sw=`<div class="tabs no-print" role="tablist" style="border:1px solid var(--line);border-radius:12px;overflow:hidden;max-width:680px">${opts.map(([k,n,ok])=>`<button role="tab" type="button" data-plat="${k}" aria-selected="${k===SMA.plat}" ${ok?"":`title="Not connected" style="opacity:.5"`}>${n}</button>`).join("")}</div>`;
+  if((SMA.plat==="facebook"||SMA.plat==="instagram")&&audNeeds(b)&&!AUD_TRIED[b.id])audEnsure(b).then(ch=>{if(ch&&SMA.plat&&current()==="sma")renderSMA();});
   const body=SMA.plat==="linkedin"?smaReportLI(b):SMA.plat==="youtube"?ytChannelPicker(b,"Channel")+smaReportYT(b):SMA.plat==="x"?smaReportX(b):smaReportMeta(b,SMA.plat);
   return sw+body;
 }
@@ -3801,7 +3827,8 @@ function smaReportYT(b){
     </div>
     <div class="card"><div class="card-head"><h2>Subscribers gained and lost per day</h2></div><div class="card-body"><div class="chart">${lineChart(days,[{label:"gained",color:"var(--pos)",values:days.map(k=>(daily[k]||{}).subs_gained||0)},{label:"lost",color:"var(--neg)",values:days.map(k=>(daily[k]||{}).subs_lost||0)}],{H:180})}</div></div></div>
     <div class="card"><div class="card-head"><h2>Top videos</h2><span class="hint">by views in the last ${topN} days</span></div><div class="card-body"><div class="tbl-wrap">${tbl([["Video"],["Published"],["Views","r"],["Watch hours","r"],["Likes","r"],["Comments","r"],["Shares","r"],["Subs gained","r"]],tv.map(v=>[`<a class="name-link" href="${esc(v.url)}" target="_blank" rel="noopener noreferrer">${esc((v.title||v.id).slice(0,80))}${(v.title||"").length>80?"…":""}</a>`,v.published?fmtStamp(v.published).split(",")[0]:"–",compact(v.views),compact(Math.round((v.watch_minutes||0)/60)),compact(v.likes),compact(v.comments),compact(v.shares),compact(v.subs_gained)]))}</div></div></div>
-    <div class="card"><div class="card-head"><h2>Audience</h2><span class="hint">${per}, as reported by YouTube</span></div><div class="card-body"><div class="grid2r">
+    ${audienceCard(b,"youtube")}
+    <div class="card"><div class="card-head"><h2>Traffic, countries, devices</h2><span class="hint">${per}, as reported by YouTube</span></div><div class="card-body"><div class="grid2r">
       ${bars(bd.traffic,r=>YT_SRC[r.insightTrafficSourceType]||r.insightTrafficSourceType,r=>_num(r.views),"Traffic sources (views)")}
       ${bars(bd.countries,r=>r.country,r=>_num(r.views),"Countries (views)")}
       ${bars(ageRows,r=>r.k,r=>r.v,"Age",(v)=>pct(v))}
@@ -3858,7 +3885,8 @@ function smaReportMeta(b,plat){
     ${isFb?(has("follows")?`<div class="card"><div class="card-head"><h2>Follows and unfollows per day</h2></div><div class="card-body"><div class="chart">${lineChart(days,[{label:"follows",color:"var(--pos)",values:days.map(k=>(daily[k]||{}).follows||0)},{label:"unfollows",color:"var(--neg)",values:days.map(k=>(daily[k]||{}).unfollows||0)}],{H:180})}</div></div></div>`:"")
       :(has("followers_gained")?`<div class="card"><div class="card-head"><h2>New followers per day</h2><span class="hint">Instagram keeps the last 30 days</span></div><div class="card-body"><div class="chart">${barChart(days.map(fmtDay),days.map(k=>(daily[k]||{}).followers_gained||0),{days,every:Math.ceil(days.length/8),W:760,H:180})}</div></div></div>`:"")}
     <div class="card"><div class="card-head"><h2>Top ${isFb?"posts":"posts and Reels"}</h2><span class="hint">published in this period</span></div><div class="card-body"><div class="tbl-wrap">${ptable}</div></div></div>
-    ${isFb?"":`<div class="card"><div class="card-head"><h2>Follower demographics</h2><span class="hint">as reported by Instagram</span></div><div class="card-body"><div class="grid2r">${demoBars("age","Age")}${demoBars("gender","Gender")}${demoBars("country","Country")}${demoBars("city","City")}</div></div></div>`}
+    ${audienceCard(b,plat)}
+    ${true?"":`<div class="card"><div class="card-head"><h2>Follower demographics</h2><span class="hint">as reported by Instagram</span></div><div class="card-body"><div class="grid2r">${demoBars("age","Age")}${demoBars("gender","Gender")}${demoBars("country","Country")}${demoBars("city","City")}</div></div></div>`}
     ${notes.length?`<p class="hint">Some statistics are not available from Meta for this account: ${esc(notes.join("; ")).slice(0,600)}</p>`:""}
     ${!isFb&&Object.keys(daily).length<60?`<p class="hint">Instagram history starts from the first sync (Meta provides only the last 30 days), so longer periods fill in over time.</p>`:""}`;
 }

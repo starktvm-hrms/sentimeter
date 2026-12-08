@@ -725,6 +725,16 @@ class H(BaseHTTPRequestHandler):
                 except RuntimeError as e:
                     return self.send(502, {"error": "Meta: " + str(e)[:300]}) or True
                 return self.send(405, {"error": "Method not allowed"}) or True
+            ar = re.fullmatch(r"/api/sma/brands/(b[0-9a-f]{8})/audience/refresh", path)
+            if ar and m == "POST":
+                import sma_pages
+                try:
+                    return self.send(200, sma_pages.refresh_audience(ar.group(1), bool(self.body().get("force")))) or True
+                except ValueError as e:
+                    return self.send(400, {"error": str(e)}) or True
+                except Exception as e:
+                    sma.log(f"audience {ar.group(1)}: {e}")
+                    return self.send(502, {"error": f"Could not read the audience from Meta: {str(e)[:200]}"}) or True
             pp = re.fullmatch(r"/api/sma/brands/(b[0-9a-f]{8})/pageprofile", path)
             if pp and m == "POST":
                 import sma_pages

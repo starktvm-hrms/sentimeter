@@ -181,6 +181,7 @@ function widgetBody(el, doc, c, w, h) {
   if (k === "xstats") return xstatsBody(doc, c, b, P, w, h);
   if (k === "pagecard") return pagecardBody(doc, c, b, w, h);
   if (k === "followcmp") return followcmpBody(doc, c, b, P, w, h);
+  if (k === "audience" && net0(c) !== "youtube" && audNeeds(b) && !AUD_TRIED[b.id]) audEnsure(b).then(ch => { if (ch && ST && ST.doc) { renderStage(); renderNavSoon(); } });
   if (k === "audience") { const net = AUD_NETS.some(x => x[0] === c.net) ? c.net : "instagram", Au = audienceOf(b, net, (P.allDays[P.allDays.length - 1] || localDay(new Date())).slice(0, 7));
     if (!Au.has) return `<div class="rbc-empty">No ${esc(AUD_NETS.find(x => x[0] === net)[1])} audience data for ${esc(b.name)} yet: it arrives with the next sync${net === "facebook" ? " (cities and countries; age & gender can be typed in this element's Content tab)" : ""}, or type it in this element's Content tab.</div>`;
     return audienceHTML(Au, { w, h, show: c.ashow || "all", limit: clamp(+c.limit || 8, 3, 15) }); }
@@ -210,6 +211,7 @@ function widgetBody(el, doc, c, w, h) {
   return "";
 }
 
+const net0 = c => AUD_NETS.some(x => x[0] === c.net) ? c.net : "instagram";
 /* Monthly follower comparison: the shared followCmp / followCmpHTML (app), at the element's size */
 function followcmpBody(doc, c, b, P, w, h) {
   const net = FOLLOW_NETS.some(x => x[0] === c.net) ? c.net : "facebook", nl = FOLLOW_NETS.find(x => x[0] === net)[1];

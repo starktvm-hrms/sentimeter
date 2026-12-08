@@ -30,6 +30,32 @@ def _ig(bid, ig_id):
             "pic": sma.cache_profile_img(bid, "ig_pic_" + str(ig_id), a.get("profile_picture_url"))}
 
 
+def refresh_audience(bid, force=False):
+    """Read the Facebook/Instagram audience from Meta now (no full sync): kept as this month's snapshot."""
+    b = sma.get_brand(bid)
+    if not b:
+        raise ValueError("Brand not found.")
+    k = (bid, "audience")
+    if not force and time.time() - _RECENT.get(k, 0) < 600:
+        return {"refreshed": False}
+    _RECENT[k] = time.time()
+    m = sma_meta.cfg(b)
+    page_id, ig_id = m.get("page_id"), m.get("ig_id")
+    if not page_id or not sma.secret(bid, "fb_page_token"):
+        raise ValueError("Connect the brand's Facebook Page first (Settings).")
+    if sma_meta.key(bid) in sma.SYNCING:
+        raise ValueError("A Facebook/Instagram sync is running: the audience arrives with it.")
+    notes = []
+    aud = sma_meta._audience(bid, page_id, ig_id, notes)
+    if aud:
+        aud["at"] = sma.iso()
+        d = sma_meta.data(bid) or {}
+        d["audience"] = aud
+        d.setdefault("audience_hist", {})[time.strftime("%Y-%m", time.gmtime())] = aud
+        sma_meta.save_data(bid, d)
+    return {"refreshed": bool(aud), "notes": notes[:6]}
+
+
 def refresh(bid, net):
     b = sma.get_brand(bid)
     if not b:
