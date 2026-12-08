@@ -477,6 +477,15 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, {"brands": [self.pub_brand(b) for b in sma.brands()], "redirect_uri": sma.redirect_uri(), "apps": self.pub_apps()}) or True
             if path == "/api/sma/rb/reports" and m == "GET":
                 return self.send(200, {"items": sma_rb.list_reports()}) or True
+            if path == "/api/sma/rb/prefs":
+                if m == "GET":
+                    return self.send(200, {"prefs": sma_rb.user_prefs(email)}) or True
+                if m == "PUT":
+                    try:
+                        return self.send(200, {"prefs": sma_rb.set_user_prefs(email, self.body())}) or True
+                    except ValueError as e:
+                        return self.send(400, {"error": str(e)}) or True
+                return self.send(405, {"error": "Method not allowed"}) or True
             bs = re.fullmatch(r"/api/sma/rb/brandstyle/(b[0-9a-f]{8})", path)
             if bs:
                 if not sma.get_brand(bs.group(1)):

@@ -658,6 +658,20 @@ textarea{width:100%;min-height:110px;resize:vertical;font:14px/1.55 var(--f-mono
 .grid2r{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
 @media (max-width:1000px){.grid2r{grid-template-columns:minmax(0,1fr)}}
 .legend-inline{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+/* collapsible sidebar: icons only (wide screens) */
+.side{position:relative}
+.side-min-btn{position:absolute;top:20px;right:10px;width:28px;height:28px;border-radius:8px;border:1px solid var(--side-line);background:rgba(255,255,255,.06);color:var(--side-ink);cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:2}
+.side-min-btn:hover{background:var(--side-hover)}
+@media (min-width:901px){
+  body.side-min .app{grid-template-columns:68px minmax(0,1fr);background:linear-gradient(90deg,var(--side-bg) 68px,var(--bg) 68px)}
+  body.side-min .side{padding-left:8px;padding-right:8px;overflow:hidden}
+  body.side-min .side-min-btn{position:static;margin:0 auto 10px;transform:rotate(180deg)}
+  body.side-min .brand{font-size:0;justify-content:center;padding:2px 0 14px;gap:0}
+  body.side-min .brand-switch,body.side-min .side-head,body.side-min .alert-list,body.side-min .side-foot,body.side-min .nav a.nav-sub,body.side-min .nav .chev,body.side-min .nav-sec{display:none}
+  body.side-min .nav a{font-size:0;justify-content:center;padding:11px 0;gap:0}
+  body.side-min .nav a .nav-n{display:none}
+}
+@media (max-width:900px){.side-min-btn{display:none}}
 @media (max-width:900px){
   .app{grid-template-columns:minmax(0,1fr);background:var(--bg)}
   .side{border-right:0;border-bottom:1px solid var(--side-line);position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;padding-block:10px;padding-right:max(12px,env(safe-area-inset-right,0px));gap:6px}
@@ -673,6 +687,7 @@ textarea{width:100%;min-height:110px;resize:vertical;font:14px/1.55 var(--f-mono
 
 <div class="app">
   <aside class="side">
+    <button type="button" class="side-min-btn" id="side-min" title="Hide the sidebar (icons only)" aria-label="Collapse sidebar"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5l-5 5 5 5"/></svg></button>
     <div class="brand">
       <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><defs><linearGradient id="lg-b" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#ff5fa2"/><stop offset=".5" stop-color="#9b5cff"/><stop offset="1" stop-color="#5b8cff"/></linearGradient></defs><rect x="3" y="17" width="6" height="10" rx="3" fill="url(#lg-b)"/><rect x="12" y="10" width="6" height="17" rx="3" fill="url(#lg-b)"/><rect x="21" y="3" width="6" height="24" rx="3" fill="url(#lg-b)"/></svg>
       Murmur
@@ -3048,6 +3063,13 @@ function smaMonthly(b){
   return toolbar+`<p class="hint no-print" style="margin:-4px 0 12px">${M.slides.length} slides · ${esc(M.period)}${M.toDate?` (${M.P.word} to date)`:""}. Statistics are as of the last sync.${(()=>{if(SMA.mrPaid==="off"||!b.meta||!b.meta.can_read_ads)return "";const D=ADS.data[paidKey(b.id,M.P.from,M.P.to,"campaign")],e=ADS.err[paidKey(b.id,M.P.from,M.P.to,"campaign")];
     return D&&D.need_choice?` Paid pages: choose ${esc(b.name)}'s ad accounts on the <a href="#sma-${b.id}-ads">Paid ads</a> tab first.`:e?` Paid pages unavailable: ${esc(e)}`:D&&!paidOK(D)?` No paid ad delivery in this ${M.P.word}.`:"";})()}</p>${followMissingHTML([b],M.P)}<div class="deck-wrap"><div class="deck" id="mr-deck">${M.slides.map(s=>slHTML(b,M,s)).join("")}</div></div>`;
 }
+/* ---------- collapsible sidebar (remembered in this browser) ---------- */
+(function(){const btn=$("side-min");if(!btn)return;
+  const label=()=>document.querySelectorAll(".side .nav a").forEach(a=>{if(!a.dataset.tip){a.dataset.tip=a.textContent.trim();}a.title=document.body.classList.contains("side-min")?a.dataset.tip:"";});
+  const set=on=>{document.body.classList.toggle("side-min",on);btn.title=on?"Show the sidebar":"Hide the sidebar (icons only)";btn.setAttribute("aria-label",on?"Expand sidebar":"Collapse sidebar");label();
+    try{localStorage.setItem("sentimeter-side-min",on?"1":"0");}catch(e){}setTimeout(()=>window.dispatchEvent(new Event("resize")),30);};
+  let on=false;try{on=localStorage.getItem("sentimeter-side-min")==="1";}catch(e){}set(on);
+  btn.onclick=()=>set(!document.body.classList.contains("side-min"));})();
 /* ---------- Custom Report Builder (loaded on first use from rb.js / rb.css) ---------- */
 let RB_LOAD=null,RB_PAID=false;
 function renderBuilder(){const root=$("rb-root");

@@ -99,6 +99,32 @@ def brand_style(bid):
     return (sma._load(_dir("brand_styles.json"), {}) or {}).get(bid) or {}
 
 
+def user_prefs(user):
+    """A person's report-builder preferences (recent colours), kept with their login so they follow them to any device."""
+    return ((sma._load(_dir("user_prefs.json"), {}) or {}).get(str(user or "").lower()) or {})
+
+
+def set_user_prefs(user, body):
+    key = str(user or "").lower()
+    if not key:
+        raise ValueError("Sign in to save preferences.")
+    cols = body.get("recent_colors")
+    if not isinstance(cols, list):
+        raise ValueError("Nothing to save.")
+    clean = []
+    for c in cols:
+        c = str(c or "").upper()
+        if re.fullmatch(r"#[0-9A-F]{6}", c) and c not in clean:
+            clean.append(c)
+    with LOCK:
+        allp = sma._load(_dir("user_prefs.json"), {}) or {}
+        cur = allp.get(key) or {}
+        cur["recent_colors"] = clean[:16]
+        allp[key] = cur
+        sma._save(_dir("user_prefs.json"), allp)
+    return cur
+
+
 def set_brand_style(bid, part, value, user):
     if part not in HF_KEYS:
         raise ValueError("Unknown part.")

@@ -9,9 +9,16 @@ function inNum(attr, v, o = {}) { return `<input type="number" ${attr} value="${
 function inTxt(attr, v, ph) { return `<input type="text" ${attr} value="${esc(v || "")}" placeholder="${esc(ph || "")}">`; }
 /* recently used colours (this browser): shown under every colour input */
 const RC_KEY = "sentimeter-rb-recent-colors";
-function recentColors() { try { return (JSON.parse(localStorage.getItem(RC_KEY) || "[]") || []).filter(c => /^#[0-9a-f]{6}$/i.test(c)).slice(0, 16); } catch (e) { return []; } }
+function recentColors() { if (RC_MEM) return RC_MEM.slice(0, 16); try { return (JSON.parse(localStorage.getItem(RC_KEY) || "[]") || []).filter(c => /^#[0-9a-f]{6}$/i.test(c)).slice(0, 16); } catch (e) { return []; } }
+let RC_MEM = null, RC_T = null;   // kept with the login (server), mirrored in this browser
+function rcSet(L) { RC_MEM = L; try { localStorage.setItem(RC_KEY, JSON.stringify(L)); } catch (e) {} }
 function rememberColor(c) { if (!/^#[0-9a-f]{6}$/i.test(c || "")) return; c = c.toUpperCase();
-  try { const L = [c].concat(recentColors().filter(x => x.toUpperCase() !== c)).slice(0, 16); localStorage.setItem(RC_KEY, JSON.stringify(L)); } catch (e) {} }
+  const L = [c].concat(recentColors().filter(x => x.toUpperCase() !== c)).slice(0, 16); rcSet(L);
+  clearTimeout(RC_T); RC_T = setTimeout(() => smaApi("/rb/prefs", { method: "PUT", body: JSON.stringify({ recent_colors: RC_MEM || L }) }).catch(() => {}), 1200); }
+/* on load: the account's colours first, then any only this browser had (sent back so they're kept too) */
+smaApi("/rb/prefs").then(j => { const srv = ((j && j.prefs) || {}).recent_colors || [], loc = recentColors();
+  const L = [...new Set(srv.concat(loc).map(x => x.toUpperCase()))].slice(0, 16); rcSet(L);
+  if (loc.some(x => !srv.includes(x.toUpperCase()))) smaApi("/rb/prefs", { method: "PUT", body: JSON.stringify({ recent_colors: L }) }).catch(() => {}); }).catch(() => {});
 function recentColorsHTML() { const L = recentColors(); return L.length ? `<span class="rb-rc" title="Recently used colours">${L.map(c => `<button type="button" data-rc="${c}" title="${c}" style="background:${c}"></button>`).join("")}</span>` : ""; }
 function inCol(attr, v) { return `<span class="rb-colw"><span class="rb-col${v === "transparent" ? " is-transp" : ""}"><input type="color" ${attr} value="${/^#[0-9a-f]{6}$/i.test(v || "") ? v : "#ffffff"}"><input type="text" ${attr} value="${esc(v || "")}" placeholder="none" class="hex"><button type="button" class="rb-transp" title="Transparent (no colour)" aria-label="Transparent"></button></span>${recentColorsHTML()}</span>`; }
 function inSel(attr, opts, v) { return `<select ${attr}>${opts.map(([a, b]) => opt(a, b, v)).join("")}</select>`; }

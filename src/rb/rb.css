@@ -258,3 +258,4 @@
 .rb-bse-scale{width:100%;overflow:hidden;border-radius:10px;box-shadow:0 8px 28px rgba(23,19,43,.14);background:#fff}
 .rb-hlrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.rb-hlrow img{height:34px;max-width:120px;object-fit:contain;background:#F4F2FB;border-radius:6px;padding:3px}
 @media (max-width:900px){.rb-bse-grid{grid-template-columns:1fr}.rb-bse-prev{position:static}}
+#v-builder.rb-host{margin:0;box-shadow:none;width:auto;align-self:stretch}
