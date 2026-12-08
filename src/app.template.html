@@ -3532,9 +3532,10 @@ function xStats(b,days,prevDays){const d=(SMA.extra[b.id]||{}).x||{},prof=d.prof
   const cur={},prv={};F.forEach(f=>{cur[f]=sum(days,f);prv[f]=sum(prevDays||[],f);});
   const fh=d.followers_hist||{},fk=Object.keys(fh).sort(),z=days[days.length-1],inP=fk.filter(k=>k>=days[0]&&k<=z),before=fk.filter(k=>k<days[0]);
   const fNow=inP.length?fh[inP[inP.length-1]]:(z>=localDay(new Date())||!fk.length)?(prof.followers??(fk.length?fh[fk[fk.length-1]]:null)):fh[fk.filter(k=>k<=z).pop()]??null;
+  let fN=fNow;if(fN==null&&z){const man=(((SMA.extra[b.id]||{}).follow_manual||{}).x||{})[z.slice(0,7)],aft=fk.find(k=>k>z&&k<=addDays(z,10));fN=man!=null?+man:aft?fh[aft]:null;}
   const fStart=before.length?fh[before[before.length-1]]:inP.length?fh[inP[0]]:null,gained=fStart!=null&&fNow!=null&&(before.length||inP.length>1)?fNow-fStart:null;
   const top=ps.filter(p=>{const k=localDay(new Date(p.published));return k>=days[0]&&k<=z;}).map(p=>({...p,eng:(+p.likes||0)+(+p.reposts||0)+(+p.replies||0)+(+p.quotes||0)+(+p.bookmarks||0)})).sort((a,c)=>c.eng-a.eng);
-  return {d,prof,daily,cur,prv,hasPrev:(prevDays||[]).some(k=>daily[k]&&daily[k].posts),fNow,gained,top,er:o=>o.views?o.engagements/o.views:null};}
+  return {d,prof,daily,cur,prv,hasPrev:(prevDays||[]).some(k=>daily[k]&&daily[k].posts),fNow:fN,gained:fNow==null?null:gained,top,er:o=>o.views?o.engagements/o.views:null};}
 function smaReportX(b){
   const d=(SMA.extra[b.id]||{}).x||{},prof=d.profile||{},ps=d.posts||[];
   if(!apOn(b,"x")&&!ps.length)return `<div class="card"><p class="empty">X isn't collected for ${esc(b.name)} yet. In <a href="#sma-${b.id}-settings">Settings › Apify integration</a>, add the X handle, tick <b>Collect with Apify</b>, save and click <b>Sync now</b>.</p></div>`;

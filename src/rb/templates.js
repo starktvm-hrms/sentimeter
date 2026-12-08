@@ -21,7 +21,11 @@ function T(doc) {
   const H = (txt, y) => t("heading", 48, y || 92, 698, 44, txt, { size: 26 });
   /* X page for brands that collect X (Settings › Apify integration): the brand's own posts only */
   const xOn = !!(b && ((((b.extra || {}).config || {}).apify || {}).x || ((((SMA.extra[b.id] || {}).x || {}).posts) || []).length));
-  const xPage = title => xOn ? [page("X", [H(title || "X performance"), w("xstats", 48, 146, 698, 470, { showTitle: false })])] : [];
+  /* X in sections: total followers, posts, engagement, engagement rate, views per day, top posts */
+  const xPage = title => xOn ? [page("X", [H(title || "X performance"),
+    ...[["followers", "Total followers"], ["posts", "Posts"], ["engagement", "Engagement"], ["er", "Engagement rate"]].map(([k, l], i) => w("xstats", 48 + i * 178, 146, 164, 150, { xshow: k, title: l, showTitle: false })),
+    w("xstats", 48, 312, 698, 260, { xshow: "views", title: "Views per day", showTitle: true }),
+    w("xstats", 48, 588, 698, 330, { xshow: "top", title: "Top posts", showTitle: true, limit: 6 })])] : [];
   /* Brand pages: how each connected page looks now (two per page) */
   const pgNets = b ? PAGE_NETS.map(x => x[0]).filter(k => pageProfile(b, k) || pageNeeds(b, k)) : [];
   const pagesPage = title => { const out = []; for (let i = 0; i < pgNets.length; i += 2) out.push(page(pgNets.length > 2 ? `Brand pages ${i / 2 + 1}` : "Brand pages",

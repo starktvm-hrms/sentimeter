@@ -778,6 +778,18 @@ function xstatsBody(doc, c, b, P, w, h) {
   const table = top.length ? `<table class="rbw-tbl rbw-ptbl"><thead><tr><th>Post</th><th>Date</th><th>Views</th><th>Eng.</th><th>Rate</th></tr></thead><tbody>${top.map(t => `<tr><td class="t">${esc((t.text || "").slice(0, 90))}</td><td>${fmtD(localDay(new Date(t.published)))}</td><td>${t.views == null ? "–" : compact(t.views)}</td><td>${compact(t.eng)}</td><td>${t.views ? pctf(t.eng / t.views) : "–"}</td></tr>`).join("")}</tbody></table>` : `<div class="rbc-empty">No X posts in this period</div>`;
   const chart = (hh, ww) => cc.views ? svgBars({ w: ww || w, h: hh, labels: days.map(x => fmtD(x)), series: [{ name: "Views (by post date)", values: days.map(k => (X.daily[k] || {}).views || 0), color: "#111111" }], legend: false }) : `<div class="rbc-empty" style="height:${hh}px">No views on posts from this period</div>`;
   const handle = `<div class="rbw-sub" style="display:block;margin-bottom:6px">X · @${esc(X.prof.handle || "")} · the brand's own posts (public data)</div>`;
+  /* single sections, so each can be placed on its own */
+  const big = (label, v, sub2) => `<div class="rbw-kpi" style="height:auto;padding:4px 0"><div class="rbw-kl">${label}</div><div class="rbw-kv" style="color:${doc.theme.ink || "#17132B"}">${v}</div>${sub2 || ""}</div>`;
+  const perDay = (f, hh, colr, name) => (cc[f] ? svgBars({ w, h: hh, labels: days.map(x => fmtD(x)), series: [{ name, values: days.map(k => (X.daily[k] || {})[f] || 0), color: colr }], legend: false }) : `<div class="rbc-empty" style="height:${hh}px">No ${name.toLowerCase()} in this period</div>`);
+  const prevLine = (a, z, fmt) => X.hasPrev && z != null ? `<span class="rbw-sub" style="display:block">Previous period: ${fmt(z)}</span>` : "";
+  const room = h > 170, ch = Math.max(70, h - 92);
+  if (show === "followers") return big("Total followers", X.fNow == null ? "–" : fmtInt(X.fNow), X.gained != null ? `<span class="rbw-sub" style="display:block">${X.gained >= 0 ? "+" : ""}${fmtInt(X.gained)} in period</span>` : X.fNow == null ? `<span class="rbw-sub" style="display:block">No count for this period: type it in a follower comparison element (X)</span>` : `<span class="rbw-sub" style="display:block">@${esc(X.prof.handle || "")}</span>`);
+  if (show === "posts") return big("Posts", fmtInt(cc.posts), chg(cc.posts, pp.posts) + prevLine(cc.posts, pp.posts, fmtInt)) + (room ? perDay("posts", ch, "#111111", "Posts") : "");
+  if (show === "views") return (room ? `<div class="rbw-sub" style="display:block;margin-bottom:4px">By post date · total <b>${compact(cc.views)}</b>${chg(cc.views, pp.views)}</div>` + perDay("views", Math.max(70, h - 24), "#111111", "Views") : big("Views", compact(cc.views), chg(cc.views, pp.views)));
+  if (show === "engagement") return big("Engagements", compact(cc.engagements), chg(cc.engagements, pp.engagements) + `<span class="rbw-sub" style="display:block">${compact(cc.likes)} likes · ${compact(cc.reposts)} reposts · ${compact(cc.replies)} replies · ${compact(cc.bookmarks)} bookmarks</span>`) + (room ? perDay("engagements", Math.max(60, ch - 20), "#1D9BF0", "Engagements") : "");
+  if (show === "er") { const e1 = X.er(cc), e0 = X.er(pp);
+    return big("Engagement rate", e1 != null ? pctf(e1) : "–", (X.hasPrev && e1 != null && e0 != null ? chgHTML({ chg: e0 ? (e1 - e0) / e0 : null, metric: "x" }) : "") + `<span class="rbw-sub" style="display:block">Engagements ÷ views${e0 != null && X.hasPrev ? " · previous " + pctf(e0) : ""}</span>`)
+      + (room ? (() => { const v = days.map(k => { const o = X.daily[k] || {}; return o.views ? Math.round(o.engagements / o.views * 10000) / 100 : 0; }); return v.some(Boolean) ? svgBars({ w, h: Math.max(60, ch - 20), labels: days.map(x => fmtD(x)), series: [{ name: "Engagement rate %", values: v, color: "#7C3AED" }], legend: false }) : ""; })() : ""); }
   if (show === "kpis") return handle + kpis;
   if (show === "chart") return handle + chart(Math.max(80, h - 22));
   if (show === "top") return handle + table;
@@ -831,7 +843,11 @@ function T(doc) {
   const H = (txt, y) => t("heading", 48, y || 92, 698, 44, txt, { size: 26 });
   /* X page for brands that collect X (Settings › Apify integration): the brand's own posts only */
   const xOn = !!(b && ((((b.extra || {}).config || {}).apify || {}).x || ((((SMA.extra[b.id] || {}).x || {}).posts) || []).length));
-  const xPage = title => xOn ? [page("X", [H(title || "X performance"), w("xstats", 48, 146, 698, 470, { showTitle: false })])] : [];
+  /* X in sections: total followers, posts, engagement, engagement rate, views per day, top posts */
+  const xPage = title => xOn ? [page("X", [H(title || "X performance"),
+    ...[["followers", "Total followers"], ["posts", "Posts"], ["engagement", "Engagement"], ["er", "Engagement rate"]].map(([k, l], i) => w("xstats", 48 + i * 178, 146, 164, 150, { xshow: k, title: l, showTitle: false })),
+    w("xstats", 48, 312, 698, 260, { xshow: "views", title: "Views per day", showTitle: true }),
+    w("xstats", 48, 588, 698, 330, { xshow: "top", title: "Top posts", showTitle: true, limit: 6 })])] : [];
   /* Brand pages: how each connected page looks now (two per page) */
   const pgNets = b ? PAGE_NETS.map(x => x[0]).filter(k => pageProfile(b, k) || pageNeeds(b, k)) : [];
   const pagesPage = title => { const out = []; for (let i = 0; i < pgNets.length; i += 2) out.push(page(pgNets.length > 2 ? `Brand pages ${i / 2 + 1}` : "Brand pages",
@@ -2066,7 +2082,7 @@ function widgetPanel(e) {
     pimgs: `<div class="rb-btnrow"><button type="button" class="btn" data-act="pc:live">↻ Refresh from the live page</button></div><p class="rb-note" style="margin-top:4px">Also refreshed by every sync. Facebook, Instagram and YouTube come from the connected accounts; X from one Apify profile lookup.</p>
       <div class="rb-subh">Replace (optional)</div><div class="rb-btnrow"><button type="button" class="btn" data-act="pc:cover">${c.coverImg ? "Change" : "Upload"} cover</button><button type="button" class="btn" data-act="pc:pic">${c.picImg ? "Change" : "Upload"} picture</button>${c.coverImg || c.picImg ? `<button type="button" class="btn" data-act="pc:reset">Use the page's own</button>` : ""}</div>
       ${F("Intro text", `<textarea ${ck("bioText")} rows="2" placeholder="Leave empty to use the page's own intro">${esc(c.bioText || "")}</textarea>`)}`,
-    xshow: F("Show", inSel(ck("xshow"), [["all", "Figures, views per day and top posts"], ["kpis", "Figures only"], ["chart", "Views per day only"], ["top", "Top posts only"]], c.xshow || "all"), "Only the brand's own X posts: no reposts or mentions.")
+    xshow: F("Show", inSel(ck("xshow"), [["all", "Everything (figures, views per day, top posts)"], ["followers", "Total followers"], ["posts", "Posts"], ["views", "Views per day"], ["engagement", "Engagement"], ["er", "Engagement rate"], ["kpis", "All figures"], ["top", "Top posts"], ["chart", "Views per day (chart only)"]], c.xshow || "all"), "Only the brand's own X posts: no reposts or mentions.")
   };
   Object.assign(fld, paidFieldHTML(c, ck, k));
   const more = k === "postlist" ? (() => { const n = postList(ST.doc, c).length, from = (+c.offset || 0) + (+c.limit || 9); return n > from ? `<div class="rb-box"><b>${n - from} more post${n - from === 1 ? "" : "s"}</b> in this period don't fit here.<button type="button" class="btn primary" data-act="postpages">Add pages for the rest</button><span class="rb-note">Adds pages after this one with the same layout, continuing the list.</span></div>` : `<p class="rb-note">All ${n} post${n === 1 ? "" : "s"} in this period are shown${(+c.offset || 0) ? " (with the earlier pages)" : ""}.</p>`; })() : "";

@@ -3213,8 +3213,8 @@ function renderBuilder(){const root=$("rb-root");
   if(AUTH_MODE!=="server"){root.innerHTML=`<div class="page-head"><div><h1>Custom Report Builder</h1><p class="sub">This needs the Sentimeter server and a login.</p></div></div>`;return;}
   if(window.RBX){window.RBX.render(root);return;}
   root.innerHTML=`<p class="hint" style="padding:24px">Loading the report builder…</p>`;
-  RB_LOAD=RB_LOAD||Promise.all([new Promise((ok,bad)=>{const l=document.createElement("link");l.rel="stylesheet";l.href="rb.css?v=7aa41d220a";l.onload=ok;l.onerror=bad;document.head.appendChild(l);}),
-    fetch("rb.js?v=7aa41d220a",{cache:"force-cache"}).then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.text();}).then(code=>{eval(code+"\n//# sourceURL=rb.js");})]);  // evaluated in the app's scope so the builder shares its live data
+  RB_LOAD=RB_LOAD||Promise.all([new Promise((ok,bad)=>{const l=document.createElement("link");l.rel="stylesheet";l.href="rb.css?v=44972667db";l.onload=ok;l.onerror=bad;document.head.appendChild(l);}),
+    fetch("rb.js?v=44972667db",{cache:"force-cache"}).then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.text();}).then(code=>{eval(code+"\n//# sourceURL=rb.js");})]);  // evaluated in the app's scope so the builder shares its live data
   const mine=RB_LOAD;if(RB_LOAD.waiting)return;RB_LOAD.waiting=true;
   mine.then(()=>{if(current()==="builder")window.RBX.render(root);}).catch(()=>{RB_LOAD=null;root.innerHTML=`<p class="neg-c" style="padding:24px">Could not load the report builder. Check the connection and reload.</p>`;});}
 
@@ -3706,9 +3706,10 @@ function xStats(b,days,prevDays){const d=(SMA.extra[b.id]||{}).x||{},prof=d.prof
   const cur={},prv={};F.forEach(f=>{cur[f]=sum(days,f);prv[f]=sum(prevDays||[],f);});
   const fh=d.followers_hist||{},fk=Object.keys(fh).sort(),z=days[days.length-1],inP=fk.filter(k=>k>=days[0]&&k<=z),before=fk.filter(k=>k<days[0]);
   const fNow=inP.length?fh[inP[inP.length-1]]:(z>=localDay(new Date())||!fk.length)?(prof.followers??(fk.length?fh[fk[fk.length-1]]:null)):fh[fk.filter(k=>k<=z).pop()]??null;
+  let fN=fNow;if(fN==null&&z){const man=(((SMA.extra[b.id]||{}).follow_manual||{}).x||{})[z.slice(0,7)],aft=fk.find(k=>k>z&&k<=addDays(z,10));fN=man!=null?+man:aft?fh[aft]:null;}
   const fStart=before.length?fh[before[before.length-1]]:inP.length?fh[inP[0]]:null,gained=fStart!=null&&fNow!=null&&(before.length||inP.length>1)?fNow-fStart:null;
   const top=ps.filter(p=>{const k=localDay(new Date(p.published));return k>=days[0]&&k<=z;}).map(p=>({...p,eng:(+p.likes||0)+(+p.reposts||0)+(+p.replies||0)+(+p.quotes||0)+(+p.bookmarks||0)})).sort((a,c)=>c.eng-a.eng);
-  return {d,prof,daily,cur,prv,hasPrev:(prevDays||[]).some(k=>daily[k]&&daily[k].posts),fNow,gained,top,er:o=>o.views?o.engagements/o.views:null};}
+  return {d,prof,daily,cur,prv,hasPrev:(prevDays||[]).some(k=>daily[k]&&daily[k].posts),fNow:fN,gained:fNow==null?null:gained,top,er:o=>o.views?o.engagements/o.views:null};}
 function smaReportX(b){
   const d=(SMA.extra[b.id]||{}).x||{},prof=d.profile||{},ps=d.posts||[];
   if(!apOn(b,"x")&&!ps.length)return `<div class="card"><p class="empty">X isn't collected for ${esc(b.name)} yet. In <a href="#sma-${b.id}-settings">Settings › Apify integration</a>, add the X handle, tick <b>Collect with Apify</b>, save and click <b>Sync now</b>.</p></div>`;
