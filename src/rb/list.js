@@ -324,7 +324,7 @@ function bindEditor(root) {
     if (id === "rb-brand") { const nb = ev.target.value; if (nb) brandStyle(nb).then(st => { if (ST && ST.doc.brand === nb && applyBrandStyle(ST.doc, st)) { commit("brand header/footer"); renderStage(); renderNavSoon(); renderRight(); toast(`Using ${brandName(nb)}'s header and footer (Ctrl+Z to undo)`, 4000); } });
       ST.doc.brand = ev.target.value; if (ST.doc.brand) try { setCurBrand(ST.doc.brand); renderBrandNav("builder"); } catch (e) {} const b = SMA.brands.find(x => x.id === ST.doc.brand); if (b && !ST.doc.client) ST.doc.client = b.name; MODELS.clear(); commit("brand"); ensureData(ST.doc).then(() => { renderAll(); }); }
     if (id === "rb-preset") setPeriod(ev.target.value === "custom" ? { preset: "custom", from: rbPeriod(ST.doc).from, to: rbPeriod(ST.doc).to } : { preset: ev.target.value });
-    if (id === "rb-from" || id === "rb-to") { const f = $q("#rb-from").value, t = $q("#rb-to").value; if (f && t && f <= t) setPeriod({ preset: "custom", from: f, to: t }); else toast("The start date must be before the end date", 3000, true); }
+    // custom dates apply with the Apply button (no half-typed dates)
     if (id === "rb-zoomsel") { if (ev.target.value === "fit") { ST.fit = true; ST.zoom = fitZoom(); } else { ST.fit = false; ST.zoom = +ev.target.value || 1; } renderStage(); renderTop(); }
   });
   // stage background: deselect when clicking outside the page
@@ -436,6 +436,8 @@ async function doAct(a, btn) {
     case "save": { const ok = await saveDoc(true); toast(ok ? "Draft saved" : "Could not save: " + ST.saveErr, ok ? 2500 : 6000, !ok); return; }
     case "savetpl": return saveAsTemplate();
     case "generate": { const ok = await saveDoc(true); if (ok) { ST.pmode = "desktop"; location.hash = `builder-${ST.rid}-preview`; } else toast("Could not save: " + ST.saveErr, 6000, true); return; }
+    case "rapply": { const f = $q("#rb-from").value, t = $q("#rb-to").value; if (!f || !t || f > t) return toast("Choose a start date on or before the end date", 3000, true);
+      if ((new Date(t) - new Date(f)) / 864e5 > 730) return toast("Choose a range of up to 2 years", 3000, true); return setPeriod({ preset: "custom", from: f, to: t }); }
     case "genmenu": { const m = $q("#rb-genmenu"); m.hidden = !m.hidden; return; }
     case "edit": { const e = selEls()[0]; if (e) startEdit(e.id); return; }
     case "done": return finishEdit();

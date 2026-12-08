@@ -230,7 +230,7 @@ function fillFields(html, vals) {
 }
 
 /* ===== Data binding: periods, metrics and lists from Sentimeter's analytics ===== */
-const PRESETS = [["today", "Today"], ["yesterday", "Yesterday"], ["last_7", "Last 7 days"], ["last_30", "Last 30 days"], ["this_month", "This month"], ["last_month", "Last month"],
+const PRESETS = [["today", "Today"], ["yesterday", "Yesterday"], ["last_7", "Last 7 days"], ["last_14", "Last 14 days"], ["last_30", "Last 30 days"], ["this_month", "This month"], ["last_month", "Last month"],
   ["last_90", "Last 90 days"], ["last_365", "Last 365 days"], ["this_quarter", "This quarter"], ["last_quarter", "Last quarter"], ["this_year", "This year"], ["custom", "Custom range"]];
 const iso = d => localDay(d);
 const addDays = (k, n) => { const d = new Date(k + "T00:00:00"); d.setDate(d.getDate() + n); return iso(d); };
@@ -246,6 +246,7 @@ function presetRange(preset, from, to) {
     case "last_90": return [addDays(today, -89), today];
     case "last_365": return [addDays(today, -364), today];
     case "last_7": return [addDays(today, -6), today];
+    case "last_14": return [addDays(today, -13), today];
     case "last_30": return [addDays(today, -29), today];
     case "this_month": return [iso(new Date(t.getFullYear(), t.getMonth(), 1)), today];
     case "this_quarter": return [iso(new Date(t.getFullYear(), q * 3, 1)), today];
@@ -2245,8 +2246,9 @@ function renderTop() {
   T0.innerHTML = `<a class="rb-back" href="${isPaidDoc(ST.doc) ? "#builder-paid" : "#builder"}" title="All reports">←</a>
     <input class="rb-name" id="rb-name" value="${esc(doc.name)}" aria-label="Report name">${doc.kind === "template" ? `<span class="rb-badge">Template</span>` : ""}
     <select id="rb-brand" aria-label="Brand / client"><option value="">Choose brand…</option>${SMA.brands.map(b => opt(b.id, b.name, doc.brand)).join("")}</select>
-    <span class="rb-range"><select id="rb-preset" aria-label="Reporting period">${PRESETS.map(([k, l]) => opt(k, l, pr.preset || "last_month")).join("")}</select>
-      ${pr.preset === "custom" ? `<input type="date" id="rb-from" value="${pr.from || P.from}"><input type="date" id="rb-to" value="${pr.to || P.to}">` : `<span class="rb-rl">${esc(P.label)}</span>`}</span>
+    <span class="rb-range"><select id="rb-preset" aria-label="Reporting period">${PRESETS.map(([k, l]) => { const [a, z] = k === "custom" ? [pr.from || P.from, pr.to || P.to] : presetRange(k); const sel = (pr.preset || "last_month") === k;
+        return `<option value="${k}" ${sel ? "selected" : ""}>${esc(l)}${k === "custom" && !sel ? "…" : " · " + esc(spanLabel(a, z))}</option>`; }).join("")}</select>
+      ${pr.preset === "custom" ? `<input type="date" id="rb-from" value="${pr.from || P.from}" aria-label="From"><input type="date" id="rb-to" value="${pr.to || P.to}" aria-label="To"><button type="button" class="btn primary" id="rb-rapply" data-act="rapply" style="padding:6px 12px">Apply</button>` : ""}</span>
     <span class="spacer"></span>
     <span class="rb-iconbtns">${TB("undo", "Undo (Ctrl+Z)", "↶", ST.hist.length < 2 ? "disabled" : "")}${TB("redo", "Redo (Ctrl+Y)", "↷", ST.fut.length ? "" : "disabled")}</span>
     <span class="rb-zoom">${TB("zout", "Zoom out", "−")}<select id="rb-zoomsel" aria-label="Zoom">${[[.5, "50%"], [.75, "75%"], [1, "100%"], [1.25, "125%"], [1.5, "150%"], [2, "200%"], ["fit", "Fit"]].map(([v, l]) => `<option value="${v}" ${v === ST.zoom || (v === "fit" && ST.fit) ? "selected" : ""}>${l}</option>`).join("")}${![.5, .75, 1, 1.25, 1.5, 2].includes(ST.zoom) && !ST.fit ? `<option selected>${Math.round(ST.zoom * 100)}%</option>` : ""}</select>${TB("zin", "Zoom in", "+")}</span>
@@ -2836,7 +2838,7 @@ function bindEditor(root) {
     if (id === "rb-brand") { const nb = ev.target.value; if (nb) brandStyle(nb).then(st => { if (ST && ST.doc.brand === nb && applyBrandStyle(ST.doc, st)) { commit("brand header/footer"); renderStage(); renderNavSoon(); renderRight(); toast(`Using ${brandName(nb)}'s header and footer (Ctrl+Z to undo)`, 4000); } });
       ST.doc.brand = ev.target.value; if (ST.doc.brand) try { setCurBrand(ST.doc.brand); renderBrandNav("builder"); } catch (e) {} const b = SMA.brands.find(x => x.id === ST.doc.brand); if (b && !ST.doc.client) ST.doc.client = b.name; MODELS.clear(); commit("brand"); ensureData(ST.doc).then(() => { renderAll(); }); }
     if (id === "rb-preset") setPeriod(ev.target.value === "custom" ? { preset: "custom", from: rbPeriod(ST.doc).from, to: rbPeriod(ST.doc).to } : { preset: ev.target.value });
-    if (id === "rb-from" || id === "rb-to") { const f = $q("#rb-from").value, t = $q("#rb-to").value; if (f && t && f <= t) setPeriod({ preset: "custom", from: f, to: t }); else toast("The start date must be before the end date", 3000, true); }
+    // custom dates apply with the Apply button (no half-typed dates)
     if (id === "rb-zoomsel") { if (ev.target.value === "fit") { ST.fit = true; ST.zoom = fitZoom(); } else { ST.fit = false; ST.zoom = +ev.target.value || 1; } renderStage(); renderTop(); }
   });
   // stage background: deselect when clicking outside the page
@@ -2948,6 +2950,8 @@ async function doAct(a, btn) {
     case "save": { const ok = await saveDoc(true); toast(ok ? "Draft saved" : "Could not save: " + ST.saveErr, ok ? 2500 : 6000, !ok); return; }
     case "savetpl": return saveAsTemplate();
     case "generate": { const ok = await saveDoc(true); if (ok) { ST.pmode = "desktop"; location.hash = `builder-${ST.rid}-preview`; } else toast("Could not save: " + ST.saveErr, 6000, true); return; }
+    case "rapply": { const f = $q("#rb-from").value, t = $q("#rb-to").value; if (!f || !t || f > t) return toast("Choose a start date on or before the end date", 3000, true);
+      if ((new Date(t) - new Date(f)) / 864e5 > 730) return toast("Choose a range of up to 2 years", 3000, true); return setPeriod({ preset: "custom", from: f, to: t }); }
     case "genmenu": { const m = $q("#rb-genmenu"); m.hidden = !m.hidden; return; }
     case "edit": { const e = selEls()[0]; if (e) startEdit(e.id); return; }
     case "done": return finishEdit();

@@ -1,5 +1,5 @@
 /* ===== Data binding: periods, metrics and lists from Sentimeter's analytics ===== */
-const PRESETS = [["today", "Today"], ["yesterday", "Yesterday"], ["last_7", "Last 7 days"], ["last_30", "Last 30 days"], ["this_month", "This month"], ["last_month", "Last month"],
+const PRESETS = [["today", "Today"], ["yesterday", "Yesterday"], ["last_7", "Last 7 days"], ["last_14", "Last 14 days"], ["last_30", "Last 30 days"], ["this_month", "This month"], ["last_month", "Last month"],
   ["last_90", "Last 90 days"], ["last_365", "Last 365 days"], ["this_quarter", "This quarter"], ["last_quarter", "Last quarter"], ["this_year", "This year"], ["custom", "Custom range"]];
 const iso = d => localDay(d);
 const addDays = (k, n) => { const d = new Date(k + "T00:00:00"); d.setDate(d.getDate() + n); return iso(d); };
@@ -15,6 +15,7 @@ function presetRange(preset, from, to) {
     case "last_90": return [addDays(today, -89), today];
     case "last_365": return [addDays(today, -364), today];
     case "last_7": return [addDays(today, -6), today];
+    case "last_14": return [addDays(today, -13), today];
     case "last_30": return [addDays(today, -29), today];
     case "this_month": return [iso(new Date(t.getFullYear(), t.getMonth(), 1)), today];
     case "this_quarter": return [iso(new Date(t.getFullYear(), q * 3, 1)), today];

@@ -307,8 +307,9 @@ function renderTop() {
   T0.innerHTML = `<a class="rb-back" href="${isPaidDoc(ST.doc) ? "#builder-paid" : "#builder"}" title="All reports">←</a>
     <input class="rb-name" id="rb-name" value="${esc(doc.name)}" aria-label="Report name">${doc.kind === "template" ? `<span class="rb-badge">Template</span>` : ""}
     <select id="rb-brand" aria-label="Brand / client"><option value="">Choose brand…</option>${SMA.brands.map(b => opt(b.id, b.name, doc.brand)).join("")}</select>
-    <span class="rb-range"><select id="rb-preset" aria-label="Reporting period">${PRESETS.map(([k, l]) => opt(k, l, pr.preset || "last_month")).join("")}</select>
-      ${pr.preset === "custom" ? `<input type="date" id="rb-from" value="${pr.from || P.from}"><input type="date" id="rb-to" value="${pr.to || P.to}">` : `<span class="rb-rl">${esc(P.label)}</span>`}</span>
+    <span class="rb-range"><select id="rb-preset" aria-label="Reporting period">${PRESETS.map(([k, l]) => { const [a, z] = k === "custom" ? [pr.from || P.from, pr.to || P.to] : presetRange(k); const sel = (pr.preset || "last_month") === k;
+        return `<option value="${k}" ${sel ? "selected" : ""}>${esc(l)}${k === "custom" && !sel ? "…" : " · " + esc(spanLabel(a, z))}</option>`; }).join("")}</select>
+      ${pr.preset === "custom" ? `<input type="date" id="rb-from" value="${pr.from || P.from}" aria-label="From"><input type="date" id="rb-to" value="${pr.to || P.to}" aria-label="To"><button type="button" class="btn primary" id="rb-rapply" data-act="rapply" style="padding:6px 12px">Apply</button>` : ""}</span>
     <span class="spacer"></span>
     <span class="rb-iconbtns">${TB("undo", "Undo (Ctrl+Z)", "↶", ST.hist.length < 2 ? "disabled" : "")}${TB("redo", "Redo (Ctrl+Y)", "↷", ST.fut.length ? "" : "disabled")}</span>
     <span class="rb-zoom">${TB("zout", "Zoom out", "−")}<select id="rb-zoomsel" aria-label="Zoom">${[[.5, "50%"], [.75, "75%"], [1, "100%"], [1.25, "125%"], [1.5, "150%"], [2, "200%"], ["fit", "Fit"]].map(([v, l]) => `<option value="${v}" ${v === ST.zoom || (v === "fit" && ST.fit) ? "selected" : ""}>${l}</option>`).join("")}${![.5, .75, 1, 1.25, 1.5, 2].includes(ST.zoom) && !ST.fit ? `<option selected>${Math.round(ST.zoom * 100)}%</option>` : ""}</select>${TB("zin", "Zoom in", "+")}</span>
