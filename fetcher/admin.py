@@ -734,6 +734,15 @@ class H(BaseHTTPRequestHandler):
                 except RuntimeError as e:
                     return self.send(502, {"error": "Meta: " + str(e)[:300]}) or True
                 return self.send(405, {"error": "Method not allowed"}) or True
+            if path == "/api/sma/backfill":
+                if m == "GET":
+                    return self.send(200, {"backfill": sma_meta.BACKFILL}) or True
+                if m == "POST":
+                    try:
+                        return self.send(202, {"backfill": sma_meta.backfill_all(str(self.body().get("month", "")), (self.user or {}).get("email", "") if isinstance(getattr(self, "user", None), dict) else "")}) or True
+                    except (ValueError, RuntimeError) as e:
+                        return self.send(400, {"error": str(e)}) or True
+                return self.send(405, {"error": "Method not allowed"}) or True
             ar = re.fullmatch(r"/api/sma/brands/(b[0-9a-f]{8})/audience/refresh", path)
             if ar and m == "POST":
                 import sma_pages

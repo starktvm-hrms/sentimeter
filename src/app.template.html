@@ -2037,9 +2037,25 @@ async function smaRefresh(){
   if(a&&a.closest&&a.closest("#sma-root")&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)){const r=smaRoute();const b=r.bid&&SMA.brands.find(x=>x.id===r.bid);clearTimeout(SMA.poll);if(b&&smaBusy(b))SMA.poll=setTimeout(smaRefresh,2000);return;}
   renderSMA();
 }
+/* fetch one past month for every brand (background run on the server) */
+let BF_POLL=null;
+function bfPaint(B){const msg=$("bf-msg"),log=$("bf-log"),go=$("bf-go");if(!msg)return;
+  const ml=B.month?new Date(B.month+"-15").toLocaleDateString("en-IN",{month:"long",year:"numeric"}):"";
+  if(go)go.disabled=!!B.running;msg.textContent=B.running?`Fetching ${ml} for every brand…`:B.finished?`${ml}: finished ${relAgo(B.finished)}. Open a brand's reports to see it.`:"";
+  log.innerHTML=(B.log||[]).slice(-14).map(l=>`<div class="${/failed/.test(l.text)?"neg-c":""}">${esc(l.text)}</div>`).join("");}
+async function bfStatus(){try{const B=(await smaApi("/backfill")).backfill||{};bfPaint(B);clearTimeout(BF_POLL);if(B.running)BF_POLL=setTimeout(bfStatus,5000);else if(B.finished&&BF_POLL!==null){BF_POLL=null;SMA.brands=null;Object.keys(SMA.metaFor).forEach(k=>delete SMA.metaFor[k]);}}catch(e){}}
+function bfBind(){const go=$("bf-go");if(!go)return;
+  go.onclick=async()=>{const m=$("bf-month").value;go.disabled=true;$("bf-msg").textContent="Starting…";
+    try{const r=await smaApi("/backfill",{method:"POST",body:JSON.stringify({month:m})});bfPaint(r.backfill||{});BF_POLL=setTimeout(bfStatus,4000);}catch(e){go.disabled=false;$("bf-msg").textContent=e.message;$("bf-msg").className="hint neg-c";}};
+  bfStatus();}
 function renderBrands(root){
   root.innerHTML=`<div class="page-head"><div><h1>Social Media Analytics</h1><p class="sub">Performance reports from each brand's own social accounts, connected through the platforms' official APIs.</p></div></div>
   <div class="card"><div class="card-body"><div class="toolbar"><input type="text" id="sma-new" placeholder="New brand name, e.g. Kerala Tourism" style="flex:1;min-width:220px" aria-label="New brand name"><button class="btn primary" id="sma-add" type="button">Add brand</button><span id="sma-msg" class="hint"></span></div></div></div>
+  <div class="card no-print"><div class="card-head"><h2>Fetch a past month for every brand</h2><span class="hint">Facebook & Instagram for that month, YouTube & LinkedIn for the past year, X posts of that month</span></div><div class="card-body">
+    <div class="toolbar" style="margin:0"><select class="select" id="bf-month" aria-label="Month">${(()=>{const o=[];const n=new Date();for(let i=1;i<=13;i++){const d=new Date(Date.UTC(n.getFullYear(),n.getMonth()-i,1));o.push(`<option value="${d.toISOString().slice(0,7)}">${d.toLocaleDateString("en-IN",{month:"long",year:"numeric",timeZone:"UTC"})}</option>`);}return o.join("");})()}</select>
+      <button class="btn primary" type="button" id="bf-go">Fetch for all brands</button><span class="hint" id="bf-msg"></span></div>
+    <p class="hint" style="margin:8px 0 0">Runs in the background (a few minutes). Facebook, Instagram, YouTube and LinkedIn use the connected accounts at no cost; X uses one Apify run per brand for that month's own posts. Instagram keeps followers-per-day for the last 30 days only, so older months show reach, views and interactions but not new followers.</p>
+    <div id="bf-log" class="hint" style="margin-top:6px"></div></div></div>
   <div class="eyebrow">Brands</div>
   ${SMA.brands.length?`<div class="brand-grid">${SMA.brands.map(b=>{const li=b.linkedin,s=b.linkedin_summary||{};const ok=li.connected&&li.org_urn;
     const ms=b.meta_summary||{};const fbOk=b.meta.page_connected,igOk=fbOk&&b.meta.ig_id;const ytOk=b.youtube.connected&&b.youtube.channel_id;const ys=b.youtube_summary||{};const n=[ok,fbOk,igOk,ytOk].filter(Boolean).length;
@@ -2060,6 +2076,7 @@ function renderBrands(root){
     try{const j=await smaApi("/brands",{method:"POST",body:JSON.stringify({name:n})});SMA.brands=null;location.hash=`sma-${j.brand.id}-settings`;}catch(e){smaMsg(e.message,true);}};
   $("sma-add").onclick=add;$("sma-new").onkeydown=e=>{if(e.key==="Enter")add();};
   bindApps();
+  bfBind();
 }
 const APPS_INFO={
   linkedin:{name:"LinkedIn",badge:`<span class="src" style="background:var(--c8)">in</span>`,idl:"Client ID",secl:"Client Secret",

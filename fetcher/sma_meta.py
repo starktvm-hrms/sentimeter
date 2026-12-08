@@ -408,7 +408,8 @@ def _audience(bid, page_id, ig_id, notes):
     return out
 
 
-def sync(bid, full=False):
+def sync(bid, full=False, month=None):
+    """month (YYYY-MM): read that past month's Facebook and Instagram daily figures instead of the latest days."""
     k = key(bid)
     if k in sma.SYNCING:
         raise RuntimeError("A Facebook/Instagram sync for this brand is already running.")
@@ -428,6 +429,11 @@ def sync(bid, full=False):
         today0 = int(datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
         fb_days = 364 if (full or not d.get("fb_daily")) else 35
         since = today0 - fb_days * 86400
+        fb_until = today0
+        if month:   # one past month (backfill)
+            m0 = datetime.strptime(month + "-01", "%Y-%m-%d").replace(tzinfo=timezone.utc)
+            m1 = (m0 + timedelta(days=32)).replace(day=1)
+            since, fb_until = int(m0.timestamp()), min(int(m1.timestamp()), today0)
 
         # ---- Facebook Page
         try:
@@ -456,14 +462,14 @@ def sync(bid, full=False):
                 ("unfollows", ["page_daily_unfollows_unique", "page_fan_removes_unique"], "Facebook unfollows"),
                 ("page_views", ["page_views_total"], "Facebook page views"),
                 ("video_views", ["page_video_views"], "Facebook video views")):
-            name, ser = _first_available(bid, page_id, names, since, today0, 90, notes, label)
+            name, ser = _first_available(bid, page_id, names, since, fb_until, 90, notes, label)
             for day, v in ser.items():
                 fb.setdefault(day, {})[field] = v
             if name:
                 d.setdefault("metric_names", {})[f"fb_{field}"] = name
         # views split into organic and from ads (Meta's replacement for page_impressions_paid / _organic)
         try:
-            split = _series_split(bid, page_id, "page_media_view", since, today0, 90, "is_from_ads")
+            split = _series_split(bid, page_id, "page_media_view", since, fb_until, 90, "is_from_ads")
             for day, (org, ads) in split.items():
                 fb.setdefault(day, {}).update({"views_organic": org, "views_ads": ads})
             if not split:
@@ -542,15 +548,15 @@ def sync(bid, full=False):
             ig_days = 29 if (full or not d.get("ig_daily")) else 3
             for field, metric in (("reach", "reach"), ("followers_gained", "follower_count")):
                 try:
-                    ser = _series(bid, ig_id, metric, today0 - min(ig_days, 29) * 86400, today0, 29)
+                    ser = _series(bid, ig_id, metric, since, fb_until, 29) if month else _series(bid, ig_id, metric, today0 - min(ig_days, 29) * 86400, today0, 29)
                     for day, v in ser.items():
                         ig.setdefault(day, {})[field] = v
                 except Exception as e:
                     notes.append(f"Instagram {metric} unavailable ({str(e)[:160]})")
             totals = ["views", "total_interactions", "likes", "comments", "shares", "saves", "profile_views", "accounts_engaged"]
             ok_metrics = list(totals)
-            for i in range(ig_days, 0, -1):
-                s, e = today0 - i * 86400, today0 - (i - 1) * 86400
+            windows = [(t, t + 86400) for t in range(since, fb_until, 86400)] if month else [(today0 - i * 86400, today0 - (i - 1) * 86400) for i in range(ig_days, 0, -1)]
+            for s, e in windows:
                 day = datetime.fromtimestamp(s, timezone.utc).strftime("%Y-%m-%d")
                 vals = {}
                 try:
@@ -669,6 +675,62 @@ def sync(bid, full=False):
         raise
     finally:
         sma.SYNCING.discard(k)
+
+
+BACKFILL = {"running": False, "month": None, "log": [], "started": None, "finished": None}
+
+
+def backfill_all(month, user=""):
+    """Fetch one past month for every brand: Facebook + Instagram (that month), YouTube and LinkedIn (a full sync: their APIs
+    give the past year), X (the brand's own posts of that month via Apify: a small, capped run). Runs in the background."""
+    import sma_youtube, sma_extra
+    if BACKFILL["running"]:
+        raise RuntimeError("A past-month fetch is already running.")
+    if not re.fullmatch(r"20\d\d-(0[1-9]|1[0-2])", str(month or "")):
+        raise ValueError("Choose a month.")
+    m0 = datetime.strptime(month + "-01", "%Y-%m-%d").date()
+    m1 = ((m0.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1))
+    if m0 > datetime.now(timezone.utc).date():
+        raise ValueError("That month hasn't started yet.")
+    BACKFILL.update({"running": True, "month": month, "log": [], "started": sma.iso(), "finished": None, "by": user})
+    note = lambda t: BACKFILL["log"].append({"at": sma.iso(), "text": t[:300]})
+
+    def run():
+        try:
+            for b in sma.brands():
+                bid, name = b["id"], b.get("name") or b["id"]
+                m = cfg(b)
+                if m.get("page_id") and sma.secret(bid, "fb_page_token"):
+                    try:
+                        sync(bid, month=month)
+                        note(f"{name}: Facebook & Instagram {month} fetched")
+                    except Exception as e:
+                        note(f"{name}: Facebook & Instagram failed ({e})")
+                try:
+                    if sma_youtube.active(b):
+                        for cid in [c.get("id") if isinstance(c, dict) else c for c in (sma_youtube.channels(b) or [])]:
+                            if cid:
+                                sma_youtube.sync(bid, True, cid)
+                        note(f"{name}: YouTube (past year) fetched")
+                except Exception as e:
+                    note(f"{name}: YouTube failed ({e})")
+                try:
+                    if (b.get("linkedin") or {}).get("org_urn"):
+                        sma.li_sync(bid, True)
+                        note(f"{name}: LinkedIn (past year) fetched")
+                except Exception as e:
+                    note(f"{name}: LinkedIn failed ({e})")
+                try:
+                    if sma_extra.config(b)["handles"].get("x") and sma_extra.config(b)["apify"].get("x"):
+                        sma_extra.sync_scrape(bid, "x", False, m0.isoformat(), m1.isoformat())
+                        note(f"{name}: X posts of {month} fetched")
+                except Exception as e:
+                    note(f"{name}: X failed ({e})")
+        finally:
+            BACKFILL.update({"running": False, "finished": sma.iso()})
+            sma.log(f"backfill {month}: done ({len(BACKFILL['log'])} steps)")
+    threading.Thread(target=run, daemon=True).start()
+    return BACKFILL
 
 
 def sync_async(bid, full=False):
