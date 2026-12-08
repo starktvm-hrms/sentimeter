@@ -474,7 +474,7 @@ def sync(bid, full=False):
             cutoff = sma.iso(time.time() - (400 if fb_days > 35 else 45) * 86400)
             posts, after, pages = [], None, 0
             while pages < 12:
-                prm = {"fields": "id,message,created_time,permalink_url,full_picture,shares,reactions.summary(true).limit(0),comments.summary(true).limit(0)", "limit": 50}
+                prm = {"fields": "id,message,created_time,permalink_url,full_picture,status_type,attachments.limit(1){media_type},shares,reactions.summary(true).limit(0),comments.summary(true).limit(0)", "limit": 50}
                 if after:
                     prm["after"] = after
                 j = graph(bid, f"{page_id}/posts", prm)
@@ -482,6 +482,7 @@ def sync(bid, full=False):
                 for x in rows:
                     posts.append({"id": x["id"], "text": (x.get("message") or "")[:1200], "published": (x.get("created_time") or "")[:19] + "Z",
                                   "url": x.get("permalink_url", ""), "picture": x.get("full_picture", ""),
+                                  "media": (((x.get("attachments") or {}).get("data") or [{}])[0].get("media_type") or x.get("status_type") or ""),
                                   "reactions": _num(((x.get("reactions") or {}).get("summary") or {}).get("total_count")),
                                   "comments": _num(((x.get("comments") or {}).get("summary") or {}).get("total_count")),
                                   "shares": _num((x.get("shares") or {}).get("count")), "views": None, "reach": None})
@@ -600,7 +601,7 @@ def sync(bid, full=False):
                 media = []
                 for x in raw:
                     it = {"id": x["id"], "text": (x.get("caption") or "")[:1200], "published": (x.get("timestamp") or "")[:19] + "Z",
-                          "url": x.get("permalink", ""), "type": x.get("media_product_type") or x.get("media_type", ""),
+                          "url": x.get("permalink", ""), "type": x.get("media_product_type") or x.get("media_type", ""), "media": x.get("media_type", ""),
                           "likes": _num(x.get("like_count")), "comments": _num(x.get("comments_count")), "reach": None, "views": None, "saves": None, "shares": None,
                           "picture": x.get("thumbnail_url") or (x.get("media_url") if x.get("media_type") != "VIDEO" else "") or ""}
                     it["thumb"] = sma.cache_thumb(bid, "ig", x["id"], it["picture"]) or None

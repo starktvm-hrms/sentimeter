@@ -16,7 +16,7 @@ ENV_FILE = os.environ.get("SENTIMETER_ENV", "/etc/sentimeter.env")
 X_ACTOR = fetch.X_ACTOR
 IG_PROFILE_ACTOR = "apify~instagram-profile-scraper"
 FB_PAGES_ACTOR = "apify~facebook-pages-scraper"
-SECTIONS = ("handles", "x", "listening", "competitors", "pages", "follow", "audience")
+SECTIONS = ("handles", "x", "listening", "competitors", "pages", "follow", "audience", "content")
 HANDLE_KEYS = ("facebook", "instagram", "x", "linkedin", "youtube", "tiktok")
 APIFY_PLATFORMS = ("facebook", "instagram", "x", "linkedin", "youtube", "tiktok")
 APIFY_ACTORS = {"facebook": "apify~facebook-posts-scraper", "instagram": "apify~instagram-post-scraper", "x": X_ACTOR,
@@ -75,7 +75,7 @@ def clean_handle(v, platform):
 def config(b):
     r = dict((b or {}).get("report") or {})
     secs = r.get("sections") or {}
-    r["sections"] = {k: bool(secs.get(k, k in ("pages", "follow", "audience"))) for k in SECTIONS}   # brand pages, follower comparison: on unless switched off
+    r["sections"] = {k: bool(secs.get(k, k in ("pages", "follow", "audience", "content"))) for k in SECTIONS}   # brand pages, follower comparison: on unless switched off
     r["handles"] = {k: (r.get("handles") or {}).get(k, "") for k in HANDLE_KEYS}
     r["weekly"] = bool(r.get("weekly"))
     ap = r.get("apify") or {}
@@ -83,6 +83,7 @@ def config(b):
     r["alert_id"] = r.get("alert_id") or ""
     comp = r.get("competitors") or {}
     r["competitors"] = {g: list(comp.get(g) or []) for g in ("national", "international")}
+    r["categories"] = [c for c in (r.get("categories") or []) if isinstance(c, dict) and c.get("name")]
     return r
 
 
@@ -107,6 +108,14 @@ def update(bid, body):
         if v and not re.fullmatch(r"[A-Za-z0-9_\-]{1,40}", v):  # "__brand__" = every alert linked to this brand
             raise ValueError("Unknown listening alert.")
         cur["alert_id"] = v
+    if isinstance(rep.get("categories"), list):   # content categories: a post belongs to the first whose words appear in it
+        cats = []
+        for c in rep["categories"][:12]:
+            name = " ".join(str((c or {}).get("name") or "").split())[:40]
+            words = [" ".join(str(w).split())[:40] for w in ((c or {}).get("words") or []) if str(w).strip()][:40]
+            if name and words:
+                cats.append({"name": name, "words": words})
+        cur["categories"] = cats
     if isinstance(rep.get("competitors"), dict):
         comp = {}
         for g in ("national", "international"):
@@ -298,6 +307,7 @@ def scrape_map(plat, i, h):
         return ({"id": pid, "text": str(i.get("fullText") or i.get("text") or "")[:1200], "published": _x_date(i.get("createdAt")),
                  "url": i.get("url") or i.get("twitterUrl") or f"https://x.com/{h}/status/{pid}",
                  "picture": _first(i, "extendedEntities.media.0.media_url_https", "entities.media.0.media_url_https", "media.0.media_url_https", "media.0.url") or "",
+                 "media": _first(i, "extendedEntities.media.0.type", "entities.media.0.type", "media.0.type") or "",
                  "likes": _n(i.get("likeCount")), "reposts": _n(i.get("retweetCount")), "replies": _n(i.get("replyCount")),
                  "quotes": _n(i.get("quoteCount")), "bookmarks": _n(i.get("bookmarkCount")), "views": _n(i.get("viewCount"))} if pid else None), prof
     if plat == "facebook":
@@ -305,7 +315,8 @@ def scrape_map(plat, i, h):
         return ({"id": pid, "text": str(_first(i, "text", "message", "postText") or "")[:1200], "published": _date(_first(i, "time", "timestamp", "date")),
                  "url": _first(i, "url", "topLevelUrl") or "", "picture": _first(i, "media.0.thumbnail", "media.0.photo_image.uri", "media.0.image.uri", "thumbnail", "fullPicture") or "",
                  "likes": _n(_first(i, "likes", "reactionsCount")), "comments": _n(_first(i, "comments", "commentsCount")), "shares": _n(_first(i, "shares", "sharesCount")),
-                 "views": _n(_first(i, "viewsCount", "videoViewCount"))} if pid else None), None
+                 "views": _n(_first(i, "viewsCount", "videoViewCount")),
+                 "media": "video" if (_first(i, "viewsCount", "videoViewCount") is not None or _first(i, "media.0.__typename") == "Video") else ""} if pid else None), None
     if plat == "instagram":
         pid = str(_first(i, "id", "shortCode") or "")
         prof = {"name": i.get("ownerFullName"), "followers": None} if i.get("ownerUsername") else None
@@ -318,7 +329,8 @@ def scrape_map(plat, i, h):
         return ({"id": pid, "text": str(_first(i, "content", "text", "commentary") or "")[:1200], "published": _date(_first(i, "postedAt.timestamp", "postedAt.date", "postedAt", "date")),
                  "url": _first(i, "linkedinUrl", "url", "postUrl") or "", "picture": _first(i, "postImages.0.url", "images.0.url", "image.url", "article.image.url") or "",
                  "likes": _n(_first(i, "engagement.likes", "numLikes")), "comments": _n(_first(i, "engagement.comments", "numComments")),
-                 "shares": _n(_first(i, "engagement.shares", "numShares"))} if pid else None), ({"name": _first(i, "author.name"), "followers": foll} if foll is not None else None)
+                 "shares": _n(_first(i, "engagement.shares", "numShares")),
+                 "media": "video" if _first(i, "postVideo", "video", "videoUrl") else ("document" if _first(i, "document", "postDocument") else "")} if pid else None), ({"name": _first(i, "author.name"), "followers": foll} if foll is not None else None)
     if plat == "youtube":
         pid = str(_first(i, "id") or "")
         prof = {"name": i.get("channelName"), "followers": _n(_first(i, "numberOfSubscribers", "channelSubscribers"))}

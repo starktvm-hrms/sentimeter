@@ -153,6 +153,7 @@ function widgetPanel(e) {
     net3: F("Network", inSel(ck("net"), [["fb", "Facebook"], ["ig", "Instagram"], ["x", "X"]], c.net), "Posts made in the report's month (the month of the period's last day)."),
     cmetric: F("Compare by", inSel(ck("cmetric"), CPM, c.cmetric)),
     cstyle: F("Show as", inSel(ck("cstyle"), [["bars", "Bar chart"], ["table", "Table"]], c.cstyle)),
+    cby: F("Group posts by", inSel(ck("cby"), (k === "contentmix" ? [["auto", "Categories if set, else format"]] : []).concat([["format", "Format (video, photo, carousel…)"], ["category", "Content categories"]]), c.cby || (k === "contentmix" ? "auto" : "format")), "Content categories are set per brand in Brand › Settings › Report."),
     anet: F("Platform", inSel(ck("net"), AUD_NETS, AUD_NETS.some(x => x[0] === c.net) ? c.net : "instagram"), "Facebook & Instagram: followers. YouTube: viewers (last 90 days)."),
     ashow: F("Show", inSel(ck("ashow"), [["all", "Age & gender, cities and countries"], ["age", "Age & gender"], ["places", "Cities and countries"], ["cities", "Top cities"], ["countries", "Top countries"]], c.ashow || "all")),
     aman: (() => { const b = brandOf(ST.doc, c); if (!b) return ""; const net = AUD_NETS.some(x => x[0] === c.net) ? c.net : "instagram", Pp = rbPeriod(ST.doc, c.period);

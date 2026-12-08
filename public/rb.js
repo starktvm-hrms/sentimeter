@@ -571,13 +571,15 @@ const WIDGETS = {
   growth: { label: "Audience growth", ic: "growth", w: 460, h: 260, cfg: {} },
   geo: { label: "Geographic insights", ic: "geo", w: 360, h: 260, cfg: { limit: 8, alert: "" } },
   xstats: { label: "X performance", ic: "kpi", w: 698, h: 440, cfg: { xshow: "all", limit: 5 } },
+  contentmix: { label: "Content type mix", ic: "donut", w: 460, h: 330, cfg: { cby: "auto", platform: "all" } },
+  contentcmp: { label: "Content type comparison", ic: "bar", w: 460, h: 330, cfg: { cby: "format", platform: "all" } },
   audience: { label: "Audience & demographics", ic: "geo", w: 698, h: 460, cfg: { showTitle: false, net: "instagram", ashow: "all", limit: 8 } },
   followcmp: { label: "Monthly follower comparison", ic: "growth", w: 698, h: 360, cfg: { showTitle: false, net: "facebook", months: 2, flayout: "side", fzero: false, fcolor: "" } },
   pagecard: { label: "Brand page preview", ic: "posts", w: 698, h: 380, cfg: { showTitle: false, net: "facebook", pcover: true, pbio: true, pstats: true, pmeta: true, coverImg: "", picImg: "", bioText: "" } },
   compposts: { label: "Competitor posts", ic: "competitor", w: 698, h: 360, cfg: { net: "fb", cmetric: "eng", cstyle: "bars", group: "all", limit: 10 } }
 };
 const WIDGET_GROUPS = [["Metrics", ["kpi", "table", "platcompare", "growth", "followcmp", "audience"]], ["Charts", ["line", "bar", "area", "pie", "donut"]],
-  ["Listening & competitors", ["sentiment", "topmentions", "hashtags", "geo", "competitor", "sov"]], ["Content", ["pagecard", "postlist", "topposts"]], ["X (public data)", ["xstats"]]];
+  ["Listening & competitors", ["sentiment", "topmentions", "hashtags", "geo", "competitor", "sov"]], ["Content", ["pagecard", "contentmix", "contentcmp", "postlist", "topposts"]], ["X (public data)", ["xstats"]]];
 
 function manualRows(txt) {
   return String(txt || "").split(/\n/).map(l => l.split(/[,\t]/)).filter(a => a.length >= 2 && a[0].trim() && !isNaN(parseFloat(a[1]))).map(a => [a[0].trim(), parseFloat(a[1])]);
@@ -715,6 +717,11 @@ function widgetBody(el, doc, c, w, h) {
   if (k === "xstats") return xstatsBody(doc, c, b, P, w, h);
   if (k === "pagecard") return pagecardBody(doc, c, b, w, h);
   if (k === "followcmp") return followcmpBody(doc, c, b, P, w, h);
+  if (k === "contentmix" || k === "contentcmp") { const M = model(b, P), ps = postsOf(M, c.platform, c.campaign);
+    if (ps.length < 1) return `<div class="rbc-empty">No posts in this period</div>`;
+    const by = c.cby === "category" || (c.cby === "auto" && ((((b.extra || {}).config || {}).categories) || []).length) ? "category" : "format", rows = contentRows(ps, by, b);
+    if (by === "category" && !((((b.extra || {}).config || {}).categories) || []).length) return `<div class="rbc-empty">Add ${esc(b.name)}'s content categories in Brand › Settings › Report (e.g. "Nature: forest, river, #nature")</div>`;
+    return k === "contentmix" ? contentMixHTML(rows, { w, h }) : contentCmpHTML(rows, { w, h }); }
   if (k === "audience" && net0(c) !== "youtube" && audNeeds(b) && !AUD_TRIED[b.id]) audEnsure(b).then(ch => { if (ch && ST && ST.doc) { renderStage(); renderNavSoon(); } });
   if (k === "audience") { const net = AUD_NETS.some(x => x[0] === c.net) ? c.net : "instagram", Au = audienceOf(b, net, (P.allDays[P.allDays.length - 1] || localDay(new Date())).slice(0, 7));
     if (!Au.has) return `<div class="rbc-empty">No ${esc(AUD_NETS.find(x => x[0] === net)[1])} audience data for ${esc(b.name)} yet: it arrives with the next sync${net === "facebook" ? " (cities and countries; age & gender can be typed in this element's Content tab)" : ""}, or type it in this element's Content tab.</div>`;
@@ -815,6 +822,7 @@ function widgetFields(k) {
     pagecard: [...brand, "pnet", "pparts", "pimgs"],
     followcmp: [...brand, "fnet", "fmonths", "fmanual", "flayout", "fcolor", "fzero"],
     audience: [...brand, "anet", "ashow", "limit", "aman"],
+    contentmix: [...brand, "platform", "cby", "campaign", ...per], contentcmp: [...brand, "platform", "cby", "campaign", ...per],
     compposts: [...brand, "net3", "cmetric", "cstyle", "group", "limit", ...per]
   };
   return F[k] || brand;
@@ -877,6 +885,7 @@ function T(doc) {
           w("donut", 48, 716, 340, 280, { title: "Reach share", metric: "reach" }), w("growth", 402, 716, 344, 280, { title: "Audience growth" })]),
         ...followPage("Follower growth"),
         ...audPage("Audience"),
+        page("Content mix", [H("Content type mix"), w("contentmix", 48, 150, 340, 330, { title: "Content type mix", showTitle: true }), w("contentcmp", 402, 150, 344, 330, { title: "Video vs photo (avg)", showTitle: true })]),
         page("Top content", [H("Top performing posts"), w("topposts", 48, 146, 698, 380, { title: "Top posts by engagement", limit: 3 }),
           w("bar", 48, 542, 698, 270, { title: "Posts published per day", metric: "posts", mode: "daily", split: true })]),
         page("All posts", [H("All posts this month"), w("postlist", 48, 146, 698, 900, { showTitle: false, limit: 9, cols: 3 })]),
@@ -2053,6 +2062,7 @@ function widgetPanel(e) {
     net3: F("Network", inSel(ck("net"), [["fb", "Facebook"], ["ig", "Instagram"], ["x", "X"]], c.net), "Posts made in the report's month (the month of the period's last day)."),
     cmetric: F("Compare by", inSel(ck("cmetric"), CPM, c.cmetric)),
     cstyle: F("Show as", inSel(ck("cstyle"), [["bars", "Bar chart"], ["table", "Table"]], c.cstyle)),
+    cby: F("Group posts by", inSel(ck("cby"), (k === "contentmix" ? [["auto", "Categories if set, else format"]] : []).concat([["format", "Format (video, photo, carousel…)"], ["category", "Content categories"]]), c.cby || (k === "contentmix" ? "auto" : "format")), "Content categories are set per brand in Brand › Settings › Report."),
     anet: F("Platform", inSel(ck("net"), AUD_NETS, AUD_NETS.some(x => x[0] === c.net) ? c.net : "instagram"), "Facebook & Instagram: followers. YouTube: viewers (last 90 days)."),
     ashow: F("Show", inSel(ck("ashow"), [["all", "Age & gender, cities and countries"], ["age", "Age & gender"], ["places", "Cities and countries"], ["cities", "Top cities"], ["countries", "Top countries"]], c.ashow || "all")),
     aman: (() => { const b = brandOf(ST.doc, c); if (!b) return ""; const net = AUD_NETS.some(x => x[0] === c.net) ? c.net : "instagram", Pp = rbPeriod(ST.doc, c.period);

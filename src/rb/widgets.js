@@ -37,13 +37,15 @@ const WIDGETS = {
   growth: { label: "Audience growth", ic: "growth", w: 460, h: 260, cfg: {} },
   geo: { label: "Geographic insights", ic: "geo", w: 360, h: 260, cfg: { limit: 8, alert: "" } },
   xstats: { label: "X performance", ic: "kpi", w: 698, h: 440, cfg: { xshow: "all", limit: 5 } },
+  contentmix: { label: "Content type mix", ic: "donut", w: 460, h: 330, cfg: { cby: "auto", platform: "all" } },
+  contentcmp: { label: "Content type comparison", ic: "bar", w: 460, h: 330, cfg: { cby: "format", platform: "all" } },
   audience: { label: "Audience & demographics", ic: "geo", w: 698, h: 460, cfg: { showTitle: false, net: "instagram", ashow: "all", limit: 8 } },
   followcmp: { label: "Monthly follower comparison", ic: "growth", w: 698, h: 360, cfg: { showTitle: false, net: "facebook", months: 2, flayout: "side", fzero: false, fcolor: "" } },
   pagecard: { label: "Brand page preview", ic: "posts", w: 698, h: 380, cfg: { showTitle: false, net: "facebook", pcover: true, pbio: true, pstats: true, pmeta: true, coverImg: "", picImg: "", bioText: "" } },
   compposts: { label: "Competitor posts", ic: "competitor", w: 698, h: 360, cfg: { net: "fb", cmetric: "eng", cstyle: "bars", group: "all", limit: 10 } }
 };
 const WIDGET_GROUPS = [["Metrics", ["kpi", "table", "platcompare", "growth", "followcmp", "audience"]], ["Charts", ["line", "bar", "area", "pie", "donut"]],
-  ["Listening & competitors", ["sentiment", "topmentions", "hashtags", "geo", "competitor", "sov"]], ["Content", ["pagecard", "postlist", "topposts"]], ["X (public data)", ["xstats"]]];
+  ["Listening & competitors", ["sentiment", "topmentions", "hashtags", "geo", "competitor", "sov"]], ["Content", ["pagecard", "contentmix", "contentcmp", "postlist", "topposts"]], ["X (public data)", ["xstats"]]];
 
 function manualRows(txt) {
   return String(txt || "").split(/\n/).map(l => l.split(/[,\t]/)).filter(a => a.length >= 2 && a[0].trim() && !isNaN(parseFloat(a[1]))).map(a => [a[0].trim(), parseFloat(a[1])]);
@@ -181,6 +183,11 @@ function widgetBody(el, doc, c, w, h) {
   if (k === "xstats") return xstatsBody(doc, c, b, P, w, h);
   if (k === "pagecard") return pagecardBody(doc, c, b, w, h);
   if (k === "followcmp") return followcmpBody(doc, c, b, P, w, h);
+  if (k === "contentmix" || k === "contentcmp") { const M = model(b, P), ps = postsOf(M, c.platform, c.campaign);
+    if (ps.length < 1) return `<div class="rbc-empty">No posts in this period</div>`;
+    const by = c.cby === "category" || (c.cby === "auto" && ((((b.extra || {}).config || {}).categories) || []).length) ? "category" : "format", rows = contentRows(ps, by, b);
+    if (by === "category" && !((((b.extra || {}).config || {}).categories) || []).length) return `<div class="rbc-empty">Add ${esc(b.name)}'s content categories in Brand › Settings › Report (e.g. "Nature: forest, river, #nature")</div>`;
+    return k === "contentmix" ? contentMixHTML(rows, { w, h }) : contentCmpHTML(rows, { w, h }); }
   if (k === "audience" && net0(c) !== "youtube" && audNeeds(b) && !AUD_TRIED[b.id]) audEnsure(b).then(ch => { if (ch && ST && ST.doc) { renderStage(); renderNavSoon(); } });
   if (k === "audience") { const net = AUD_NETS.some(x => x[0] === c.net) ? c.net : "instagram", Au = audienceOf(b, net, (P.allDays[P.allDays.length - 1] || localDay(new Date())).slice(0, 7));
     if (!Au.has) return `<div class="rbc-empty">No ${esc(AUD_NETS.find(x => x[0] === net)[1])} audience data for ${esc(b.name)} yet: it arrives with the next sync${net === "facebook" ? " (cities and countries; age & gender can be typed in this element's Content tab)" : ""}, or type it in this element's Content tab.</div>`;
@@ -281,6 +288,7 @@ function widgetFields(k) {
     pagecard: [...brand, "pnet", "pparts", "pimgs"],
     followcmp: [...brand, "fnet", "fmonths", "fmanual", "flayout", "fcolor", "fzero"],
     audience: [...brand, "anet", "ashow", "limit", "aman"],
+    contentmix: [...brand, "platform", "cby", "campaign", ...per], contentcmp: [...brand, "platform", "cby", "campaign", ...per],
     compposts: [...brand, "net3", "cmetric", "cstyle", "group", "limit", ...per]
   };
   return F[k] || brand;
