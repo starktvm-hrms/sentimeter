@@ -1513,7 +1513,7 @@ function renderStage() {
   host.parentElement.scrollTop = scrollT; host.parentElement.scrollLeft = scrollL;
   const ov = overflowEls(doc, ST.page);
   const bar = $q("#rb-pagebar");
-  if (bar) bar.innerHTML = `<span class="rb-pname">${esc(pg.name)}</span><span class="hint">Page ${ST.page + 1} of ${doc.pages.length} · ${doc.page.size} ${(pg.orientation || doc.page.orientation)}</span>
+  if (bar) bar.innerHTML = `<span class="rb-pname" title="Double-click to rename (fields like {{reporting_period}} work)">${esc(pageLabel(doc, ST.page))}</span><span class="hint">Page ${ST.page + 1} of ${doc.pages.length} · ${doc.page.size} ${(pg.orientation || doc.page.orientation)}</span>
     ${ov.length ? `<span class="rb-warn">${ov.length} element${ov.length > 1 ? "s" : ""} run past the bottom of the page <button type="button" class="rb-mini" data-act="overflow">Move to a new page</button></span>` : ""}`;
   if (ST.editing) {
     const t = $q(`.rb-el[data-id="${ST.editing}"] .rb-txt`, host);
@@ -1807,6 +1807,32 @@ function moveOverflow() {
   doc.pages.splice(ST.page + 1, 0, np); ST.page += 1; ST.sel = []; commit("overflow"); renderAll();
 }
 
+/* ----- page names: typed names can use {{fields}}; "Page 3" / "… copy" names follow the page's heading ----- */
+const autoName = n => !n || /^Page \d+$/i.test(n) || /\bcopy(\s*\d+)?$/i.test(n);
+function pageLabel(doc, i) {
+  const p = doc.pages[i], vals = fieldValues(doc, i, doc.pages.length), plain = h => { const d = document.createElement("div"); d.innerHTML = h; return (d.textContent || "").replace(/\s+/g, " ").trim(); };
+  if (!autoName(p.name)) return plain(fillFields(esc(p.name), vals)) || p.name;
+  const texts = p.elements.filter(e => e.type === "text" && !e.hidden && plain(e.props.html || "")).sort((a, b) => a.y - b.y || a.x - b.x);
+  const h = texts.find(e => (+e.props.size || 0) >= 20) || texts[0];
+  const t = h ? plain(fillFields(cleanHTML(h.props.html), vals)) : "";
+  return t ? (t.length > 48 ? t.slice(0, 46) + "…" : t) : p.name || "Page " + (i + 1);
+}
+function renamePageInline(i, el) {
+  const p = ST.doc.pages[i]; if (!p || !el || el.querySelector("input")) return;
+  const w = Math.max(80, el.getBoundingClientRect().width);
+  el.innerHTML = `<input type="text" class="rb-pn-in" value="${esc(autoName(p.name) ? pageLabel(ST.doc, i) : p.name)}" style="width:${w}px" aria-label="Page name" placeholder="Page name or {{field}}">`;
+  const inp = el.querySelector("input"); inp.focus(); inp.select(); ST.renaming = true;
+  let done = false;
+  const finish = save => { if (done) return; done = true; ST.renaming = false; const v = inp.value.trim();
+    if (save && v && v !== p.name) { p.name = v.slice(0, 120); commit("rename page"); }
+    renderNav(); renderStage(); if (ST.rtab === "page" || !ST.sel.length) renderRight(); };
+  inp.addEventListener("keydown", ev => { ev.stopPropagation(); if (ev.key === "Enter") finish(true); if (ev.key === "Escape") finish(false); });
+  inp.addEventListener("blur", () => finish(true));
+  inp.addEventListener("click", ev => ev.stopPropagation()); inp.addEventListener("mousedown", ev => ev.stopPropagation());
+}
+document.addEventListener("dblclick", ev => { const t = ev.target.closest && ev.target.closest("#rb-pagebar .rb-pname"); if (!t || !ST || !ST.doc) return;   // the thumbnails use the nav's own double-click
+  ev.preventDefault(); renamePageInline(ST.page, t); });
+
 /* ----- pages ----- */
 function insertPage(at, src) {
   const p = src ? Object.assign(clone(src), { id: uid("p"), name: src.name + " copy" }) : newPage("Page " + (ST.doc.pages.length + 1));
@@ -1823,11 +1849,12 @@ function movePage(from, to) {
 let navTimer = null;
 function renderNavSoon() { clearTimeout(navTimer); navTimer = setTimeout(renderNav, 350); }
 function renderNav() {
-  const nav = $q("#rb-nav"); if (!nav) return;
+  const nav = $q("#rb-nav"); if (!nav || ST.renaming) return;   // not while a page name is being typed
   const doc = ST.doc, TW = 104;
   nav.innerHTML = doc.pages.map((p, i) => { const [pw, ph] = pageDims(doc, p), s = TW / pw;
-    return `<div class="rb-th${i === ST.page ? " on" : ""}" draggable="true" data-pi="${i}" title="${esc(p.name)}"><div class="rb-thv" style="width:${TW}px;height:${Math.round(ph * s)}px"><div style="transform:scale(${s});transform-origin:0 0;width:${pw}px;height:${ph}px">${pageHTML(doc, i, "thumb")}</div></div>
-      <div class="rb-thl"><span class="n">${i + 1}</span><span class="t">${esc(p.name)}</span><button type="button" class="rb-thm" data-pmenu="${i}" aria-label="Page options">⋯</button></div></div>`; }).join("") +
+    const lbl = pageLabel(doc, i);
+    return `<div class="rb-th${i === ST.page ? " on" : ""}" draggable="true" data-pi="${i}" title="${esc(lbl)} · double-click the name to rename"><div class="rb-thv" style="width:${TW}px;height:${Math.round(ph * s)}px"><div style="transform:scale(${s});transform-origin:0 0;width:${pw}px;height:${ph}px">${pageHTML(doc, i, "thumb")}</div></div>
+      <div class="rb-thl"><span class="n">${i + 1}</span><span class="t">${esc(lbl)}</span><button type="button" class="rb-thm" data-pmenu="${i}" aria-label="Page options">⋯</button></div></div>`; }).join("") +
     `<button type="button" class="rb-addpage" data-act="addpage">+ Add page</button>`;
 }
 
@@ -2771,7 +2798,8 @@ function bindEditor(root) {
   nav.addEventListener("click", ev => {
     const m = ev.target.closest("[data-pmenu]"); if (m) { ev.stopPropagation(); return pageMenu(+m.dataset.pmenu, m); }
     if (ev.target.closest('[data-act="addpage"]')) return insertPage(ST.page + 1);
-    const th = ev.target.closest(".rb-th"); if (th) { if (ST.editing) finishEdit(); ST.page = +th.dataset.pi; ST.sel = []; if (ST.fit) ST.zoom = fitZoom(); renderAll(); }
+    const th = ev.target.closest(".rb-th"); if (th) { if (ev.detail >= 2 && ev.target.closest(".rb-thl .t")) return renamePage(+th.dataset.pi);   // double-click on the name: rename
+      if (+th.dataset.pi === ST.page && !ST.editing) { if (ST.sel.length) { ST.sel = []; renderStage(); renderRight(); } return; } if (ST.editing) finishEdit(); ST.page = +th.dataset.pi; ST.sel = []; if (ST.fit) ST.zoom = fitZoom(); renderAll(); }
   });
   nav.addEventListener("dblclick", ev => { const th = ev.target.closest(".rb-th"); if (th) renamePage(+th.dataset.pi); });
   nav.addEventListener("dragstart", ev => { const th = ev.target.closest(".rb-th"); if (th) { ev.dataTransfer.setData("text/rbpage", th.dataset.pi); ev.dataTransfer.effectAllowed = "move"; } });
@@ -2840,7 +2868,7 @@ async function applyTpl(key, how) {
   else { ST.doc.pages.push(...pages); ST.page = ST.doc.pages.length - pages.length; }
   ST.sel = []; commit("template"); await ensureData(ST.doc); renderAll(); toast(how === "replace" ? "Template applied (Ctrl+Z to undo)" : `${pages.length} page${pages.length > 1 ? "s" : ""} added`);
 }
-function renamePage(i) { const n = prompt("Page name", ST.doc.pages[i].name); if (n && n.trim()) { ST.doc.pages[i].name = n.trim().slice(0, 60); commit("rename"); renderNav(); renderStage(); renderRight(); } }
+function renamePage(i) { let el = $q(`#rb-nav [data-pi="${i}"] .rb-thl .t`); if (!el || !el.isConnected) { renderNav(); el = $q(`#rb-nav [data-pi="${i}"] .rb-thl .t`); } if (el) renamePageInline(i, el); }
 function pageMenu(i, anchor) {
   const m = $q("#rb-pmenu"), r = anchor.getBoundingClientRect();
   m.innerHTML = [["rename", "Rename"], ["dup", "Duplicate"], ["up", "Move up"], ["down", "Move down"], ["portrait", "Portrait"], ["landscape", "Landscape"], ["del", "Delete page"]].map(([k, l]) => `<button type="button" data-pm="${k}">${l}</button>`).join("");

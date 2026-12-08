@@ -2429,13 +2429,13 @@ function mrGroup(posts){const groups=[];
 /* promoted (paid) posts: a hand-set tag wins; otherwise the platform's own signal (Facebook paid impressions, LinkedIn ad-only posts) */
 function promoKey(plat,post){return plat+":"+post.id;}
 function isPromoted(b,plat,post){const t=(((SMA.extra[b.id]||{}).promoted)||{})[promoKey(plat,post)];return t?!!t.promoted:!!post.promoted;}
-function mrCollect(b,P){
+function mrCollect(b,P){const only=P.only&&P.only.length?new Set(P.only):null;
   const sum=(a)=>a.reduce((s,v)=>s+(v||0),0),n=v=>v==null||v===""?null:+v;
   const days=P.allDays;
   const dsum=(daily,f)=>{let any=false,s=0;days.forEach(k=>{const v=((daily||{})[k]||{})[f];if(v!=null){any=true;s+=+v||0;}});return any?s:null;};
   const inM=p=>{if(!p||!p.published)return false;const k=localDay(new Date(p.published));return k>=P.from&&k<=P.to;};
   const accts=[],posts=[];
-  const add=(plat,account,followers,gained,list,map)=>{let ps=(list||[]).filter(inM).map(x=>{const m=map(x);return {plat,paid:isPromoted(b,plat,x),fmt:postFormat(plat,x),cat:postCategory(b,(m.title||"")+" "+String(m.text||"")),key:plat+"|"+account,account,id:x.id,text:String(m.text||""),title:m.title||"",published:x.published,url:x.url||"",thumb:x.thumb||null,
+  const add=(plat,account,followers,gained,list,map)=>{if(only&&!only.has(plat))return;let ps=(list||[]).filter(inM).map(x=>{const m=map(x);return {plat,paid:isPromoted(b,plat,x),fmt:postFormat(plat,x),cat:postCategory(b,(m.title||"")+" "+String(m.text||"")),key:plat+"|"+account,account,id:x.id,text:String(m.text||""),title:m.title||"",published:x.published,url:x.url||"",thumb:x.thumb||null,
     pic:/^https:\/\//.test(x.picture||"")?x.picture:plat==="youtube"&&/^[\w-]{6,20}$/.test(x.id||"")?`https://i.ytimg.com/vi/${x.id}/mqdefault.jpg`:null,reach:m.reach,eng:m.eng,toks:mrTokens(m.match!=null?m.match:m.text)};});
     if(P.noPaid)ps=ps.filter(p=>!p.paid);
     posts.push(...ps);accts.push({plat,account,followers,gained,posts:ps.length,reach:ps.some(p=>p.reach!=null)?sum(ps.map(p=>p.reach)):null,eng:sum(ps.map(p=>p.eng))});};
@@ -2455,8 +2455,8 @@ function mrCollect(b,P){
   return {days,accts,posts,groups,plats:[...new Set(accts.map(a=>a.plat))]};}
 /* ----- Monthly report: data model shared by the on-screen deck, the PDF and the PowerPoint ----- */
 const SLC={ol:"93A93C",gr:"5BB542",bl:"4889B1",or:"EEA143",ink:"1B1F1C",mut:"6B726D",ln:"E4E8E4",card:"EFF3EF",line1:"2563EB",line2:"38BDF8",bar:"2563EB"};
-function mrModel(b,Pin){
-  const P=Pin||Object.assign(mrPeriod(b),{noPaid:!!SMA.noPaid});const R=mrCollect(b,P);const mName=P.label;
+function mrModel(b,Pin,opt){
+  const P=Pin||Object.assign(mrPeriod(b),{noPaid:!!SMA.noPaid,only:(opt||{}).only||null});const R=mrCollect(b,P);const mName=P.label;
   const today=localDay(new Date());const days=R.days.filter(d=>d<=today);const toDate=R.days[R.days.length-1]>today;
   const prevDays=P.prevDays.slice(0,days.length);
   const fd=k=>new Date(k+"T00:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"});
@@ -2510,6 +2510,8 @@ function mrModel(b,Pin){
       charts:[{title:"Impressions and reach per day",kind:"line",series:[{name:"Impressions",color:SLC.line1,values:A(d,["impressions"])},{name:"Reach",color:SLC.line2,values:A(d,["unique_impressions"])}]},
         {title:"Engagements per day",kind:"bar",series:[{name:"Engagements",color:SLC.bar,values:A(d,["clicks","reactions","comments","shares"])}]},
         {title:"New followers per day",kind:"bar",wide:true,series:[{name:"New followers",color:SLC.bar,values:A(d,["followers_organic","followers_paid"])}]}],days:CD});}
+  const allPlats=plats.map(p=>({key:p.key,name:p.name}));   // before the deck's platform filter (toolbar choices)
+  if(P.only&&P.only.length){const keep=new Set(P.only);for(let i=plats.length-1;i>=0;i--)if(!keep.has(plats[i].key))plats.splice(i,1);}
   const tot=(k,ps=plats)=>{const v=ps.map(p=>p[k]).filter(x=>x!=null);return v.length?v.reduce((a,x)=>a+x,0):null;};
   const rates=plats.map(p=>p.eng!=null&&(p.reach||p.impr)?p.eng/(p.reach||p.impr):null).filter(x=>x!=null);
   const cards=[["Reach",tot("reach"),SLC.gr],["Impressions",tot("impr"),SLC.bl],["Engagements",tot("eng"),SLC.or],["Video views",tot("videoViews"),SLC.gr],
@@ -2522,7 +2524,7 @@ function mrModel(b,Pin){
   const slides=[{type:"cover"}];
   const hItems=["facebook","instagram","x","linkedin","youtube","tiktok"].filter(k=>rc.handles&&rc.handles[k]).map(k=>[k,"@"+rc.handles[k]]);
   if(rc.sections.handles&&hItems.length)slides.push({type:"handles",items:hItems});
-  if(rc.sections.pages!==false){const nets=PAGE_NETS.map(x=>x[0]).filter(k=>pageProfile(b,k));for(let i=0;i<nets.length;i+=2)slides.push({type:"pages",nets:nets.slice(i,i+2),page:i/2+1,pages:Math.ceil(nets.length/2)});}
+  if(rc.sections.pages!==false){const nets=PAGE_NETS.map(x=>x[0]).filter(k=>pageProfile(b,k)&&(!P.only||!P.only.length||P.only.includes(k)));for(let i=0;i<nets.length;i+=2)slides.push({type:"pages",nets:nets.slice(i,i+2),page:i/2+1,pages:Math.ceil(nets.length/2)});}
   slides.push({type:"dash",cards,period},{type:"table",rows:plats});
   if(rc.sections.follow!==false){const end=P.allDays[P.allDays.length-1];FOLLOW_NETS.map(x=>x[0]).filter(k=>plats.some(p=>p.key===k)).forEach(k=>{const F=followCmp(b,k,end,2);if(F.pct!=null)slides.push({type:"follow",F});});}
   if(rc.sections.content!==false&&R.posts.length>1){const by=(rc.categories||[]).length?"category":"format";slides.push({type:"content",by,mix:contentRows(R.posts,by,b),cmp:contentRows(R.posts,"format",b),n:R.posts.length});}
@@ -2548,7 +2550,8 @@ function mrModel(b,Pin){
   if(rc.sections.competitors){Cm=mrCompetitors(b,P);if(Cm.groups.length){slides.push({type:"complist",C:Cm});Cm.groups.forEach(G=>["fb","ig","x","li","yt"].filter(pl=>G.rows.some(r=>r[pl]!=null)).forEach(pl=>slides.push({type:"compchart",C:Cm,G,pl})));}
     CPP.forEach(([pk,n])=>{const R=compContent(b,P.month,pk);if(R&&R.rows.some(r=>r.posts)){const per=12,k=Math.ceil(R.rows.length/per);for(let i=0;i<k;i++)slides.push({type:"compposts",pk,n,R,rows:R.rows.slice(i*per,i*per+per),from:i*per,page:i+1,pages:k});}});}
   slides.push({type:"thanks"});
-  return {P,R,b,mName,period,toDate,days,plats,slides,L,Cm,file:`${b.name} - Social Media ${P.kind==="week"?"Weekly Report":P.kind==="quarter"?"Quarterly Report":"Report"} - ${mName}`.replace(/[–—]/g,"-").replace(/[\\/:*?"<>|]+/g," ").replace(/\s+/g," ").trim()};
+  const _only=P.only;
+  return {allPlats,only:_only,P,R,b,mName,period,toDate,days,plats,slides,L,Cm,file:`${b.name} - Social Media ${P.kind==="week"?"Weekly Report":P.kind==="quarter"?"Quarterly Report":"Report"} - ${mName}`.replace(/[–—]/g,"-").replace(/[\\/:*?"<>|]+/g," ").replace(/\s+/g," ").trim()};
 }
 const mrFmt=(v,pct)=>v==null?"–":pct?(v*100).toFixed(2)+"%":compact(v);
 const mrChg=c=>c==null?["na","–"]:[c<0?"neg":"",(c>0?"+":"")+(Math.abs(c)>=10?Math.round(c*100).toLocaleString("en-IN"):(c*100).toFixed(c*100%1&&Math.abs(c)<.1?1:0))+"%"];
@@ -3046,12 +3049,17 @@ function slHTML(b,M,s){
   return "";
 }
 function smaMonthly(b){
-  AP_REG.length=0;const M=mrModel(b);SMA.mrModel=M;
+  AP_REG.length=0;SMA.mrOnly=SMA.mrOnly||(()=>{try{return JSON.parse(localStorage.getItem("sentimeter-deck-plats")||"{}")||{};}catch(e){return {};}})();
+  const M=mrModel(b,null,{only:SMA.mrOnly[b.id]||null});SMA.mrModel=M;
+  const platPick=M.allPlats.length>1?`<details class="mr-plats" style="position:relative"><summary class="btn" style="list-style:none;cursor:pointer">Platforms: ${M.only&&M.only.length?M.allPlats.filter(p=>M.only.includes(p.key)).map(p=>esc(MRP[p.key]?MRP[p.key].n:p.name)).join(", "):"All"} ▾</summary>
+    <div class="card" style="position:absolute;z-index:30;top:42px;left:0;padding:10px 14px;min-width:230px;display:flex;flex-direction:column;gap:6px">${[...new Map(M.allPlats.map(p=>[p.key,p])).values()].map(p=>`<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-mrplat="${p.key}" ${!M.only||!M.only.length||M.only.includes(p.key)?"checked":""}> ${esc(MRP[p.key]?MRP[p.key].n:p.name)}</label>`).join("")}
+    <span class="hint">Cards, the platform table, charts, legends and slides show only the ticked platforms.</span></div></details>`:"";
   const toolbar=`<div class="toolbar no-print" style="margin:4px 0 14px">
     <select class="select" id="mr-kind" aria-label="Report type">${[["week","Weekly report"],["month","Monthly report"],["quarter","Quarterly report"],["range","Date range report"]].map(([k,l])=>`<option value="${k}" ${M.P.kind===k?"selected":""}>${l}</option>`).join("")}</select>
     ${M.P.kind==="range"?rangeCtl("mr",SMA):M.P.kind==="quarter"?`<select class="select" id="mr-quarter" aria-label="Report quarter">${mrQuarters().map(([k,l])=>`<option value="${k}" ${k===SMA.quarter?"selected":""}>${l}</option>`).join("")}</select>`
     :M.P.kind==="week"?`<select class="select" id="mr-week" aria-label="Report week">${mrWeeks().map(([k,l])=>`<option value="${k}" ${k===SMA.week?"selected":""}>${l}</option>`).join("")}</select>`
       :`<select class="select" id="mr-month" aria-label="Report month">${mrMonths().map(([k,l])=>`<option value="${k}" ${k===SMA.month?"selected":""}>${l}</option>`).join("")}</select>`}
+    ${platPick}
     <select class="select" id="mr-sort" aria-label="Sort posts"><option value="date" ${SMA.mrSort==="date"?"selected":""}>Posts by date</option><option value="eng" ${SMA.mrSort==="eng"?"selected":""}>Posts by engagement</option><option value="reach" ${SMA.mrSort==="reach"?"selected":""}>Posts by reach</option></select>
     <select class="select" id="mr-limit" aria-label="Posts shown">${[[0,"All posts"],[10,"Top 10"],[20,"Top 20"]].map(([v,l])=>`<option value="${v}" ${SMA.mrLimit===v?"selected":""}>${l}</option>`).join("")}</select>
     <label class="nopaid"><input type="checkbox" id="mr-nopaid" ${SMA.noPaid?"checked":""}> Leave out promoted posts</label>
@@ -3063,6 +3071,10 @@ function smaMonthly(b){
   return toolbar+`<p class="hint no-print" style="margin:-4px 0 12px">${M.slides.length} slides · ${esc(M.period)}${M.toDate?` (${M.P.word} to date)`:""}. Statistics are as of the last sync.${(()=>{if(SMA.mrPaid==="off"||!b.meta||!b.meta.can_read_ads)return "";const D=ADS.data[paidKey(b.id,M.P.from,M.P.to,"campaign")],e=ADS.err[paidKey(b.id,M.P.from,M.P.to,"campaign")];
     return D&&D.need_choice?` Paid pages: choose ${esc(b.name)}'s ad accounts on the <a href="#sma-${b.id}-ads">Paid ads</a> tab first.`:e?` Paid pages unavailable: ${esc(e)}`:D&&!paidOK(D)?` No paid ad delivery in this ${M.P.word}.`:"";})()}</p>${followMissingHTML([b],M.P)}<div class="deck-wrap"><div class="deck" id="mr-deck">${M.slides.map(s=>slHTML(b,M,s)).join("")}</div></div>`;
 }
+/* the monthly deck's platform filter (per brand, remembered in this browser) */
+document.addEventListener("change",ev=>{const t=ev.target;if(!t||!t.dataset||!t.dataset.mrplat)return;const b=SMA.brands&&SMA.brands.find(x=>x.id===(SMA.mrModel&&SMA.mrModel.b&&SMA.mrModel.b.id));if(!b)return;
+  const keys=[...document.querySelectorAll("[data-mrplat]")].filter(i=>i.checked).map(i=>i.dataset.mrplat),all=document.querySelectorAll("[data-mrplat]").length;
+  if(!keys.length){t.checked=true;return;}SMA.mrOnly[b.id]=keys.length===all?null:keys;try{localStorage.setItem("sentimeter-deck-plats",JSON.stringify(SMA.mrOnly));}catch(e){}renderSMA();});
 /* ---------- collapsible sidebar (remembered in this browser) ---------- */
 (function(){const btn=$("side-min");if(!btn)return;
   const label=()=>document.querySelectorAll(".side .nav a").forEach(a=>{if(!a.dataset.tip){a.dataset.tip=a.textContent.trim();}a.title=document.body.classList.contains("side-min")?a.dataset.tip:"";});

@@ -286,7 +286,8 @@ function bindEditor(root) {
   nav.addEventListener("click", ev => {
     const m = ev.target.closest("[data-pmenu]"); if (m) { ev.stopPropagation(); return pageMenu(+m.dataset.pmenu, m); }
     if (ev.target.closest('[data-act="addpage"]')) return insertPage(ST.page + 1);
-    const th = ev.target.closest(".rb-th"); if (th) { if (ST.editing) finishEdit(); ST.page = +th.dataset.pi; ST.sel = []; if (ST.fit) ST.zoom = fitZoom(); renderAll(); }
+    const th = ev.target.closest(".rb-th"); if (th) { if (ev.detail >= 2 && ev.target.closest(".rb-thl .t")) return renamePage(+th.dataset.pi);   // double-click on the name: rename
+      if (+th.dataset.pi === ST.page && !ST.editing) { if (ST.sel.length) { ST.sel = []; renderStage(); renderRight(); } return; } if (ST.editing) finishEdit(); ST.page = +th.dataset.pi; ST.sel = []; if (ST.fit) ST.zoom = fitZoom(); renderAll(); }
   });
   nav.addEventListener("dblclick", ev => { const th = ev.target.closest(".rb-th"); if (th) renamePage(+th.dataset.pi); });
   nav.addEventListener("dragstart", ev => { const th = ev.target.closest(".rb-th"); if (th) { ev.dataTransfer.setData("text/rbpage", th.dataset.pi); ev.dataTransfer.effectAllowed = "move"; } });
@@ -355,7 +356,7 @@ async function applyTpl(key, how) {
   else { ST.doc.pages.push(...pages); ST.page = ST.doc.pages.length - pages.length; }
   ST.sel = []; commit("template"); await ensureData(ST.doc); renderAll(); toast(how === "replace" ? "Template applied (Ctrl+Z to undo)" : `${pages.length} page${pages.length > 1 ? "s" : ""} added`);
 }
-function renamePage(i) { const n = prompt("Page name", ST.doc.pages[i].name); if (n && n.trim()) { ST.doc.pages[i].name = n.trim().slice(0, 60); commit("rename"); renderNav(); renderStage(); renderRight(); } }
+function renamePage(i) { let el = $q(`#rb-nav [data-pi="${i}"] .rb-thl .t`); if (!el || !el.isConnected) { renderNav(); el = $q(`#rb-nav [data-pi="${i}"] .rb-thl .t`); } if (el) renamePageInline(i, el); }
 function pageMenu(i, anchor) {
   const m = $q("#rb-pmenu"), r = anchor.getBoundingClientRect();
   m.innerHTML = [["rename", "Rename"], ["dup", "Duplicate"], ["up", "Move up"], ["down", "Move down"], ["portrait", "Portrait"], ["landscape", "Landscape"], ["del", "Delete page"]].map(([k, l]) => `<button type="button" data-pm="${k}">${l}</button>`).join("");
