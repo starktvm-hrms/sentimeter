@@ -468,6 +468,14 @@ async function doAct(a, btn) {
     case "pc:live": { const e = selEls()[0], b = e && brandOf(doc, e.props.cfg); if (!b) return; toast("Reading the live page…", 30000);
       try { await pageEnsure(b, [e.props.cfg.net || "facebook"], true); toast("Updated from the live page"); renderStage(); renderNavSoon(); }
       catch (err) { toast(err.message || String(err), 6000, true); } return; }
+    case "aud:save": case "aud:clear": { const e = selEls()[0], b = e && brandOf(doc, e.props.cfg); if (!b) return;
+      const net = AUD_NETS.some(x => x[0] === e.props.cfg.net) ? e.props.cfg.net : "instagram", Pp = rbPeriod(doc, e.props.cfg.period), mon = (Pp.allDays[Pp.allDays.length - 1] || localDay(new Date())).slice(0, 7);
+      let value = null;
+      if (a === "aud:save") { value = { age: {} }; $qa("#rb-right [data-aud-age]").forEach(i => { const [ag, ix] = i.dataset.audAge.split("|"); value.age[ag] = value.age[ag] || ["", ""]; value.age[ag][+ix] = i.value.trim(); });
+        $qa("#rb-right [data-aud]").forEach(t => { value[t.dataset.aud] = t.value.split(/\n/).map(l => { const m = l.trim().match(/^(.*?)[,\t]\s*([\d.]+)\s*%?$/); return m ? [m[1].trim(), m[2]] : null; }).filter(Boolean); }); }
+      try { const r = await smaApi(`/brands/${b.id}/audience/manual`, { method: "POST", body: JSON.stringify({ net, month: mon, value }) });
+        (SMA.extra[b.id] = SMA.extra[b.id] || {}).audience_manual = r.audience_manual || {}; toast(a === "aud:save" ? "Audience saved" : "Typed audience removed"); renderStage(); renderNavSoon(); renderRight(); }
+      catch (err) { toast(err.message || String(err), 6000, true); } return; }
     case "pc:reset": { const e = selEls()[0]; if (!e) return; e.props.cfg.coverImg = ""; e.props.cfg.picImg = ""; commit("page preview image"); renderStage(); return renderRight(); }
     case "fl:clear": { delete doc.footer.logo; commit("footer logo"); renderStage(); renderNavSoon(); return renderRight(); }
     case "hl:clear": case "hl2:clear": { delete doc.header[a.startsWith("hl2") ? "logo2" : "logo"]; commit("header logo"); renderStage(); renderNavSoon(); return renderRight(); }

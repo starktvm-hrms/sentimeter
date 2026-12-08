@@ -16,7 +16,7 @@ ENV_FILE = os.environ.get("SENTIMETER_ENV", "/etc/sentimeter.env")
 X_ACTOR = fetch.X_ACTOR
 IG_PROFILE_ACTOR = "apify~instagram-profile-scraper"
 FB_PAGES_ACTOR = "apify~facebook-pages-scraper"
-SECTIONS = ("handles", "x", "listening", "competitors", "pages", "follow")
+SECTIONS = ("handles", "x", "listening", "competitors", "pages", "follow", "audience")
 HANDLE_KEYS = ("facebook", "instagram", "x", "linkedin", "youtube", "tiktok")
 APIFY_PLATFORMS = ("facebook", "instagram", "x", "linkedin", "youtube", "tiktok")
 APIFY_ACTORS = {"facebook": "apify~facebook-posts-scraper", "instagram": "apify~instagram-post-scraper", "x": X_ACTOR,
@@ -75,7 +75,7 @@ def clean_handle(v, platform):
 def config(b):
     r = dict((b or {}).get("report") or {})
     secs = r.get("sections") or {}
-    r["sections"] = {k: bool(secs.get(k, k in ("pages", "follow"))) for k in SECTIONS}   # brand pages, follower comparison: on unless switched off
+    r["sections"] = {k: bool(secs.get(k, k in ("pages", "follow", "audience"))) for k in SECTIONS}   # brand pages, follower comparison: on unless switched off
     r["handles"] = {k: (r.get("handles") or {}).get(k, "") for k in HANDLE_KEYS}
     r["weekly"] = bool(r.get("weekly"))
     ap = r.get("apify") or {}
@@ -179,7 +179,7 @@ def data(bid):
         d.pop("sync_log", None)
         ap[k] = d
     return {"x": ap["x"], "apify": ap, "competitors": load(bid, "competitors.json"), "promoted": load(bid, "promoted.json").get("tags") or {},
-            "follow_manual": load(bid, "follow_manual.json").get("counts") or {}}
+            "follow_manual": load(bid, "follow_manual.json").get("counts") or {}, "audience_manual": load(bid, "audience_manual.json").get("data") or {}}
 
 
 # ---------------- promoted (paid) post tags: set by hand, override the platforms' own signals ----------------
@@ -776,6 +776,51 @@ def set_follow_manual(bid, net, month, value, user=""):
     d.setdefault("log", []).append({"at": sma.iso(), "by": user, "net": net, "month": month, "value": value})
     d["log"] = d["log"][-200:]
     save(bid, "follow_manual.json", d)
+
+
+AUD_AGES = ("13-17", "18-24", "25-34", "35-44", "45-54", "55-64", "65+")
+
+
+def set_audience_manual(bid, net, month, value, user=""):
+    """Audience typed by hand for a platform and month (e.g. Facebook age & gender from Meta Business Suite).
+    value: {"age": {"18-24": [men %, women %], ...}, "cities": [[name, %], ...], "countries": [[name, %], ...]} or None to remove.
+    Used only for parts the platform doesn't provide."""
+    if net not in FOLLOW_NETS or not re.fullmatch(r"20\d\d-(0[1-9]|1[0-2])", str(month)):
+        raise ValueError("Unknown platform or month.")
+    d = load(bid, "audience_manual.json")
+    c = d.setdefault("data", {}).setdefault(net, {})
+    if not value:
+        c.pop(month, None)
+    else:
+        if not isinstance(value, dict):
+            raise ValueError("That audience can't be saved.")
+        def pct(x):
+            try:
+                v = float(str(x).replace("%", "").replace(",", "").strip())
+            except ValueError:
+                raise ValueError("Use numbers for the percentages.")
+            if not 0 <= v <= 100:
+                raise ValueError("Percentages are between 0 and 100.")
+            return round(v, 2)
+        clean = {}
+        age = value.get("age") or {}
+        if isinstance(age, dict):
+            a = {k: [pct(v[0]) if v[0] not in (None, "") else 0, pct(v[1]) if v[1] not in (None, "") else 0] for k, v in age.items()
+                 if k in AUD_AGES and isinstance(v, list) and len(v) == 2 and any(x not in (None, "") for x in v)}
+            if a:
+                clean["age"] = a
+        for k in ("cities", "countries"):
+            rows = [[str(r[0]).strip()[:80], pct(r[1])] for r in (value.get(k) or []) if isinstance(r, list) and len(r) == 2 and str(r[0]).strip()][:15]
+            if rows:
+                clean[k] = rows
+        if clean:
+            c[month] = clean
+        else:
+            c.pop(month, None)
+    d.setdefault("log", []).append({"at": sma.iso(), "by": user, "net": net, "month": month})
+    d["log"] = d["log"][-200:]
+    save(bid, "audience_manual.json", d)
+    return d["data"]
 
 
 def set_manual(bid, month, platform, handle, value):

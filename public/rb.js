@@ -571,11 +571,12 @@ const WIDGETS = {
   growth: { label: "Audience growth", ic: "growth", w: 460, h: 260, cfg: {} },
   geo: { label: "Geographic insights", ic: "geo", w: 360, h: 260, cfg: { limit: 8, alert: "" } },
   xstats: { label: "X performance", ic: "kpi", w: 698, h: 440, cfg: { xshow: "all", limit: 5 } },
+  audience: { label: "Audience & demographics", ic: "geo", w: 698, h: 460, cfg: { showTitle: false, net: "instagram", ashow: "all", limit: 8 } },
   followcmp: { label: "Monthly follower comparison", ic: "growth", w: 698, h: 360, cfg: { showTitle: false, net: "facebook", months: 2, flayout: "side", fzero: false, fcolor: "" } },
   pagecard: { label: "Brand page preview", ic: "posts", w: 698, h: 380, cfg: { showTitle: false, net: "facebook", pcover: true, pbio: true, pstats: true, pmeta: true, coverImg: "", picImg: "", bioText: "" } },
   compposts: { label: "Competitor posts", ic: "competitor", w: 698, h: 360, cfg: { net: "fb", cmetric: "eng", cstyle: "bars", group: "all", limit: 10 } }
 };
-const WIDGET_GROUPS = [["Metrics", ["kpi", "table", "platcompare", "growth", "followcmp"]], ["Charts", ["line", "bar", "area", "pie", "donut"]],
+const WIDGET_GROUPS = [["Metrics", ["kpi", "table", "platcompare", "growth", "followcmp", "audience"]], ["Charts", ["line", "bar", "area", "pie", "donut"]],
   ["Listening & competitors", ["sentiment", "topmentions", "hashtags", "geo", "competitor", "sov"]], ["Content", ["pagecard", "postlist", "topposts"]], ["X (public data)", ["xstats"]]];
 
 function manualRows(txt) {
@@ -714,6 +715,9 @@ function widgetBody(el, doc, c, w, h) {
   if (k === "xstats") return xstatsBody(doc, c, b, P, w, h);
   if (k === "pagecard") return pagecardBody(doc, c, b, w, h);
   if (k === "followcmp") return followcmpBody(doc, c, b, P, w, h);
+  if (k === "audience") { const net = AUD_NETS.some(x => x[0] === c.net) ? c.net : "instagram", Au = audienceOf(b, net, (P.allDays[P.allDays.length - 1] || localDay(new Date())).slice(0, 7));
+    if (!Au.has) return `<div class="rbc-empty">No ${esc(AUD_NETS.find(x => x[0] === net)[1])} audience data for ${esc(b.name)} yet: it arrives with the next sync${net === "facebook" ? " (cities and countries; age & gender can be typed in this element's Content tab)" : ""}, or type it in this element's Content tab.</div>`;
+    return audienceHTML(Au, { w, h, show: c.ashow || "all", limit: clamp(+c.limit || 8, 3, 15) }); }
   if (k === "compposts") {
     const net = ["fb", "ig", "x"].includes(c.net) ? c.net : "fb", R = compContent(b, P.month, net), m = c.cmetric || "eng";
     if (!R) return `<div class="rbc-empty">No competitor ${(CPP.find(x => x[0] === net) || [])[1]} posts collected for ${esc(cmpMonthName(P.month))}: collect them in Competitor Analysis › Competitors' posts</div>`;
@@ -796,6 +800,7 @@ function widgetFields(k) {
     xstats: [...brand, "xshow", "limit", ...per],
     pagecard: [...brand, "pnet", "pparts", "pimgs"],
     followcmp: [...brand, "fnet", "fmonths", "fmanual", "flayout", "fcolor", "fzero"],
+    audience: [...brand, "anet", "ashow", "limit", "aman"],
     compposts: [...brand, "net3", "cmetric", "cstyle", "group", "limit", ...per]
   };
   return F[k] || brand;
@@ -834,6 +839,9 @@ function T(doc) {
   const followPage = (title, months) => { const out = [];
     if (isLand(doc)) return fNets.map(([k, nl]) => page("Follower growth · " + nl, [H(title + " · " + nl), w("followcmp", 48, 150, 698, 390, { net: k, months: months || 2, showTitle: false })])); for (let i = 0; i < fNets.length; i += 2) out.push(page(fNets.length > 2 ? `Follower growth ${i / 2 + 1}` : "Follower growth",
     [H(title + (fNets.length > 2 ? ` (${i / 2 + 1}/${Math.ceil(fNets.length / 2)})` : "")), ...fNets.slice(i, i + 2).map(([k, nl], j) => w("followcmp", 48, 150 + j * 420, 698, 390, { net: k, months: months || 2, showTitle: true, title: nl + " · Growth percentage" }))])); return out; };
+  /* Audience: one page per platform with audience data (Facebook, Instagram followers; YouTube viewers) */
+  const aNets = b ? AUD_NETS.filter(([k]) => audienceOf(b, k, "9999-12").has || (k === "facebook" && b.meta && b.meta.page_connected) || (k === "instagram" && b.meta && b.meta.ig_id)) : [];
+  const audPage = title => aNets.map(([k, nl]) => page("Audience · " + nl, [H(title + " · " + nl), w("audience", 48, 150, 698, isLand(doc) ? 430 : 620, { net: k, ashow: "all" })]));
   const kpis = (y, list, cfg) => list.map((m, i) => w("kpi", 48 + i * 178, y, 164, 118, { metric: m, ...(cfg || {}) }));
   return {
     monthly: () => ({
@@ -850,6 +858,7 @@ function T(doc) {
           w("area", 48, 430, 698, 270, { title: "Impressions / views per day", metric: "impressions", split: true }),
           w("donut", 48, 716, 340, 280, { title: "Reach share", metric: "reach" }), w("growth", 402, 716, 344, 280, { title: "Audience growth" })]),
         ...followPage("Follower growth"),
+        ...audPage("Audience"),
         page("Top content", [H("Top performing posts"), w("topposts", 48, 146, 698, 380, { title: "Top posts by engagement", limit: 3 }),
           w("bar", 48, 542, 698, 270, { title: "Posts published per day", metric: "posts", mode: "daily", split: true })]),
         page("All posts", [H("All posts this month"), w("postlist", 48, 146, 698, 900, { showTitle: false, limit: 9, cols: 3 })]),
@@ -912,6 +921,7 @@ function T(doc) {
           w("area", 48, 282, 698, 290, { title: "Reach over the quarter", metric: "reach", split: true }), w("table", 48, 588, 698, 230, { title: "Platform-wise performance" }),
           t("text", 48, 836, 698, 120, "Quarter highlights and plans for the next quarter.", { color: "#5B5675" })]),
         ...followPage("Follower growth over the quarter", 4),
+        ...audPage("Audience"),
         page("Content & audience", [H("Content and audience"), w("topposts", 48, 146, 698, 380, { title: "Best posts of the quarter", limit: 3 }), w("growth", 48, 542, 698, 280, { title: "Audience growth" })]),
         page("Market", [H("Sentiment and competitors"), w("sentiment", 48, 146, 340, 300), w("sov", 402, 146, 344, 300, { title: "Share of voice", net: "ig" }), w("competitor", 48, 462, 698, 420, { title: "Instagram followers vs competitors", net: "ig" })]),
         ...xPage("X over the quarter")
@@ -962,7 +972,7 @@ function landscapeFlow(doc, pages) {
     els.forEach(e => { const r = rows[rows.length - 1]; if (r && e.y < r.bot - 4) { r.els.push(e); r.bot = Math.max(r.bot, e.y + e.h); } else rows.push({ top: e.y, bot: e.y + e.h, els: [e] }); });
     const top0 = head ? head.y + head.h + 10 : 92;
     /* charts may get shorter (to 65%) so a page still fits on one landscape page; text, KPI cards and post lists keep their size */
-    const fixedK = e => e.type !== "widget" || ["kpi", "paidkpi", "paidsummary", "postlist", "table", "paidtable", "paidresults", "topposts", "paidtopads", "paidpreview", "topmentions", "paidviews", "xstats", "pagecard", "followcmp"].includes(e.props.kind);
+    const fixedK = e => e.type !== "widget" || ["kpi", "paidkpi", "paidsummary", "postlist", "table", "paidtable", "paidresults", "topposts", "paidtopads", "paidpreview", "topmentions", "paidviews", "xstats", "pagecard", "followcmp", "audience"].includes(e.props.kind);
     rows.forEach((r, i) => r.gap = i ? Math.max(12, Math.min(24, r.top - rows[i - 1].bot)) : 0);
     const gaps = rows.reduce((a, r) => a + r.gap, 0);
     const fixedH = rows.filter(r => r.els.some(fixedK)).reduce((a, r) => a + r.bot - r.top, 0);
@@ -2025,6 +2035,18 @@ function widgetPanel(e) {
     net3: F("Network", inSel(ck("net"), [["fb", "Facebook"], ["ig", "Instagram"], ["x", "X"]], c.net), "Posts made in the report's month (the month of the period's last day)."),
     cmetric: F("Compare by", inSel(ck("cmetric"), CPM, c.cmetric)),
     cstyle: F("Show as", inSel(ck("cstyle"), [["bars", "Bar chart"], ["table", "Table"]], c.cstyle)),
+    anet: F("Platform", inSel(ck("net"), AUD_NETS, AUD_NETS.some(x => x[0] === c.net) ? c.net : "instagram"), "Facebook & Instagram: followers. YouTube: viewers (last 90 days)."),
+    ashow: F("Show", inSel(ck("ashow"), [["all", "Age & gender, cities and countries"], ["age", "Age & gender"], ["places", "Cities and countries"], ["cities", "Top cities"], ["countries", "Top countries"]], c.ashow || "all")),
+    aman: (() => { const b = brandOf(ST.doc, c); if (!b) return ""; const net = AUD_NETS.some(x => x[0] === c.net) ? c.net : "instagram", Pp = rbPeriod(ST.doc, c.period);
+      const mon = (Pp.allDays[Pp.allDays.length - 1] || localDay(new Date())).slice(0, 7), Au = audienceOf(b, net, mon), man = ((((SMA.extra[b.id] || {}).audience_manual || {})[net]) || {})[mon] || {};
+      const miss = ["age", "cities", "countries"].filter(k => Au.src[k] !== "auto"), monName = new Date(mon + "-15").toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+      const ages = AUD_AGES.slice(1), num = (k, i) => { const v = (man.age || {})[k]; return v ? v[i] : ""; }, lines = k => (man[k] || []).map(r => r[0] + ", " + r[1]).join("\n");
+      return `<div class="rb-subh">Type in the audience (${esc(monName)})</div>${!miss.length ? `<p class="rb-note">All of it came automatically.</p>` : `
+        ${miss.includes("age") ? `<div class="rb-f"><span>Age & gender (% of ${net === "youtube" ? "viewers" : "followers"}, men / women)</span><div style="display:grid;grid-template-columns:auto 1fr 1fr;gap:4px 6px;align-items:center">${ages.map(a => `<span style="font-size:12px">${a}</span><input type="text" inputmode="decimal" data-aud-age="${a}|0" value="${num(a, 0)}" placeholder="Men %"><input type="text" inputmode="decimal" data-aud-age="${a}|1" value="${num(a, 1)}" placeholder="Women %">`).join("")}</div></div>` : ""}
+        ${miss.includes("cities") ? F("Top towns/cities (one per line: name, %)", `<textarea data-aud="cities" rows="4" placeholder="Itanagar, Arunachal Pradesh, 10.2">${esc(lines("cities"))}</textarea>`) : ""}
+        ${miss.includes("countries") ? F("Top countries (one per line: name, %)", `<textarea data-aud="countries" rows="4" placeholder="India, 93.2">${esc(lines("countries"))}</textarea>`) : ""}
+        <div class="rb-btnrow"><button type="button" class="btn primary" data-act="aud:save">Save for ${esc(brandName(b.id))}</button>${Object.keys(man).length ? `<button type="button" class="btn" data-act="aud:clear">Remove typed</button>` : ""}</div>
+        <p class="rb-note" style="margin-top:4px">Copy the figures from ${net === "youtube" ? "YouTube Studio" : "Meta Business Suite › Insights › Audience"}. Only parts the platform doesn't give are typed; they're kept for the brand and month, so the report deck and group report use them too. Automatic data always wins.</p>`}`; })(),
     fnet: F("Network", inSel(ck("net"), FOLLOW_NETS, FOLLOW_NETS.some(x => x[0] === c.net) ? c.net : "facebook")),
     fmonths: F("Months", inSel(ck("months"), [2, 3, 4, 6, 12].map(m => [m, m === 2 ? "Reporting month vs previous month" : m + " months"]), String(c.months || 2)), "Followers at the end of each month, up to the report's month (to date for the current month)."),
     fmanual: (() => { const b = brandOf(ST.doc, c); if (!b) return ""; const net = FOLLOW_NETS.some(x => x[0] === c.net) ? c.net : "facebook";
@@ -2887,6 +2909,14 @@ async function doAct(a, btn) {
     case "pc:cover": case "pc:pic": { const e = selEls()[0]; if (!e) return; const url = await pickLogo().catch(() => null); if (!url) return; e.props.cfg[a === "pc:cover" ? "coverImg" : "picImg"] = url; commit("page preview image"); renderStage(); return renderRight(); }
     case "pc:live": { const e = selEls()[0], b = e && brandOf(doc, e.props.cfg); if (!b) return; toast("Reading the live page…", 30000);
       try { await pageEnsure(b, [e.props.cfg.net || "facebook"], true); toast("Updated from the live page"); renderStage(); renderNavSoon(); }
+      catch (err) { toast(err.message || String(err), 6000, true); } return; }
+    case "aud:save": case "aud:clear": { const e = selEls()[0], b = e && brandOf(doc, e.props.cfg); if (!b) return;
+      const net = AUD_NETS.some(x => x[0] === e.props.cfg.net) ? e.props.cfg.net : "instagram", Pp = rbPeriod(doc, e.props.cfg.period), mon = (Pp.allDays[Pp.allDays.length - 1] || localDay(new Date())).slice(0, 7);
+      let value = null;
+      if (a === "aud:save") { value = { age: {} }; $qa("#rb-right [data-aud-age]").forEach(i => { const [ag, ix] = i.dataset.audAge.split("|"); value.age[ag] = value.age[ag] || ["", ""]; value.age[ag][+ix] = i.value.trim(); });
+        $qa("#rb-right [data-aud]").forEach(t => { value[t.dataset.aud] = t.value.split(/\n/).map(l => { const m = l.trim().match(/^(.*?)[,\t]\s*([\d.]+)\s*%?$/); return m ? [m[1].trim(), m[2]] : null; }).filter(Boolean); }); }
+      try { const r = await smaApi(`/brands/${b.id}/audience/manual`, { method: "POST", body: JSON.stringify({ net, month: mon, value }) });
+        (SMA.extra[b.id] = SMA.extra[b.id] || {}).audience_manual = r.audience_manual || {}; toast(a === "aud:save" ? "Audience saved" : "Typed audience removed"); renderStage(); renderNavSoon(); renderRight(); }
       catch (err) { toast(err.message || String(err), 6000, true); } return; }
     case "pc:reset": { const e = selEls()[0]; if (!e) return; e.props.cfg.coverImg = ""; e.props.cfg.picImg = ""; commit("page preview image"); renderStage(); return renderRight(); }
     case "fl:clear": { delete doc.footer.logo; commit("footer logo"); renderStage(); renderNavSoon(); return renderRight(); }

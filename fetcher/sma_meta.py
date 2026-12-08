@@ -377,6 +377,37 @@ def _first_available(bid, obj, names, since, until, step, notes, label):
     return None, {}
 
 
+def _audience(bid, page_id, ig_id, notes):
+    """Who follows the brand: Instagram followers by age & gender, city and country; Facebook followers by city and country
+    (Meta removed Facebook age & gender from the API in 2024). Lifetime snapshots, kept per month for reports."""
+    out = {}
+    if page_id:
+        fb = {}
+        for key, metric in (("cities", "page_follows_city"), ("countries", "page_follows_country")):
+            try:
+                rows = (graph(bid, f"{page_id}/insights", {"metric": metric}).get("data") or [])
+                vals = [v.get("value") for v in ((rows[0].get("values") or []) if rows else []) if isinstance(v.get("value"), dict)]
+                if vals and vals[-1]:
+                    fb[key] = {str(k)[:80]: int(n or 0) for k, n in list(vals[-1].items())[:200]}
+            except Exception as e:
+                notes.append(f"Facebook audience ({key}) unavailable ({str(e)[:120]})")
+        if fb:
+            out["facebook"] = fb
+    if ig_id:
+        ig = {}
+        for key, bd in (("age_gender", "age,gender"), ("cities", "city"), ("countries", "country")):
+            try:
+                j = graph(bid, f"{ig_id}/insights", {"metric": "follower_demographics", "period": "lifetime", "metric_type": "total_value", "breakdown": bd})
+                res = ((((((j.get("data") or [{}])[0]).get("total_value") or {}).get("breakdowns") or [{}])[0]).get("results")) or []
+                if res:
+                    ig[key] = {"|".join(str(x) for x in r.get("dimension_values") or [])[:80]: int(r.get("value") or 0) for r in res[:300]}
+            except Exception as e:
+                notes.append(f"Instagram audience ({key}) unavailable ({str(e)[:120]})")
+        if ig:
+            out["instagram"] = ig
+    return out
+
+
 def sync(bid, full=False):
     k = key(bid)
     if k in sma.SYNCING:
@@ -610,6 +641,14 @@ def sync(bid, full=False):
         else:
             notes.append("Reconnect Facebook & Instagram (ads_read) to detect boosted Instagram and Facebook posts from the ad account.")
 
+        try:   # audience snapshot (kept per month: reports for a past month show that month's audience)
+            aud = _audience(bid, page_id, ig_id, notes)
+            if aud:
+                aud["at"] = sma.iso()
+                d["audience"] = aud
+                d.setdefault("audience_hist", {})[datetime.now(timezone.utc).strftime("%Y-%m")] = aud
+        except Exception as e:
+            notes.append(f"Audience unavailable ({str(e)[:120]})")
         d["page_id"] = page_id
         d["synced_at"] = sma.iso()
         d["notes"] = sorted(set(notes))[:30]

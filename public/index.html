@@ -2683,6 +2683,7 @@ function mrModel(b,Pin){
   if(rc.sections.pages!==false){const nets=PAGE_NETS.map(x=>x[0]).filter(k=>pageProfile(b,k));for(let i=0;i<nets.length;i+=2)slides.push({type:"pages",nets:nets.slice(i,i+2),page:i/2+1,pages:Math.ceil(nets.length/2)});}
   slides.push({type:"dash",cards,period},{type:"table",rows:plats});
   if(rc.sections.follow!==false){const end=P.allDays[P.allDays.length-1];FOLLOW_NETS.map(x=>x[0]).filter(k=>plats.some(p=>p.key===k)).forEach(k=>{const F=followCmp(b,k,end,2);if(F.pct!=null)slides.push({type:"follow",F});});}
+  if(rc.sections.audience!==false){const em=P.allDays[P.allDays.length-1].slice(0,7);AUD_NETS.map(x=>x[0]).filter(k=>plats.some(p=>p.key===k)).forEach(k=>{const Au=audienceOf(b,k,em);if(Au.has)slides.push({type:"audience",Au});});}
   const postSlides=(title,list,kind)=>{const rk=rankOf(list);const sh=srt(list);const n=Math.max(1,Math.ceil(sh.length/2));
     for(let i=0;i<n;i++)slides.push({type:"posts",title,kind,cards:sh.slice(i*2,i*2+2).map(g=>({g,rank:rk(g)})),page:i+1,pages:n,empty:!sh.length});};
   plats.filter(p=>p.key==="facebook"||p.key==="instagram").forEach(p=>slides.push({type:"plat",p}));
@@ -2853,6 +2854,7 @@ function slExtraHTML(b,M,s){
     ${Object.keys(s.by).length?`<div class="sl-pubby">${Object.entries(s.by).map(([k,o])=>`<span>${slChip(k)} ${MRP[k].n}: ${o.ok} posted${o.fail?`, ${o.fail} failed`:""}</span>`).join("")}</div>`:""}
     ${s.rows.length?`<table class="sl-pubt"><thead><tr><th>Date</th><th>Post</th><th>Platforms</th></tr></thead><tbody>${s.rows.map(r=>`<tr><td>${pubDay(r.when)}</td><td>${esc(r.text.slice(0,110)||"(No caption)")}</td><td>${r.plats.map(p=>`<span class="sl-pp ${p.pending?"pend":p.ok?"ok":"bad"}">${slChip(p.k)}${p.pending?"⏱":p.ok?"✓":"✗"}</span>`).join("")}</td></tr>`).join("")}</tbody></table>`
       :`<div class="sl-empty" style="height:auto;margin-top:8cqw">No posts were published or scheduled through Sentimeter in this ${M.P.word}.</div>`}</div></section>`;
+  if(s.type==="audience")return `<section class="sl">${slHead("03 / Channel analysis",(MRP[s.Au.net]||{n:s.Au.net}).n+" - Audience")}<div class="sl-body">${audienceHTML(s.Au,{w:914,h:418,u:v=>(v/10).toFixed(2)+"cqw",show:s.Au.age?"all":"places",limit:s.Au.age?5:8})}</div></section>`;
   if(s.type==="follow")return `<section class="sl">${slHead("03 / Channel analysis",(MRP[s.F.net]||{n:s.F.net}).n+" - Growth percentage")}<div class="sl-body">${followCmpHTML(s.F,{w:914,h:418,u:v=>(v/10).toFixed(2)+"cqw",color:"#3BB7A9",layout:"side"})}</div></section>`;
   if(s.type==="pages")return `<section class="sl">${slHead("01 / Channels","Brand pages"+(s.pages>1?` (${s.page}/${s.pages})`:"")+" - "+b.name)}<div class="sl-body"><div style="display:flex;gap:2cqw;justify-content:center;align-items:center;height:100%">
     ${s.nets.map(k=>`<div style="width:44.7cqw">${pageCardHTML(b,{net:k},447,418,{u:v=>(v/10).toFixed(2)+"cqw",accent:"#5bb542"})}</div>`).join("")}</div></div></section>`;
@@ -2973,6 +2975,16 @@ async function mrPPTExtra(pptx,s,sd,M,head,chip,imgs){
       s.addTable(rows,{x:.43,y:2.18,w:9.14,colW:[.8,5.14,3.2],rowH:.3,fontFace:F,margin:.04});}
     else s.addText(`No posts were published or scheduled through Sentimeter in this ${M.P.word}.`,{x:.43,y:2.8,w:9.14,h:.4,fontFace:F,fontSize:11,color:C.mut,align:"center"});
     return true;}
+  if(sd.type==="audience"){const Au=sd.Au;head(s,"03 / Channel analysis",(MRP[Au.net]||{n:Au.net}).n+" - Audience");let y=1.1;
+    if(Au.age){s.addText("Age & gender"+(Au.src.age==="manual"?" (typed in)":""),{x:.5,y,w:9,h:.25,fontFace:F,fontSize:10,bold:true,color:"1C1B1F",margin:0});
+      const men=Au.age.reduce((a,r)=>a+r[1],0),wom=Au.age.reduce((a,r)=>a+r[2],0);
+      s.addChart(pptx.charts.BAR,[{name:`Men ${men.toFixed(1)}%`,labels:Au.age.map(r=>r[0]),values:Au.age.map(r=>+r[1].toFixed(1))},{name:`Women ${wom.toFixed(1)}%`,labels:Au.age.map(r=>r[0]),values:Au.age.map(r=>+r[2].toFixed(1))}],
+        {x:.4,y:y+.25,w:9.2,h:1.95,barDir:"col",barGrouping:"clustered",chartColors:["9FD8F4","3D8FD1"],showLegend:true,legendPos:"b",legendFontSize:8,catAxisLabelFontSize:8,valAxisLabelFontSize:7,valAxisLabelFormatCode:"0\"%\"",valGridLine:{color:"E8E8EC",size:.5},barGapWidthPct:60});y+=2.35;}
+    const lim=Au.age?5:8,col=(rows,label,x)=>{s.addText(label,{x,y,w:4.4,h:.22,fontFace:F,fontSize:10,bold:true,color:"1C1B1F",margin:0});if(!rows){s.addText("No data",{x,y:y+.25,w:4.4,h:.2,fontFace:F,fontSize:8,color:"6B726D",margin:0});return;}
+      const r=rows.slice(0,lim),mx=Math.max(...r.map(z=>z[1]),1),rh=Math.min(.36,(5.2-y-.3)/lim);r.forEach((z,i)=>{const yy=y+.27+i*rh;s.addText(String(z[0]),{x,y:yy,w:4.4,h:.16,fontFace:F,fontSize:7.5,color:"1C1B1F",margin:0});
+        const bw=Math.max(.03,z[1]/mx*3.4);s.addShape(pptx.shapes.RECTANGLE,{x,y:yy+.17,w:bw,h:.08,fill:{color:"0A7D84"},line:{color:"0A7D84",width:0}});s.addText(z[1].toFixed(1)+"%",{x:x+bw+.06,y:yy+.13,w:.8,h:.16,fontFace:F,fontSize:7,color:"333333",margin:0});});};
+    col(Au.cities,"Top towns/cities"+(Au.src.cities==="manual"?" (typed in)":""),.5);col(Au.countries,"Top countries"+(Au.src.countries==="manual"?" (typed in)":""),5.1);
+    s.addText(Au.basis==="viewers"?"Share of viewers (YouTube views, last 90 days)":"Share of followers"+(Au.asOf?" · as of "+new Date(Au.asOf+"-15").toLocaleDateString("en-IN",{month:"long",year:"numeric"}):""),{x:.5,y:5.15,w:9,h:.18,fontFace:F,fontSize:6.5,color:"8A879C",margin:0});}
   if(sd.type==="follow"){const Fo=sd.F,Wd=followCmpWords(Fo);head(s,"03 / Channel analysis",(MRP[Fo.net]||{n:Fo.net}).n+" - Growth percentage");
     const T=[{text:Wd[0],options:{color:"17132B"}}];if(Wd[1])T.push({text:Wd[1],options:{color:Fo.pct>=0?"16A34A":"DC2626"}},{text:Wd[2],options:{color:"17132B"}},{text:Wd[3],options:{color:"3BB7A9",bold:true,fontSize:24}});
     s.addText(T,{x:.5,y:1.3,w:4.1,h:3.4,fontFace:F,fontSize:15,valign:"middle",margin:0,lineSpacingMultiple:1.5});
@@ -3192,7 +3204,7 @@ function smaMonthly(b){
     <textarea id="mr-out" class="no-print" hidden rows="4" style="width:100%;margin-bottom:12px" aria-label="CSV output"></textarea>`;
   if(!M.plats.length&&!M.R.posts.length)return toolbar+`<div class="card"><p class="empty">No platform is connected for ${esc(b.name)} yet. Connect Facebook, Instagram, LinkedIn or YouTube in <a href="#sma-${b.id}-settings">Settings</a>, sync, and the monthly report fills in automatically.</p></div>`;
   return toolbar+`<p class="hint no-print" style="margin:-4px 0 12px">${M.slides.length} slides · ${esc(M.period)}${M.toDate?` (${M.P.word} to date)`:""}. Statistics are as of the last sync.${(()=>{if(SMA.mrPaid==="off"||!b.meta||!b.meta.can_read_ads)return "";const D=ADS.data[paidKey(b.id,M.P.from,M.P.to,"campaign")],e=ADS.err[paidKey(b.id,M.P.from,M.P.to,"campaign")];
-    return D&&D.need_choice?` Paid pages: choose ${esc(b.name)}'s ad accounts on the <a href="#sma-${b.id}-ads">Paid ads</a> tab first.`:e?` Paid pages unavailable: ${esc(e)}`:D&&!paidOK(D)?` No paid ad delivery in this ${M.P.word}.`:"";})()}</p><div class="deck-wrap"><div class="deck" id="mr-deck">${M.slides.map(s=>slHTML(b,M,s)).join("")}</div></div>`;
+    return D&&D.need_choice?` Paid pages: choose ${esc(b.name)}'s ad accounts on the <a href="#sma-${b.id}-ads">Paid ads</a> tab first.`:e?` Paid pages unavailable: ${esc(e)}`:D&&!paidOK(D)?` No paid ad delivery in this ${M.P.word}.`:"";})()}</p>${followMissingHTML([b],M.P)}<div class="deck-wrap"><div class="deck" id="mr-deck">${M.slides.map(s=>slHTML(b,M,s)).join("")}</div></div>`;
 }
 /* ---------- Custom Report Builder (loaded on first use from rb.js / rb.css) ---------- */
 let RB_LOAD=null,RB_PAID=false;
@@ -3200,8 +3212,8 @@ function renderBuilder(){const root=$("rb-root");
   if(AUTH_MODE!=="server"){root.innerHTML=`<div class="page-head"><div><h1>Custom Report Builder</h1><p class="sub">This needs the Sentimeter server and a login.</p></div></div>`;return;}
   if(window.RBX){window.RBX.render(root);return;}
   root.innerHTML=`<p class="hint" style="padding:24px">Loading the report builder…</p>`;
-  RB_LOAD=RB_LOAD||Promise.all([new Promise((ok,bad)=>{const l=document.createElement("link");l.rel="stylesheet";l.href="rb.css?v=9b22395b78";l.onload=ok;l.onerror=bad;document.head.appendChild(l);}),
-    fetch("rb.js?v=9b22395b78",{cache:"force-cache"}).then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.text();}).then(code=>{eval(code+"\n//# sourceURL=rb.js");})]);  // evaluated in the app's scope so the builder shares its live data
+  RB_LOAD=RB_LOAD||Promise.all([new Promise((ok,bad)=>{const l=document.createElement("link");l.rel="stylesheet";l.href="rb.css?v=2f6da9ff92";l.onload=ok;l.onerror=bad;document.head.appendChild(l);}),
+    fetch("rb.js?v=2f6da9ff92",{cache:"force-cache"}).then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.text();}).then(code=>{eval(code+"\n//# sourceURL=rb.js");})]);  // evaluated in the app's scope so the builder shares its live data
   const mine=RB_LOAD;if(RB_LOAD.waiting)return;RB_LOAD.waiting=true;
   mine.then(()=>{if(current()==="builder")window.RBX.render(root);}).catch(()=>{RB_LOAD=null;root.innerHTML=`<p class="neg-c" style="padding:24px">Could not load the report builder. Check the connection and reload.</p>`;});}
 
@@ -3222,7 +3234,7 @@ function mrAllPosts(b,M){const img=p=>p.thumb?thumbUrl(b.id,p.thumb):p.pic;
 function mrAllSlides(b,M,mode){if(!mode||mode==="off")return [];const all=mrAllPosts(b,M);if(!all.length)return [];
   const per=mode==="table"?12:8,pages=Math.ceil(all.length/per);
   return Array.from({length:pages},(_,i)=>({type:"allposts",mode,items:all.slice(i*per,i*per+per),from:i*per,total:all.length,page:i+1,pages}));}
-function grpModel(g,bs){const SOCIAL=["cover","handles","pages","dash","table","follow","plat","xtab","posts"];const mode=SMA.grpAll||"cards";
+function grpModel(g,bs){const SOCIAL=["cover","handles","pages","dash","table","follow","audience","plat","xtab","posts"];const mode=SMA.grpAll||"cards";
   const parts=bs.map(b=>{const M=mrModel(b);return {b,M:{...M,slides:M.slides.filter(x=>SOCIAL.includes(x.type)).concat(mrAllSlides(b,M,mode),paidSlides(b,M.P,SMA.grpPaid!=="off"),mrPubSlides(b,M.P))}};});
   const P=parts[0].M.P,toDate=parts.some(x=>x.M.toDate);
   const file=`${g.name} - Social Media ${P.kind==="week"?"Weekly Report":P.kind==="quarter"?"Quarterly Report":"Report"} - ${P.label}`.replace(/[–—]/g,"-").replace(/[\\/:*?"<>|]+/g," ").replace(/\s+/g," ").trim();
@@ -3267,7 +3279,7 @@ async function renderGroupReport(quick){const root=$("grp-root");const seq=++GRP
     if(miss){root.innerHTML=top+`<p class="hint">Loading paid results…</p>`;bindGroup();}await Promise.all(bs.map(b=>paidPrefetch(b,P,true)));if(seq!==GRP.seq||current()!=="groupreport")return;}
   AP_REG.length=0;const G=grpModel(g,bs);GRP.model=G;
   root.innerHTML=top+grpToolbar()+`<p class="hint no-print" style="margin:0">${G.count} slides · ${bs.length} brand${bs.length>1?"s":""}: ${bs.map(b=>esc(b.name)).join(", ")} · ${esc(G.P.label)}${G.toDate?" (to date)":""}. Each brand: social media analytics, ${(SMA.grpAll||"cards")!=="off"?"all its posts, ":""}${SMA.grpPaid!=="off"&&bs.some(b=>b.meta&&b.meta.can_read_ads)?"paid performance (brands with ad accounts), ":""}then its publishing summary. Statistics are as of each brand's last sync.</p>
-    <div class="deck-wrap"><div class="deck" id="grp-deck">${grpCoverHTML(G)}${G.parts.map(({b,M})=>M.slides.map(x=>slHTML(b,M,x)).join("")).join("")}${slHTML({name:"",logo:null},G.parts[0].M,{type:"thanks"})}</div></div>`;
+    ${followMissingHTML(bs,G.P)}<div class="deck-wrap"><div class="deck" id="grp-deck">${grpCoverHTML(G)}${G.parts.map(({b,M})=>M.slides.map(x=>slHTML(b,M,x)).join("")).join("")}${slHTML({name:"",logo:null},G.parts[0].M,{type:"thanks"})}</div></div>`;
   bindGroup();}
 async function grpPPT(G,btn){await mrLoad("vendor/pptxgen.bundle.js");const pptx=new PptxGenJS();pptx.layout="LAYOUT_16x9";pptx.author="Stark";pptx.company="Stark";pptx.title=G.file;
   const base={b:{id:"",name:G.g.name,logo:null},P:G.P,toDate:G.toDate,file:G.file};
@@ -3470,7 +3482,7 @@ function followersAt(b, net, day) {
       let sum = 0, have = 0, span = 0;
       for (let t = new Date(day + "T12:00:00Z"); ; ) { t = new Date(t.getTime() + 864e5); const k = t.toISOString().slice(0, 10); if (k > S.today) break; span++;
         const v = S.daily[k] ? S.net(S.daily[k]) : null; if (v != null) { sum += v; have++; } }
-      if (span && have >= span - 3) return +S.now - sum;
+      if (span && have >= span - 7) return +S.now - sum;   // the platforms report daily follows a few days late
     }
     const after = hk.find(k => k > day);
     if (after && gap(day, after) <= 3) return +S.hist[after];
@@ -3515,6 +3527,87 @@ function followCmpHTML(F, o) {
   if (o.layout === "text") return `<div style="height:100%;display:flex;align-items:center">${text}</div>`;
   return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:${px(24)};height:100%;align-items:center"><div>${text}</div>${chart}</div>`;
 }
+/* ===== Audience & demographics: who follows (Facebook, Instagram) or watches (YouTube) the brand =====
+   Automatic data first (Meta insights snapshot of the report's month or the latest before it; YouTube last 90 days);
+   parts a platform doesn't give (Facebook age & gender since 2024) come from what was typed for the brand. */
+const AUD_NETS = [["facebook", "Facebook"], ["instagram", "Instagram"], ["youtube", "YouTube"]];
+const AUD_AGES = ["13-17", "18-24", "25-34", "35-44", "45-54", "55-64", "65+"];
+function audienceOf(b, net, endMonth) {
+  const md = SMA.meta[b.id] || {}, man = ((((SMA.extra[b.id] || {}).audience_manual || {})[net]) || {});
+  const latest = (obj, lim) => Object.keys(obj || {}).filter(k => !lim || k <= lim).sort().pop();
+  const A = { net, basis: net === "youtube" ? "viewers" : "followers", age: null, cities: null, countries: null, src: {}, asOf: null };
+  const pct = (rows, den) => { const tot = den || rows.reduce((a, r) => a + r[1], 0) || 1; return rows.map(r => [r[0], r[1] / tot * 100]).sort((x, y) => y[1] - x[1]); };
+  if (net === "facebook" || net === "instagram") {
+    const h = md.audience_hist || {}, k = latest(h, endMonth) || Object.keys(h).sort()[0], snap = k ? h[k] : md.audience;   // the month's snapshot, else the nearest one (audiences change slowly)
+    const a = (snap || {})[net] || {}, fol = net === "facebook" ? (md.page || {}).followers : (md.ig || {}).followers;
+    A.asOf = k || null;
+    if (a.age_gender) { const by = {}, tot = Object.values(a.age_gender).reduce((x, v) => x + v, 0) || 1;
+      Object.entries(a.age_gender).forEach(([kk, v]) => { const [ag, g] = kk.split("|"); by[ag] = by[ag] || [0, 0]; if (g === "M") by[ag][0] += v; else if (g === "F") by[ag][1] += v; });
+      A.age = AUD_AGES.filter(x => by[x]).map(x => [x, by[x][0] / tot * 100, by[x][1] / tot * 100]); A.src.age = "auto"; }
+    if (a.cities) { A.cities = pct(Object.entries(a.cities), fol); A.src.cities = "auto"; }
+    if (a.countries) { A.countries = pct(Object.entries(a.countries).map(([c, v]) => [c.length === 2 ? countryName(c) : c, v]), fol); A.src.countries = "auto"; }
+  }
+  if (net === "youtube") {
+    const yd = Object.values(SMA.ytAll[b.id] || {}).find(y => y.breakdowns), bd = (yd || {}).breakdowns || {};
+    if ((bd.age_gender || []).length) { const by = {};
+      bd.age_gender.forEach(r => { const ag = String(r.ageGroup || "").replace("age", ""); by[ag] = by[ag] || [0, 0]; if (r.gender === "male") by[ag][0] += +r.viewerPercentage || 0; else if (r.gender === "female") by[ag][1] += +r.viewerPercentage || 0; });
+      A.age = AUD_AGES.filter(x => by[x]).map(x => [x, by[x][0], by[x][1]]); A.src.age = "auto"; }
+    if ((bd.countries || []).length) { A.countries = pct(bd.countries.map(r => [countryName(r.country), +r.views || 0])); A.src.countries = "auto"; }
+    A.period = yd && yd.breakdowns_period;
+  }
+  const mk = latest(man, endMonth), M = mk ? man[mk] : null;
+  if (M) { if (!A.age && M.age) { A.age = AUD_AGES.filter(x => M.age[x]).map(x => [x, +M.age[x][0] || 0, +M.age[x][1] || 0]); A.src.age = "manual"; }
+    ["cities", "countries"].forEach(k => { if (!A[k] && M[k]) { A[k] = M[k].map(r => [r[0], +r[1]]); A.src[k] = "manual"; } }); A.manualMonth = mk; }
+  A.has = !!(A.age || A.cities || A.countries);
+  return A;
+}
+/* o: {w, h, u, show: all|age|places|cities|countries, limit} */
+function audienceHTML(Au, o) {
+  const U = o.u || (v => Math.round(v) + "px"), w = o.w, h = o.h, s = Math.max(.5, Math.min(2, Math.min(w / 698, h / 420))), px = v => U(v * s), show = o.show || "all", lim = o.limit || 8;
+  const MEN = "#9FD8F4", WOMEN = "#3D8FD1", BAR = "#0A7D84";
+  const title = t => `<div style="font-size:${px(13)};font-weight:700;color:#1C1B1F;margin-bottom:${px(8)}">${t}</div>`;
+  const age = hh => { if (!Au.age) return `<div style="font-size:${px(12)};color:#6B726D">${Au.net === "facebook" ? "Facebook doesn't share age & gender through its API: type them in from Meta Business Suite." : "No age & gender data."}</div>`;
+    const mx = Math.max(10, ...Au.age.flatMap(r => [r[1], r[2]])), top = Math.ceil(mx / 10) * 10, ch = hh - 64 * s, men = Au.age.reduce((a, r) => a + r[1], 0), wom = Au.age.reduce((a, r) => a + r[2], 0);
+    const grid = [0, .25, .5, .75, 1].map(f => `<div style="position:absolute;left:0;right:0;bottom:${U(f * ch)};border-top:1px solid #E8E8EC"><span style="position:absolute;left:0;top:-${px(8)};font-size:${px(10)};color:#666">${Math.round(top * f)}%</span></div>`).join("");
+    return `<div style="position:relative;height:${U(ch)};margin-left:${px(30)}">${grid}<div style="position:absolute;inset:0;display:flex;justify-content:space-around;align-items:flex-end">${Au.age.map(r => `<div style="display:flex;gap:${px(2)};align-items:flex-end;height:100%">
+      <div title="Men ${r[1].toFixed(1)}%" style="width:${px(26)};height:${U(r[1] / top * ch)};background:${MEN};border-radius:${px(2)} ${px(2)} 0 0"></div><div title="Women ${r[2].toFixed(1)}%" style="width:${px(26)};height:${U(r[2] / top * ch)};background:${WOMEN};border-radius:${px(2)} ${px(2)} 0 0"></div></div>`).join("")}</div></div>
+      <div style="display:flex;justify-content:space-around;margin-left:${px(30)};font-size:${px(11)};color:#333;margin-top:${px(4)}">${Au.age.map(r => `<span>${r[0]}</span>`).join("")}</div>
+      <div style="display:flex;gap:${px(24)};justify-content:center;font-size:${px(11)};margin-top:${px(6)}"><span><i style="display:inline-block;width:${px(10)};height:${px(10)};background:${MEN};margin-right:${px(5)}"></i>Men <b style="color:#666;font-weight:500">${men.toFixed(1)}%</b></span><span><i style="display:inline-block;width:${px(10)};height:${px(10)};background:${WOMEN};margin-right:${px(5)}"></i>Women <b style="color:#666;font-weight:500">${wom.toFixed(1)}%</b></span></div>`; };
+  const list = (rows, what) => { if (!rows) return `<div style="font-size:${px(12)};color:#6B726D">No ${what} data.</div>`; const r = rows.slice(0, lim), mx = Math.max(...r.map(x => x[1]), 1);
+    return r.map(x => `<div style="margin-bottom:${px(6)}"><div style="font-size:${px(11.5)};color:#1C1B1F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x[0])}</div><div style="display:flex;align-items:center;gap:${px(6)}"><div style="height:${px(8)};width:${(x[1] / mx * 82).toFixed(1)}%;min-width:${px(3)};background:${BAR};border-radius:${px(2)}"></div><span style="font-size:${px(11)};color:#333">${x[1] < 1 ? x[1].toFixed(1) : x[1] < 10 ? x[1].toFixed(1) : x[1].toFixed(1)}%</span></div></div>`).join(""); };
+  const who = Au.basis === "viewers" ? "viewers" : "followers", tag = k => Au.src[k] === "manual" ? ` <span style="font-weight:400;color:#8A879C">(typed in)</span>` : "";
+  const ageBox = hh => `<div>${title("Age & gender" + tag("age"))}${age(hh)}</div>`;
+  const cityBox = `<div>${title("Top towns/cities" + tag("cities"))}${list(Au.cities, "city")}</div>`, ctyBox = `<div>${title("Top countries" + tag("countries"))}${list(Au.countries, "country")}</div>`;
+  const foot = `<div style="font-size:${px(10)};color:#8A879C;margin-top:${px(4)}">Share of ${who}${Au.net === "youtube" ? " (views, " + (Au.period ? fmtDay(Au.period[0]) + " to " + fmtDay(Au.period[1]) : "last 90 days") + ")" : Au.asOf ? " · as of " + new Date(Au.asOf + "-15").toLocaleDateString("en-IN", { month: "long", year: "numeric" }) : ""}</div>`;
+  if (show === "age") return `<div style="height:100%;overflow:hidden">${ageBox(h - 40 * s)}${foot}</div>`;
+  if (show === "cities") return `<div style="height:100%;overflow:hidden">${cityBox}${foot}</div>`;
+  if (show === "countries") return `<div style="height:100%;overflow:hidden">${ctyBox}${foot}</div>`;
+  const noCity = !Au.cities && Au.net === "youtube";   // YouTube gives countries only
+  const places = noCity ? `<div style="max-width:60%">${ctyBox}</div>` : `<div style="display:grid;grid-template-columns:1fr 1fr;gap:${px(24)}">${cityBox}${ctyBox}</div>`;
+  if (show === "places") return `<div style="height:100%;overflow:hidden">${places}${foot}</div>`;
+  return `<div style="height:100%;overflow:hidden;display:flex;flex-direction:column;gap:${px(12)}">${ageBox(h * .5)}${places}${foot}</div>`;
+}
+/* missing follower counts for the follower comparison (monthly and group decks): typed per brand, platform and month */
+function followMissing(bs, P) {
+  const end = P.allDays[P.allDays.length - 1], rows = [];
+  bs.forEach(b => FOLLOW_NETS.forEach(([k, nl]) => { const srcs = followerSources(b, k); if (!srcs.some(S => S.now != null) && !((((SMA.extra[b.id] || {}).follow_manual || {})[k]))) return;
+    followCmp(b, k, end, 2).pts.filter(p => p.auto == null).forEach(p => rows.push({ b, k, nl, p })); }));
+  return rows;
+}
+function followMissingHTML(bs, P) {
+  const rows = followMissing(bs, P); if (!rows.length) return "";
+  const empty = rows.filter(r => !r.p.manual).length;
+  return `<details class="card no-print" style="margin:0 0 12px" ${window.__fmOpen ? "open" : ""} ontoggle="window.__fmOpen=this.open"><summary style="cursor:pointer;padding:12px 16px;font-weight:600">Follower comparison: ${rows.length} follower count${rows.length > 1 ? "s" : ""} couldn't be fetched automatically${empty ? ` · ${empty} still empty: type ${empty > 1 ? "them" : "it"} in` : " · all typed in"}</summary>
+    <div class="card-body" style="padding-top:0"><p class="hint" style="margin:0 0 8px">Only months without an automatic count. Saved for the brand, so the deck, the group report and the report builder all use them; an automatic count always replaces a typed one.</p>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Brand</th><th>Platform</th><th>Followers on</th><th>Count</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.b.name)}</td><td>${esc(r.nl)}</td><td>${esc(ordDate(r.p.day))}</td>
+      <td><input type="text" inputmode="numeric" data-gfm="${r.b.id}|${r.k}|${r.p.mk}" value="${r.p.manual ? Math.round(r.p.v) : ""}" placeholder="e.g. 56,120" style="width:130px"></td></tr>`).join("")}</tbody></table></div></div></details>`;
+}
+if (!document.__gfm) { document.__gfm = 1; document.addEventListener("change", async ev => { const t = ev.target; if (!t || !t.dataset || !t.dataset.gfm) return;
+  const [bid, net, month] = t.dataset.gfm.split("|");
+  try { const r = await smaApi(`/brands/${bid}/followers/manual`, { method: "POST", body: JSON.stringify({ net, month, value: t.value.trim() }) });
+    (SMA.extra[bid] = SMA.extra[bid] || {}).follow_manual = r.follow_manual || {}; t.style.outline = "2px solid #16A34A";
+    if (current() === "groupreport") renderGroupReport(true); else renderSMA(); }
+  catch (e) { t.style.outline = "2px solid #DC2626"; t.title = e.message || String(e); } }); }
 /* fetch a page's current look from the platform when the stored one has no picture or cover yet (once per session; force = the panel's Refresh button) */
 const PG_TRIED = {};
 function pageNeeds(b, net) {
@@ -3899,13 +3992,14 @@ function compRowsHTML(b){const D=compDraft(b);const months=(((SMA.extra[b.id]||{
     <div class="toolbar" style="margin-top:8px"><button class="btn" type="button" data-cadd="${g}">Add ${g==="national"?"national":"international"} competitor</button></div></div>`).join("")+
     (mk?`<p class="hint" style="margin:8px 0 0">Follower counts for ${new Date(mk+"-01T00:00:00").toLocaleDateString("en-IN",{month:"long",year:"numeric"})}. Correct a number by typing over it (press Enter); clear it to go back to the collected value.</p>`:"");}
 function smaSettingsReport(b){const e=b.extra||{},c=e.config||{sections:{},handles:{}},x=e.x||{},cp=e.competitors||{};
-  const al=S.alerts||[];const sec=(k,l,d)=>`<label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" data-rsec="${k}" ${c.sections[k]||((k==="pages"||k==="follow")&&c.sections[k]==null)?"checked":""} style="margin-top:3px"><span><b>${l}</b><br><span class="hint">${d}</span></span></label>`;
+  const al=S.alerts||[];const sec=(k,l,d)=>`<label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" data-rsec="${k}" ${c.sections[k]||((k==="pages"||k==="follow"||k==="audience")&&c.sections[k]==null)?"checked":""} style="margin-top:3px"><span><b>${l}</b><br><span class="hint">${d}</span></span></label>`;
   const bAl=brandAlert(b.name);
   return `<div class="card"><div class="card-head"><h2>Report</h2><span class="pill neu">Weekly · monthly · quarterly</span></div><div class="card-body">
     <p class="hint" style="margin:0">Extra sections for this brand's report deck (Report deck tab), on top of the standard Stark template. Every brand can make weekly, monthly and quarterly reports.</p>
     <div class="form">
       <span class="f">Sections</span><div style="display:flex;flex-direction:column;gap:10px">
         ${sec("handles","Channel handles","A 'Management of SM Channels' slide with the handles below.")}
+        ${sec("audience","Audience & demographics","An 'Audience' slide per platform: age & gender, top cities and countries of the followers (YouTube: viewers).")}
         ${sec("follow","Follower comparison","A 'Growth percentage' slide per platform: followers at the end of the reporting month vs the previous month.")}
         ${sec("pages","Brand pages","How each page looks now (cover, picture, name, followers, intro) for Facebook, Instagram, YouTube, X and LinkedIn.")}
         ${sec("listening","Listening & sentiment","Top UGC, sentiment, tracked keywords, mention trend, countries, hashtags and negative posts from a listening alert.")}

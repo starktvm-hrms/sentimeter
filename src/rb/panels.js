@@ -153,6 +153,18 @@ function widgetPanel(e) {
     net3: F("Network", inSel(ck("net"), [["fb", "Facebook"], ["ig", "Instagram"], ["x", "X"]], c.net), "Posts made in the report's month (the month of the period's last day)."),
     cmetric: F("Compare by", inSel(ck("cmetric"), CPM, c.cmetric)),
     cstyle: F("Show as", inSel(ck("cstyle"), [["bars", "Bar chart"], ["table", "Table"]], c.cstyle)),
+    anet: F("Platform", inSel(ck("net"), AUD_NETS, AUD_NETS.some(x => x[0] === c.net) ? c.net : "instagram"), "Facebook & Instagram: followers. YouTube: viewers (last 90 days)."),
+    ashow: F("Show", inSel(ck("ashow"), [["all", "Age & gender, cities and countries"], ["age", "Age & gender"], ["places", "Cities and countries"], ["cities", "Top cities"], ["countries", "Top countries"]], c.ashow || "all")),
+    aman: (() => { const b = brandOf(ST.doc, c); if (!b) return ""; const net = AUD_NETS.some(x => x[0] === c.net) ? c.net : "instagram", Pp = rbPeriod(ST.doc, c.period);
+      const mon = (Pp.allDays[Pp.allDays.length - 1] || localDay(new Date())).slice(0, 7), Au = audienceOf(b, net, mon), man = ((((SMA.extra[b.id] || {}).audience_manual || {})[net]) || {})[mon] || {};
+      const miss = ["age", "cities", "countries"].filter(k => Au.src[k] !== "auto"), monName = new Date(mon + "-15").toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+      const ages = AUD_AGES.slice(1), num = (k, i) => { const v = (man.age || {})[k]; return v ? v[i] : ""; }, lines = k => (man[k] || []).map(r => r[0] + ", " + r[1]).join("\n");
+      return `<div class="rb-subh">Type in the audience (${esc(monName)})</div>${!miss.length ? `<p class="rb-note">All of it came automatically.</p>` : `
+        ${miss.includes("age") ? `<div class="rb-f"><span>Age & gender (% of ${net === "youtube" ? "viewers" : "followers"}, men / women)</span><div style="display:grid;grid-template-columns:auto 1fr 1fr;gap:4px 6px;align-items:center">${ages.map(a => `<span style="font-size:12px">${a}</span><input type="text" inputmode="decimal" data-aud-age="${a}|0" value="${num(a, 0)}" placeholder="Men %"><input type="text" inputmode="decimal" data-aud-age="${a}|1" value="${num(a, 1)}" placeholder="Women %">`).join("")}</div></div>` : ""}
+        ${miss.includes("cities") ? F("Top towns/cities (one per line: name, %)", `<textarea data-aud="cities" rows="4" placeholder="Itanagar, Arunachal Pradesh, 10.2">${esc(lines("cities"))}</textarea>`) : ""}
+        ${miss.includes("countries") ? F("Top countries (one per line: name, %)", `<textarea data-aud="countries" rows="4" placeholder="India, 93.2">${esc(lines("countries"))}</textarea>`) : ""}
+        <div class="rb-btnrow"><button type="button" class="btn primary" data-act="aud:save">Save for ${esc(brandName(b.id))}</button>${Object.keys(man).length ? `<button type="button" class="btn" data-act="aud:clear">Remove typed</button>` : ""}</div>
+        <p class="rb-note" style="margin-top:4px">Copy the figures from ${net === "youtube" ? "YouTube Studio" : "Meta Business Suite › Insights › Audience"}. Only parts the platform doesn't give are typed; they're kept for the brand and month, so the report deck and group report use them too. Automatic data always wins.</p>`}`; })(),
     fnet: F("Network", inSel(ck("net"), FOLLOW_NETS, FOLLOW_NETS.some(x => x[0] === c.net) ? c.net : "facebook")),
     fmonths: F("Months", inSel(ck("months"), [2, 3, 4, 6, 12].map(m => [m, m === 2 ? "Reporting month vs previous month" : m + " months"]), String(c.months || 2)), "Followers at the end of each month, up to the report's month (to date for the current month)."),
     fmanual: (() => { const b = brandOf(ST.doc, c); if (!b) return ""; const net = FOLLOW_NETS.some(x => x[0] === c.net) ? c.net : "facebook";

@@ -22,6 +22,10 @@
   - Every run is capped in results and dollars. Always keep the Apify budget in mind when adding collection.
 - Stored mentions are capped per brand (`max_mentions`, 20,000 newest per brand in `fetcher/config.json`; a post matching two brands counts for both, posts of no brand share one allowance).
 
+## Audience & follower counts
+- Audience (`audienceOf` / `audienceHTML` in `src/app.template.html`): Instagram follower age & gender, cities, countries and Facebook follower cities, countries come from the Meta sync (`sma_meta._audience`, kept per month in `audience_hist`); YouTube uses its 90-day viewer breakdowns. Meta removed Facebook age & gender from the API in 2024, so those are typed in (`audience_manual.json`).
+- Typed values (audience, follower counts in `follow_manual.json`) only fill gaps: automatic data always wins. Never overwrite or hide automatic data with typed values.
+
 ## Competitors
 - Competitors are tracked by monthly follower counts only. Don't collect competitors' posts: switched off on purpose to save the monthly Apify budget.
 
