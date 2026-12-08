@@ -7,7 +7,13 @@ const opt = (v, l, cur) => `<option value="${esc(v)}" ${String(cur) === String(v
 function F(label, ctl, hint) { return `<label class="rb-f"><span>${label}</span>${ctl}${hint ? `<em>${hint}</em>` : ""}</label>`; }
 function inNum(attr, v, o = {}) { return `<input type="number" ${attr} value="${v ?? ""}" ${o.min != null ? `min="${o.min}"` : ""} ${o.max != null ? `max="${o.max}"` : ""} step="${o.step || 1}">`; }
 function inTxt(attr, v, ph) { return `<input type="text" ${attr} value="${esc(v || "")}" placeholder="${esc(ph || "")}">`; }
-function inCol(attr, v) { return `<span class="rb-col${v === "transparent" ? " is-transp" : ""}"><input type="color" ${attr} value="${/^#[0-9a-f]{6}$/i.test(v || "") ? v : "#ffffff"}"><input type="text" ${attr} value="${esc(v || "")}" placeholder="none" class="hex"><button type="button" class="rb-transp" title="Transparent (no colour)" aria-label="Transparent"></button></span>`; }
+/* recently used colours (this browser): shown under every colour input */
+const RC_KEY = "sentimeter-rb-recent-colors";
+function recentColors() { try { return (JSON.parse(localStorage.getItem(RC_KEY) || "[]") || []).filter(c => /^#[0-9a-f]{6}$/i.test(c)).slice(0, 16); } catch (e) { return []; } }
+function rememberColor(c) { if (!/^#[0-9a-f]{6}$/i.test(c || "")) return; c = c.toUpperCase();
+  try { const L = [c].concat(recentColors().filter(x => x.toUpperCase() !== c)).slice(0, 16); localStorage.setItem(RC_KEY, JSON.stringify(L)); } catch (e) {} }
+function recentColorsHTML() { const L = recentColors(); return L.length ? `<span class="rb-rc" title="Recently used colours">${L.map(c => `<button type="button" data-rc="${c}" title="${c}" style="background:${c}"></button>`).join("")}</span>` : ""; }
+function inCol(attr, v) { return `<span class="rb-colw"><span class="rb-col${v === "transparent" ? " is-transp" : ""}"><input type="color" ${attr} value="${/^#[0-9a-f]{6}$/i.test(v || "") ? v : "#ffffff"}"><input type="text" ${attr} value="${esc(v || "")}" placeholder="none" class="hex"><button type="button" class="rb-transp" title="Transparent (no colour)" aria-label="Transparent"></button></span>${recentColorsHTML()}</span>`; }
 function inSel(attr, opts, v) { return `<select ${attr}>${opts.map(([a, b]) => opt(a, b, v)).join("")}</select>`; }
 function inChk(attr, v, label) { return `<label class="rb-chk"><input type="checkbox" ${attr} ${v ? "checked" : ""}> ${label}</label>`; }
 function inRange(attr, v, min, max, step) { return `<span class="rb-rng"><input type="range" ${attr} value="${v}" min="${min}" max="${max}" step="${step}"><output>${v}</output></span>`; }

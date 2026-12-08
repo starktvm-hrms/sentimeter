@@ -72,6 +72,7 @@ function T(doc) {
         page("Week at a glance", [H("Weekly performance · {{reporting_period}}"), ...kpis(146, ["reach", "impressions", "engagements", "followers_gained"]),
           w("line", 48, 282, 698, 300, { title: "Engagements per day", metric: "engagements", split: true }), w("table", 48, 598, 698, 220, { title: "By platform" }),
           t("text", 48, 836, 698, 120, "This week: note wins, issues and next week's plan.", { color: "#5B5675" })]),
+        page("Content mix", [H("Content type mix this week"), w("contentmix", 48, 150, 340, 330, { title: "Content type mix", showTitle: true }), w("contentcmp", 402, 150, 344, 330, { title: "Video vs photo (avg)", showTitle: true })]),
         page("Content", [H("Top posts this week"), w("topposts", 48, 146, 698, 380, { title: "Top posts", limit: 3 }), w("sentiment", 48, 542, 340, 280), w("topmentions", 402, 542, 344, 400, { limit: 3 })]),
         ...xPage("X this week"),
         ...pagesPage("Our pages")
@@ -118,6 +119,7 @@ function T(doc) {
           w("area", 48, 282, 698, 290, { title: "Reach over the quarter", metric: "reach", split: true }), w("table", 48, 588, 698, 230, { title: "Platform-wise performance" }),
           t("text", 48, 836, 698, 120, "Quarter highlights and plans for the next quarter.", { color: "#5B5675" })]),
         ...followPage("Follower growth over the quarter", 4),
+        page("Content mix", [H("Content type mix over the quarter"), w("contentmix", 48, 150, 340, 330, { title: "Content type mix", showTitle: true }), w("contentcmp", 402, 150, 344, 330, { title: "Video vs photo (avg)", showTitle: true })]),
         ...audPage("Audience"),
         page("Content & audience", [H("Content and audience"), w("topposts", 48, 146, 698, 380, { title: "Best posts of the quarter", limit: 3 }), w("growth", 48, 542, 698, 280, { title: "Audience growth" })]),
         page("Market", [H("Sentiment and competitors"), w("sentiment", 48, 146, 340, 300), w("sov", 402, 146, 344, 300, { title: "Share of voice", net: "ig" }), w("competitor", 48, 462, 698, 420, { title: "Instagram followers vs competitors", net: "ig" })]),

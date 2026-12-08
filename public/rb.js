@@ -902,6 +902,7 @@ function T(doc) {
         page("Week at a glance", [H("Weekly performance · {{reporting_period}}"), ...kpis(146, ["reach", "impressions", "engagements", "followers_gained"]),
           w("line", 48, 282, 698, 300, { title: "Engagements per day", metric: "engagements", split: true }), w("table", 48, 598, 698, 220, { title: "By platform" }),
           t("text", 48, 836, 698, 120, "This week: note wins, issues and next week's plan.", { color: "#5B5675" })]),
+        page("Content mix", [H("Content type mix this week"), w("contentmix", 48, 150, 340, 330, { title: "Content type mix", showTitle: true }), w("contentcmp", 402, 150, 344, 330, { title: "Video vs photo (avg)", showTitle: true })]),
         page("Content", [H("Top posts this week"), w("topposts", 48, 146, 698, 380, { title: "Top posts", limit: 3 }), w("sentiment", 48, 542, 340, 280), w("topmentions", 402, 542, 344, 400, { limit: 3 })]),
         ...xPage("X this week"),
         ...pagesPage("Our pages")
@@ -948,6 +949,7 @@ function T(doc) {
           w("area", 48, 282, 698, 290, { title: "Reach over the quarter", metric: "reach", split: true }), w("table", 48, 588, 698, 230, { title: "Platform-wise performance" }),
           t("text", 48, 836, 698, 120, "Quarter highlights and plans for the next quarter.", { color: "#5B5675" })]),
         ...followPage("Follower growth over the quarter", 4),
+        page("Content mix", [H("Content type mix over the quarter"), w("contentmix", 48, 150, 340, 330, { title: "Content type mix", showTitle: true }), w("contentcmp", 402, 150, 344, 330, { title: "Video vs photo (avg)", showTitle: true })]),
         ...audPage("Audience"),
         page("Content & audience", [H("Content and audience"), w("topposts", 48, 146, 698, 380, { title: "Best posts of the quarter", limit: 3 }), w("growth", 48, 542, 698, 280, { title: "Audience growth" })]),
         page("Market", [H("Sentiment and competitors"), w("sentiment", 48, 146, 340, 300), w("sov", 402, 146, 344, 300, { title: "Share of voice", net: "ig" }), w("competitor", 48, 462, 698, 420, { title: "Instagram followers vs competitors", net: "ig" })]),
@@ -1916,7 +1918,13 @@ const opt = (v, l, cur) => `<option value="${esc(v)}" ${String(cur) === String(v
 function F(label, ctl, hint) { return `<label class="rb-f"><span>${label}</span>${ctl}${hint ? `<em>${hint}</em>` : ""}</label>`; }
 function inNum(attr, v, o = {}) { return `<input type="number" ${attr} value="${v ?? ""}" ${o.min != null ? `min="${o.min}"` : ""} ${o.max != null ? `max="${o.max}"` : ""} step="${o.step || 1}">`; }
 function inTxt(attr, v, ph) { return `<input type="text" ${attr} value="${esc(v || "")}" placeholder="${esc(ph || "")}">`; }
-function inCol(attr, v) { return `<span class="rb-col${v === "transparent" ? " is-transp" : ""}"><input type="color" ${attr} value="${/^#[0-9a-f]{6}$/i.test(v || "") ? v : "#ffffff"}"><input type="text" ${attr} value="${esc(v || "")}" placeholder="none" class="hex"><button type="button" class="rb-transp" title="Transparent (no colour)" aria-label="Transparent"></button></span>`; }
+/* recently used colours (this browser): shown under every colour input */
+const RC_KEY = "sentimeter-rb-recent-colors";
+function recentColors() { try { return (JSON.parse(localStorage.getItem(RC_KEY) || "[]") || []).filter(c => /^#[0-9a-f]{6}$/i.test(c)).slice(0, 16); } catch (e) { return []; } }
+function rememberColor(c) { if (!/^#[0-9a-f]{6}$/i.test(c || "")) return; c = c.toUpperCase();
+  try { const L = [c].concat(recentColors().filter(x => x.toUpperCase() !== c)).slice(0, 16); localStorage.setItem(RC_KEY, JSON.stringify(L)); } catch (e) {} }
+function recentColorsHTML() { const L = recentColors(); return L.length ? `<span class="rb-rc" title="Recently used colours">${L.map(c => `<button type="button" data-rc="${c}" title="${c}" style="background:${c}"></button>`).join("")}</span>` : ""; }
+function inCol(attr, v) { return `<span class="rb-colw"><span class="rb-col${v === "transparent" ? " is-transp" : ""}"><input type="color" ${attr} value="${/^#[0-9a-f]{6}$/i.test(v || "") ? v : "#ffffff"}"><input type="text" ${attr} value="${esc(v || "")}" placeholder="none" class="hex"><button type="button" class="rb-transp" title="Transparent (no colour)" aria-label="Transparent"></button></span>${recentColorsHTML()}</span>`; }
 function inSel(attr, opts, v) { return `<select ${attr}>${opts.map(([a, b]) => opt(a, b, v)).join("")}</select>`; }
 function inChk(attr, v, label) { return `<label class="rb-chk"><input type="checkbox" ${attr} ${v ? "checked" : ""}> ${label}</label>`; }
 function inRange(attr, v, min, max, step) { return `<span class="rb-rng"><input type="range" ${attr} value="${v}" min="${min}" max="${max}" step="${step}"><output>${v}</output></span>`; }
@@ -2511,6 +2519,13 @@ if (!document.__rbFman) { document.__rbFman = 1; document.addEventListener("chan
   try { const r = await smaApi(`/brands/${b.id}/followers/manual`, { method: "POST", body: JSON.stringify({ net, month, value: t.value.trim() }) });
     (SMA.extra[b.id] = SMA.extra[b.id] || {}).follow_manual = r.follow_manual || {}; toast("Follower count saved"); renderStage(); renderNavSoon(); renderRight(); }
   catch (err) { toast(err.message || String(err), 5000, true); } }); }
+/* recently used colours: remember a colour when it's chosen; a swatch click applies it */
+if (!document.__rbRc) { document.__rbRc = 1;
+  document.addEventListener("change", ev => { const t = ev.target; if (t && t.closest && t.closest(".rb-col") && !t.dataset.rc) rememberColor(t.value); });
+  document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest(".rb-rc [data-rc]"); if (!b) return; ev.preventDefault();
+    const col = b.closest(".rb-colw").querySelector(".rb-col"), hx = col && col.querySelector(".hex"), pk = col && col.querySelector('input[type="color"]'); if (!hx) return;
+    hx.value = b.dataset.rc; if (pk) pk.value = b.dataset.rc.toLowerCase(); col.classList.remove("is-transp"); rememberColor(b.dataset.rc);
+    hx.dispatchEvent(new Event("input", { bubbles: true })); hx.dispatchEvent(new Event("change", { bubbles: true })); }); }
 /* a colour input's "transparent" button */
 if (!document.__rbTransp) { document.__rbTransp = 1; document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest(".rb-transp"); if (!b) return; ev.preventDefault();
   const hx = b.parentElement.querySelector(".hex"); if (!hx) return; hx.value = "transparent"; b.parentElement.classList.add("is-transp");

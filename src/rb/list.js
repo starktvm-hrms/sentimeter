@@ -41,6 +41,13 @@ if (!document.__rbFman) { document.__rbFman = 1; document.addEventListener("chan
   try { const r = await smaApi(`/brands/${b.id}/followers/manual`, { method: "POST", body: JSON.stringify({ net, month, value: t.value.trim() }) });
     (SMA.extra[b.id] = SMA.extra[b.id] || {}).follow_manual = r.follow_manual || {}; toast("Follower count saved"); renderStage(); renderNavSoon(); renderRight(); }
   catch (err) { toast(err.message || String(err), 5000, true); } }); }
+/* recently used colours: remember a colour when it's chosen; a swatch click applies it */
+if (!document.__rbRc) { document.__rbRc = 1;
+  document.addEventListener("change", ev => { const t = ev.target; if (t && t.closest && t.closest(".rb-col") && !t.dataset.rc) rememberColor(t.value); });
+  document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest(".rb-rc [data-rc]"); if (!b) return; ev.preventDefault();
+    const col = b.closest(".rb-colw").querySelector(".rb-col"), hx = col && col.querySelector(".hex"), pk = col && col.querySelector('input[type="color"]'); if (!hx) return;
+    hx.value = b.dataset.rc; if (pk) pk.value = b.dataset.rc.toLowerCase(); col.classList.remove("is-transp"); rememberColor(b.dataset.rc);
+    hx.dispatchEvent(new Event("input", { bubbles: true })); hx.dispatchEvent(new Event("change", { bubbles: true })); }); }
 /* a colour input's "transparent" button */
 if (!document.__rbTransp) { document.__rbTransp = 1; document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest(".rb-transp"); if (!b) return; ev.preventDefault();
   const hx = b.parentElement.querySelector(".hex"); if (!hx) return; hx.value = "transparent"; b.parentElement.classList.add("is-transp");
