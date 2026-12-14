@@ -4646,6 +4646,28 @@ async function renderPublish(){const root=$("pub-root");
         <button class="btn primary" type="button" id="pub-go" ${D.mode==="now"&&!D.platforms.some(k=>canPost(b,k))?"disabled title='None of the selected platforms can post yet'":""}>${D.mode==="queue"?"Add to Queue":D.mode==="now"?"Publish Now":"📅 Schedule Post"}</button></div></div></div>
   </div>`+note;
   bindPublish(b);}
+/* ===== "Published" pop-up: the server publishes in the background; the page asks what finished since it last looked ===== */
+const PUBPOP={since:null,t:null,fastUntil:0,shown:new Set()};
+function pubPopSoon(){PUBPOP.fastUntil=Date.now()+3*60e3;clearTimeout(PUBPOP.t);PUBPOP.t=setTimeout(pubPopCheck,4000);}
+async function pubPopCheck(){clearTimeout(PUBPOP.t);
+  if(AUTH_MODE!=="server"||document.hidden){PUBPOP.t=setTimeout(pubPopCheck,30000);return;}
+  if(!PUBPOP.since){try{PUBPOP.since=localStorage.getItem("sentimeter-pub-seen")||"";}catch(e){}if(!PUBPOP.since)PUBPOP.since=new Date().toISOString().slice(0,19)+"Z";}
+  try{const j=await smaApi("/publish/recent?since="+encodeURIComponent(PUBPOP.since));const fresh=(j.posts||[]).filter(p=>!PUBPOP.shown.has(p.bid+p.id));
+    if(fresh.length){fresh.forEach(p=>PUBPOP.shown.add(p.bid+p.id));PUBPOP.since=fresh[fresh.length-1].finished_at;try{localStorage.setItem("sentimeter-pub-seen",PUBPOP.since);}catch(e){}
+      fresh.forEach(p=>delete PUB.posts[p.bid]);pubPopShow(fresh);if(current()==="publish"||current()==="calendar"||current()==="overview")render();}}catch(e){}
+  PUBPOP.t=setTimeout(pubPopCheck,Date.now()<PUBPOP.fastUntil?5000:30000);}
+function pubPopShow(list){let el=$("pub-pop");if(!el){el=document.createElement("div");el.id="pub-pop";document.body.appendChild(el);}
+  const all=list.flatMap(p=>Object.entries(p.results).map(([k,r])=>({p,k,r}))),ok=all.filter(x=>x.r.ok).length,bad=all.length-ok;
+  const icon=bad&&!ok?"⚠️":bad?"✅":"🎉",title=bad&&!ok?"Publishing failed":bad?`Published to ${ok} of ${all.length} pages`:`Published to ${ok} page${ok>1?"s":""}`;
+  el.innerHTML=`<div role="dialog" aria-modal="true" aria-labelledby="pub-pop-t" style="position:fixed;inset:0;z-index:100001;background:rgba(15,12,35,.45);display:flex;align-items:center;justify-content:center;padding:16px">
+    <div class="card" style="width:min(520px,100%);max-height:80vh;overflow:auto;padding:22px 24px;text-align:left">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:6px"><span style="font-size:34px;line-height:1">${icon}</span><div><h2 id="pub-pop-t" style="margin:0;font-size:20px">${title}</h2><div class="hint">${list.length>1?list.length+" posts":esc(list[0].brand)} · just now</div></div></div>
+      ${list.map(p=>`<div style="border-top:1px solid var(--line);padding:10px 0"><b>${esc(p.brand)}</b>${p.group?` <span class="pill neu" style="font-size:11px;padding:1px 7px">Multi-brand</span>`:""}<div class="hint" style="margin:2px 0 6px">${esc(p.text||"(no caption)")}</div>
+        ${Object.entries(p.results).map(([k,r])=>`<div style="display:flex;gap:8px;align-items:center;font-size:14px;margin:3px 0">${PICON[k]||""}<span>${PNAME[k]||k}</span>${r.ok?`<span class="pos-c">✓ Posted</span>${r.url?` · <a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">View post</a>`:""}`:`<span class="neg-c" title="${esc(r.error)}">✗ ${esc(r.error||"Failed")}</span>`}</div>`).join("")}</div>`).join("")}
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px"><a class="btn" href="#publish" id="pub-pop-view">See published posts</a><button class="btn primary" type="button" id="pub-pop-ok">OK</button></div></div></div>`;
+  const close=()=>{el.innerHTML="";};$("pub-pop-ok").onclick=close;$("pub-pop-view").onclick=()=>{close();PUB.tab="published";if(list[0])setCurBrand(list[0].bid);save();};
+  el.firstElementChild.onclick=e=>{if(e.target===el.firstElementChild)close();};document.addEventListener("keydown",function k(e){if(e.key==="Escape"){close();document.removeEventListener("keydown",k);}});$("pub-pop-ok").focus();}
+setTimeout(pubPopCheck,5000);
 /* ===== Multi-brand post: one image and caption, several brands' pages, one time ===== */
 const MB_PLATS=["facebook","instagram","x","linkedin"];
 function mbState(){if(!PUB.multi){const t=new Date(Date.now()+36e5);PUB.multi={sel:{},text:"",custom:false,texts:{},media:[],mode:"schedule",date:localDay(t),time:String(t.getHours()).padStart(2,"0")+":00",results:null,busy:false};}return PUB.multi;}
@@ -4701,7 +4723,7 @@ function bindMulti(){const M=mbState(),rr=()=>renderPublish(),msg=t=>{const m=$(
     M.busy=true;rr();
     try{const r=await smaApi("/publish/multi",{method:"POST",body:JSON.stringify({targets,text:M.text,images:M.media.map(m=>({bid:m.bid,id:m.id})),status:M.mode==="schedule"?"scheduled":M.mode,when,tz:"Asia/Kolkata"})});
       M.results={rows:r.results||[],when:M.mode==="schedule"?new Date(when).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}):M.mode==="now"?"Publishing now":"Drafts"};bs.forEach(b=>delete PUB.posts[b.id]);
-      const ok=(r.results||[]).filter(x=>!x.error).length;M.busy=false;rr();msg(`${ok} of ${(r.results||[]).length} brand post${(r.results||[]).length>1?"s":""} created.`);}
+      const ok=(r.results||[]).filter(x=>!x.error).length;M.busy=false;rr();if(M.mode==="now")pubPopSoon();msg(`${ok} of ${(r.results||[]).length} brand post${(r.results||[]).length>1?"s":""} created.`);}
     catch(err){M.busy=false;rr();msg(err.message);}};}
 async function pubImage(b,file){const url=URL.createObjectURL(file);try{const img=new Image();await new Promise((ok,bad)=>{img.onload=ok;img.onerror=()=>bad(new Error("Could not read that image."));img.src=url;});
     for(const [max,q] of [[1080,.82],[900,.75],[720,.7],[560,.65]]){const s=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));const c=document.createElement("canvas");c.width=Math.round(img.naturalWidth*s);c.height=Math.round(img.naturalHeight*s);c.getContext("2d").drawImage(img,0,0,c.width,c.height);
@@ -4743,9 +4765,9 @@ function bindPublish(b){const D=PUB.draft;const rr=()=>renderPublish();bindHeade
   const publishNow=async()=>{keep();const msg=$("pub-msg");if(PUB.vprog!=null){msg.textContent="Wait for the video to finish uploading.";msg.className="neg-c";return;}
     if(!D.text.trim()&&!D.media.length&&!D.video){msg.textContent="Write a caption or add an image first.";msg.className="neg-c";return;}
     $("pub-go").disabled=true;msg.textContent=D.video&&D.platforms.includes("youtube")?"Publishing… (uploading the video to YouTube can take a few minutes)":"Publishing…";msg.className="hint";
-    try{await smaApi(`/brands/${b.id}/posts`,{method:"POST",body:JSON.stringify({id:D.id,platforms:D.platforms,text:D.text,title:D.title,media:D.media,video:D.video||"",yt_privacy:D.yt_privacy||"public",status:"now",tz:D.tz})});
+    try{await smaApi(`/brands/${b.id}/posts`,{method:"POST",body:JSON.stringify({id:D.id,platforms:D.platforms,text:D.text,title:D.title,media:D.media,video:D.video||"",yt_privacy:D.yt_privacy||"public",status:"now",tz:D.tz})});pubPopSoon();
       for(let i=0;i<(D.video?160:20);i++){await new Promise(r=>setTimeout(r,1500));await loadPosts(b,true);const last=(PUB.posts[b.id]||[]).slice().sort((x,y)=>x.updated<y.updated?1:-1)[0];if(last&&last.status!=="scheduled"&&last.status!=="publishing")break;}
-      PUB.draft=Object.assign(newDraft(b),{brand:b.id});PUB.tab="published";rr();}
+      PUB.draft=Object.assign(newDraft(b),{brand:b.id});PUB.tab="published";rr();pubPopCheck();}
     catch(e){msg.textContent=e.message;msg.className="neg-c";$("pub-go").disabled=false;}};}
 /* ---- Content calendar ---- */
 async function renderCalendar(){const root=$("cal-root");

@@ -596,6 +596,9 @@ class H(BaseHTTPRequestHandler):
                     sma_youtube.disconnect(bid)
                     return self.send(200, {"brand": self.pub_brand(sma.get_brand(bid), False)}) or True
                 return self.send(405, {"error": "Method not allowed"}) or True
+            if path == "/api/sma/publish/recent" and m == "GET":
+                since = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("since", [""])[0][:40]
+                return self.send(200, {"now": sma.iso(), "posts": sma_extra.recent_results(since or sma.iso(time.time() - 3600))}) or True
             if path == "/api/sma/publish/multi" and m == "POST":
                 try:
                     return self.send(200, sma_extra.save_multi(self.body(), email)) or True

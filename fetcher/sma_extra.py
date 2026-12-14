@@ -1101,6 +1101,19 @@ def save_multi(body, user):
     return {"group": group, "results": out}
 
 
+def recent_results(since):
+    """Posts (all brands) whose publishing finished after `since` (ISO): for the pop-up that confirms a post went out."""
+    out = []
+    for b in sma.brands():
+        for p in load(b["id"], "posts.json").get("posts") or []:
+            fin = p.get("finished_at") or ""
+            if fin and fin > since and p.get("status") in ("published", "partial", "failed"):
+                out.append({"bid": b["id"], "brand": b.get("name") or b["id"], "id": p["id"], "status": p["status"], "group": p.get("group") or "",
+                            "text": (p.get("title") or p.get("text") or "")[:90], "finished_at": fin,
+                            "results": {k: {"ok": bool(r.get("ok")), "url": r.get("url") or "", "error": str(r.get("error") or "")[:200]} for k, r in (p.get("results") or {}).items()}})
+    return sorted(out, key=lambda x: x["finished_at"])[-50:]
+
+
 def delete_post(bid, pid):
     d = load(bid, "posts.json")
     gone = [p for p in d.get("posts") or [] if p["id"] == pid]
@@ -1359,6 +1372,7 @@ def publish_due():
                 cur["results"] = res
                 cur["status"] = "published" if ok and len(ok) == len(res) else "partial" if ok else "failed"
                 cur["published_at"] = sma.iso() if ok else cur.get("published_at")
+                cur["finished_at"] = sma.iso()   # for the "published" pop-up
                 save(bid, "posts.json", d)
     except Exception as e:
         sma.log(f"publish_due: {e}")
