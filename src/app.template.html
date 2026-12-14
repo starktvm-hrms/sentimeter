@@ -4473,13 +4473,18 @@ async function renderPublish(){const root=$("pub-root");
   </div>`+note;
   bindPublish(b);}
 /* ===== "Published" pop-up: the server publishes in the background; the page asks what finished since it last looked ===== */
-const PUBPOP={since:null,t:null,fastUntil:0,shown:new Set()};
+const PUBPOP={since:null,t:null,fastUntil:0,shown:new Set((()=>{try{return JSON.parse(localStorage.getItem("sentimeter-pub-shown")||"[]");}catch(e){return [];}})())};
+/* before Publish now: make sure the starting point is set (server clock), so this post can't finish "before" it */
+async function pubPopArm(){if(PUBPOP.since||AUTH_MODE!=="server")return;try{const j=await smaApi("/publish/recent");PUBPOP.since=PUBPOP.since||j.now;}catch(e){}}
 function pubPopSoon(){PUBPOP.fastUntil=Date.now()+3*60e3;clearTimeout(PUBPOP.t);PUBPOP.t=setTimeout(pubPopCheck,4000);}
 async function pubPopCheck(){clearTimeout(PUBPOP.t);
-  if(AUTH_MODE!=="server"||document.hidden){PUBPOP.t=setTimeout(pubPopCheck,30000);return;}
-  if(!PUBPOP.since){try{PUBPOP.since=localStorage.getItem("sentimeter-pub-seen")||"";}catch(e){}if(!PUBPOP.since)PUBPOP.since=new Date().toISOString().slice(0,19)+"Z";}
+  if(AUTH_MODE!=="server"||!AUTH){PUBPOP.t=setTimeout(pubPopCheck,PUBPOP.since?30000:1500);return;}   // not signed in yet: look again soon
+  if(document.hidden&&PUBPOP.since&&Date.now()>PUBPOP.fastUntil){PUBPOP.t=setTimeout(pubPopCheck,30000);return;}
+  if(!PUBPOP.since){let st="";try{st=localStorage.getItem("sentimeter-pub-seen")||"";}catch(e){}
+    try{const j0=await smaApi("/publish/recent");const now=j0.now;   // the server's clock: the browser's may be off
+      PUBPOP.since=st&&st<now&&(new Date(now)-new Date(st))<6*36e5?st:now;}catch(e){PUBPOP.t=setTimeout(pubPopCheck,30000);return;}}
   try{const j=await smaApi("/publish/recent?since="+encodeURIComponent(PUBPOP.since));const fresh=(j.posts||[]).filter(p=>!PUBPOP.shown.has(p.bid+p.id));
-    if(fresh.length){fresh.forEach(p=>PUBPOP.shown.add(p.bid+p.id));PUBPOP.since=fresh[fresh.length-1].finished_at;try{localStorage.setItem("sentimeter-pub-seen",PUBPOP.since);}catch(e){}
+    if(fresh.length){fresh.forEach(p=>PUBPOP.shown.add(p.bid+p.id));PUBPOP.since=fresh[fresh.length-1].finished_at;try{localStorage.setItem("sentimeter-pub-seen",PUBPOP.since);localStorage.setItem("sentimeter-pub-shown",JSON.stringify([...PUBPOP.shown].slice(-60)));}catch(e){}
       fresh.forEach(p=>delete PUB.posts[p.bid]);pubPopShow(fresh);if(current()==="publish"||current()==="calendar"||current()==="overview")render();}}catch(e){}
   PUBPOP.t=setTimeout(pubPopCheck,Date.now()<PUBPOP.fastUntil?5000:30000);}
 function pubPopShow(list){let el=$("pub-pop");if(!el){el=document.createElement("div");el.id="pub-pop";document.body.appendChild(el);}
@@ -4493,7 +4498,7 @@ function pubPopShow(list){let el=$("pub-pop");if(!el){el=document.createElement(
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px"><a class="btn" href="#publish" id="pub-pop-view">See published posts</a><button class="btn primary" type="button" id="pub-pop-ok">OK</button></div></div></div>`;
   const close=()=>{el.innerHTML="";};$("pub-pop-ok").onclick=close;$("pub-pop-view").onclick=()=>{close();PUB.tab="published";if(list[0])setCurBrand(list[0].bid);save();};
   el.firstElementChild.onclick=e=>{if(e.target===el.firstElementChild)close();};document.addEventListener("keydown",function k(e){if(e.key==="Escape"){close();document.removeEventListener("keydown",k);}});$("pub-pop-ok").focus();}
-setTimeout(pubPopCheck,5000);
+pubPopCheck();   // takes the starting point right away, so a post published in the first seconds isn't missed
 /* ===== Multi-brand post: one image and caption, several brands' pages, one time ===== */
 const MB_PLATS=["facebook","instagram","x","linkedin"];
 function mbState(){if(!PUB.multi){const t=new Date(Date.now()+36e5);PUB.multi={sel:{},text:"",custom:false,texts:{},media:[],mode:"schedule",date:localDay(t),time:String(t.getHours()).padStart(2,"0")+":00",results:null,busy:false};}return PUB.multi;}
@@ -4546,7 +4551,7 @@ function bindMulti(){const M=mbState(),rr=()=>renderPublish(),msg=t=>{const m=$(
     if(bs.some(b=>M.sel[b.id].instagram)&&!M.media.length)return msg("Instagram needs an image: add one, or untick Instagram.");
     let when="";if(M.mode==="schedule"){if(!M.date||!M.time)return msg("Choose a date and time.");when=`${M.date}T${M.time}:00+05:30`;if(new Date(when)<new Date())return msg("Choose a time in the future.");}
     const targets=bs.map(b=>({bid:b.id,platforms:MB_PLATS.filter(k=>M.sel[b.id][k]),text:M.custom?(M.texts[b.id]||""):""}));
-    M.busy=true;rr();
+    M.busy=true;rr();if(M.mode==="now")await pubPopArm();
     try{const r=await smaApi("/publish/multi",{method:"POST",body:JSON.stringify({targets,text:M.text,images:M.media.map(m=>({bid:m.bid,id:m.id})),status:M.mode==="schedule"?"scheduled":M.mode,when,tz:"Asia/Kolkata"})});
       M.results={rows:r.results||[],when:M.mode==="schedule"?new Date(when).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}):M.mode==="now"?"Publishing now":"Drafts"};bs.forEach(b=>delete PUB.posts[b.id]);
       const ok=(r.results||[]).filter(x=>!x.error).length;M.busy=false;rr();if(M.mode==="now")pubPopSoon();msg(`${ok} of ${(r.results||[]).length} brand post${(r.results||[]).length>1?"s":""} created.`);}
@@ -4591,7 +4596,7 @@ function bindPublish(b){const D=PUB.draft;const rr=()=>renderPublish();bindHeade
   const publishNow=async()=>{keep();const msg=$("pub-msg");if(PUB.vprog!=null){msg.textContent="Wait for the video to finish uploading.";msg.className="neg-c";return;}
     if(!D.text.trim()&&!D.media.length&&!D.video){msg.textContent="Write a caption or add an image first.";msg.className="neg-c";return;}
     $("pub-go").disabled=true;msg.textContent=D.video&&D.platforms.includes("youtube")?"Publishing… (uploading the video to YouTube can take a few minutes)":"Publishing…";msg.className="hint";
-    try{await smaApi(`/brands/${b.id}/posts`,{method:"POST",body:JSON.stringify({id:D.id,platforms:D.platforms,text:D.text,title:D.title,media:D.media,video:D.video||"",yt_privacy:D.yt_privacy||"public",status:"now",tz:D.tz})});pubPopSoon();
+    try{await pubPopArm();await smaApi(`/brands/${b.id}/posts`,{method:"POST",body:JSON.stringify({id:D.id,platforms:D.platforms,text:D.text,title:D.title,media:D.media,video:D.video||"",yt_privacy:D.yt_privacy||"public",status:"now",tz:D.tz})});pubPopSoon();
       for(let i=0;i<(D.video?160:20);i++){await new Promise(r=>setTimeout(r,1500));await loadPosts(b,true);const last=(PUB.posts[b.id]||[]).slice().sort((x,y)=>x.updated<y.updated?1:-1)[0];if(last&&last.status!=="scheduled"&&last.status!=="publishing")break;}
       PUB.draft=Object.assign(newDraft(b),{brand:b.id});PUB.tab="published";rr();pubPopCheck();}
     catch(e){msg.textContent=e.message;msg.className="neg-c";$("pub-go").disabled=false;}};}

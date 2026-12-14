@@ -1107,7 +1107,7 @@ def recent_results(since):
     for b in sma.brands():
         for p in load(b["id"], "posts.json").get("posts") or []:
             fin = p.get("finished_at") or ""
-            if fin and fin > since and p.get("status") in ("published", "partial", "failed"):
+            if fin and fin >= since and p.get("status") in ("published", "partial", "failed"):   # same second included: the page skips ones it showed
                 out.append({"bid": b["id"], "brand": b.get("name") or b["id"], "id": p["id"], "status": p["status"], "group": p.get("group") or "",
                             "text": (p.get("title") or p.get("text") or "")[:90], "finished_at": fin,
                             "results": {k: {"ok": bool(r.get("ok")), "url": r.get("url") or "", "error": str(r.get("error") or "")[:200]} for k, r in (p.get("results") or {}).items()}})
