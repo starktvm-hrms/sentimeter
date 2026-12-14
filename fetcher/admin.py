@@ -596,6 +596,11 @@ class H(BaseHTTPRequestHandler):
                     sma_youtube.disconnect(bid)
                     return self.send(200, {"brand": self.pub_brand(sma.get_brand(bid), False)}) or True
                 return self.send(405, {"error": "Method not allowed"}) or True
+            if path == "/api/sma/publish/multi" and m == "POST":
+                try:
+                    return self.send(200, sma_extra.save_multi(self.body(), email)) or True
+                except ValueError as e:
+                    return self.send(400, {"error": str(e)}) or True
             ps = re.fullmatch(r"/api/sma/brands/(b[0-9a-f]{8})/(posts|posts/(p[0-9a-f]{10})|posts/media|media/(m[0-9a-f]{12}))", path)
             if ps:
                 bid = ps.group(1)

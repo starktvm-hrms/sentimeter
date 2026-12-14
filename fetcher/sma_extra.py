@@ -1038,6 +1038,8 @@ def save_post(bid, body, user):
     rec = cur or {"id": "p" + _s.token_hex(5), "created": now, "created_by": user}
     rec.update({"platforms": plats, "text": text, "title": str(body.get("title") or "")[:100], "media": media, "video": video, "yt_privacy": yt_privacy, "status": status,
                 "when": when if status == "scheduled" else "", "tz": str(body.get("tz") or "Asia/Kolkata")[:40], "updated": now, "updated_by": user})
+    if re.fullmatch(r"g[0-9a-f]{10}", str(body.get("group") or "")):
+        rec["group"] = body["group"]   # created together with other brands' posts (multi-brand post)
     rec.pop("results", None) if not cur or cur.get("status") in ("draft", "scheduled", "queued") else None
     if not cur:
         lst.append(rec)
@@ -1046,6 +1048,57 @@ def save_post(bid, body, user):
     if now_req:
         threading.Thread(target=publish_due, daemon=True).start()
     return rec
+
+
+def copy_media(src_bid, mid, dst_bid):
+    import secrets as _s, shutil
+    nid = "m" + _s.token_hex(6)
+    p = sma._p(dst_bid, "media", nid + ".img")
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    shutil.copyfile(sma._p(src_bid, "media", mid + ".img"), p)
+    return nid
+
+
+def save_multi(body, user):
+    """One post for several brands: the same image(s) and caption (optionally a caption per brand), the same time.
+    Each brand gets its own post (its own copy of the images), published by the usual scheduler.
+    body: {"targets": [{"bid", "platforms": [...], "text"?}], "text", "images": [data URLs], "status": draft|scheduled|now, "when", "tz"}"""
+    import secrets as _s
+    targets = body.get("targets") or []
+    if not isinstance(targets, list) or not targets:
+        raise ValueError("Choose at least one brand and platform.")
+    if len(targets) > 50:
+        raise ValueError("Up to 50 brands at a time.")
+    images = [x for x in (body.get("images") or []) if isinstance(x, dict)][:10]   # [{"bid", "id"}]: uploaded once, copied to each brand
+    for im in images:
+        if not (re.fullmatch(r"b[0-9a-f]{8}", str(im.get("bid"))) and re.fullmatch(r"m[0-9a-f]{12}", str(im.get("id")))) or not os.path.exists(sma._p(im["bid"], "media", im["id"] + ".img")):
+            raise ValueError("An image is missing: add it again.")
+    status = body.get("status") or "draft"
+    if status not in ("draft", "scheduled", "now"):
+        raise ValueError("Save as drafts, schedule or publish now.")
+    clean = []
+    for t in targets:
+        bid = str((t or {}).get("bid") or "")
+        if not re.fullmatch(r"b[0-9a-f]{8}", bid) or not sma.get_brand(bid):
+            raise ValueError("Unknown brand.")
+        plats = [p for p in (t.get("platforms") or []) if p in POST_PLATFORMS and p != "youtube"]
+        if not plats:
+            continue
+        clean.append((bid, plats, t.get("text")))
+    if not clean:
+        raise ValueError("Choose at least one platform for a brand.")
+    group = "g" + _s.token_hex(5)
+    out = []
+    for bid, plats, own_text in clean:
+        name = (sma.get_brand(bid) or {}).get("name") or bid
+        try:
+            media = [im["id"] if im["bid"] == bid else copy_media(im["bid"], im["id"], bid) for im in images]
+            rec = save_post(bid, {"platforms": plats, "text": own_text if isinstance(own_text, str) and own_text.strip() else body.get("text"),
+                                  "media": media, "status": status, "when": body.get("when"), "tz": body.get("tz"), "group": group}, user)
+            out.append({"bid": bid, "brand": name, "id": rec["id"], "status": rec["status"], "platforms": plats})
+        except Exception as e:
+            out.append({"bid": bid, "brand": name, "error": str(e)[:300], "platforms": plats})
+    return {"group": group, "results": out}
 
 
 def delete_post(bid, pid):
