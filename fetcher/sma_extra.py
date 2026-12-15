@@ -1101,6 +1101,15 @@ def save_multi(body, user):
     return {"group": group, "results": out}
 
 
+def next_due():
+    """The earliest scheduled post (all brands), so every page knows when to watch closely for the pop-up."""
+    ws = [p.get("when") for b in sma.brands() for p in (load(b["id"], "posts.json").get("posts") or []) if p.get("status") in ("scheduled", "publishing") and p.get("when")]
+    try:
+        return min((_utc(w), w) for w in ws)[1] if ws else ""
+    except Exception:
+        return ""
+
+
 def recent_results(since):
     """Posts (all brands) whose publishing finished after `since` (ISO): for the pop-up that confirms a post went out."""
     out = []
