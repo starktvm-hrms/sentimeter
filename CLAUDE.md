@@ -26,6 +26,11 @@
 - Audience (`audienceOf` / `audienceHTML` in `src/app.template.html`): Instagram follower age & gender, cities, countries and Facebook follower cities, countries come from the Meta sync (`sma_meta._audience`, kept per month in `audience_hist`); YouTube uses its 90-day viewer breakdowns. Meta removed Facebook age & gender from the API in 2024, so those are typed in (`audience_manual.json`).
 - Typed values (audience, follower counts in `follow_manual.json`) only fill gaps: automatic data always wins. Never overwrite or hide automatic data with typed values.
 
+## Users & access
+- Roles: admin (everything) and user (only the brands allocated on the Users page). Existing accounts without a role are admins.
+- New accounts must use a Stark email (@stark.in); only admins create users (`admin.py`: `user_admin`, `/api/users`).
+- Access is enforced on the server (`Handler.gate`, `brand_ok`): every brand route, report, group, publishing and listening response must be checked or filtered for users. Hiding in the page is not enough.
+
 ## Competitors
 - Competitors are tracked by monthly follower counts only. Don't collect competitors' posts: switched off on purpose to save the monthly Apify budget.
 
