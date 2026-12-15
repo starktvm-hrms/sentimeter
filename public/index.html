@@ -4660,7 +4660,9 @@ async function pubPopCheck(){clearTimeout(PUBPOP.t);
   try{const j=await smaApi("/publish/recent?since="+encodeURIComponent(PUBPOP.since));const fresh=(j.posts||[]).filter(p=>!PUBPOP.shown.has(p.bid+p.id));
     if(fresh.length){fresh.forEach(p=>PUBPOP.shown.add(p.bid+p.id));PUBPOP.since=fresh[fresh.length-1].finished_at;try{localStorage.setItem("sentimeter-pub-seen",PUBPOP.since);localStorage.setItem("sentimeter-pub-shown",JSON.stringify([...PUBPOP.shown].slice(-60)));}catch(e){}
       fresh.forEach(p=>delete PUB.posts[p.bid]);pubPopShow(fresh);if(current()==="publish"||current()==="calendar"||current()==="overview")render();}}catch(e){}
-  PUBPOP.t=setTimeout(pubPopCheck,Date.now()<PUBPOP.fastUntil?5000:30000);}
+  PUBPOP.t=setTimeout(pubPopCheck,Date.now()<PUBPOP.fastUntil||pubDueSoon()?5000:30000);}
+/* a scheduled post (any loaded brand) due from 1 minute ago to 3 minutes ahead: look every 5 s, so its pop-up comes right away (Publish, Calendar, Dashboard…) */
+function pubDueSoon(){const now=Date.now();return Object.values(PUB.posts||{}).some(ps=>(ps||[]).some(p=>(p.status==="scheduled"||p.status==="publishing")&&p.when&&Math.abs(new Date(p.when)-now-6e4)<=12e4));}
 function pubPopShow(list){let el=$("pub-pop");if(!el){el=document.createElement("div");el.id="pub-pop";document.body.appendChild(el);}
   const all=list.flatMap(p=>Object.entries(p.results).map(([k,r])=>({p,k,r}))),ok=all.filter(x=>x.r.ok).length,bad=all.length-ok;
   const icon=bad&&!ok?"⚠️":bad?"✅":"🎉",title=bad&&!ok?"Publishing failed":bad?`Published to ${ok} of ${all.length} pages`:`Published to ${ok} page${ok>1?"s":""}`;
