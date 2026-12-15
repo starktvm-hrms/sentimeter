@@ -197,6 +197,9 @@ def _save(path, data):
     os.replace(tmp, path)
 
 
+USER_MENTIONS = {}   # email -> (file version, filtered data)
+
+
 def hash_pw(password, salt=None):
     salt = salt or secrets.token_hex(16)
     h = hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt), n=2 ** 14, r=8, p=1, dklen=32).hex()
@@ -230,7 +233,70 @@ def session_user(tok):
     if not s or s.get("exp", 0) < time.time():
         return None
     u = next((u for u in users() if u["email"] == s["email"]), None)
-    return {"email": u["email"], "role": u.get("role", "admin")} if u else None
+    return pub_user(u) if u else None
+
+
+STAFF_DOMAIN = "@stark.in"   # new accounts must use a Stark email
+
+
+def pub_user(u):
+    """What the browser may know about an account (never the password hash)."""
+    return {"email": u["email"], "role": u.get("role", "admin"), "name": u.get("name", ""), "brands": list(u.get("brands") or []),
+            "created": u.get("created"), "last_login": u.get("last_login")}
+
+
+def user_admin(action, email, body, me):
+    """Admin-only user management. action: create | update | delete. Returns the user list."""
+    email = str(email or "").strip().lower()
+    with LOCK:
+        d = _load(USERS_PATH, {"users": []})
+        lst = d.setdefault("users", [])
+        u = next((x for x in lst if x["email"] == email), None)
+        out = {}
+        if action == "create":
+            if not re.fullmatch(r"[a-z0-9._%+-]+" + re.escape(STAFF_DOMAIN), email):
+                raise ValueError(f"Use a Stark email address (name{STAFF_DOMAIN}).")
+            if u:
+                raise ValueError("That user already exists.")
+            u = {"email": email, "created": int(time.time()), "created_by": me}
+            lst.append(u)
+        elif not u:
+            raise KeyError("User not found")
+        if action == "delete":
+            if email == me:
+                raise ValueError("You can't remove your own account.")
+            if u.get("role", "admin") == "admin" and sum(1 for x in lst if x.get("role", "admin") == "admin") <= 1:
+                raise ValueError("Keep at least one admin.")
+            lst.remove(u)
+            _save(USERS_PATH, d)
+            sess = _load(SESSIONS_PATH, {})
+            _save(SESSIONS_PATH, {k: v for k, v in sess.items() if v.get("email") != email})
+            return out
+        if "name" in body or action == "create":
+            u["name"] = " ".join(str(body.get("name") or "").split())[:80]
+        if "role" in body or action == "create":
+            role = body.get("role") if body.get("role") in ("admin", "user") else "user"
+            if email == me and role != "admin":
+                raise ValueError("You can't remove your own admin role.")
+            u["role"] = role
+        if "brands" in body or action == "create":
+            known = {b["id"] for b in sma.brands()}
+            u["brands"] = [x for x in (body.get("brands") or []) if x in known][:200]
+        pw = body.get("password")
+        if action == "create" or body.get("reset_password") or pw:
+            if not pw:
+                pw = secrets.token_urlsafe(9)
+                out["password"] = pw   # shown once to the admin
+            if len(str(pw)) < 8:
+                raise ValueError("The password needs at least 8 characters.")
+            u["salt"], u["hash"] = hash_pw(str(pw))
+            u["password_set"] = int(time.time())
+            if action != "create":
+                sess = _load(SESSIONS_PATH, {})
+                _save(SESSIONS_PATH, {k: v for k, v in sess.items() if v.get("email") != email})
+        _save(USERS_PATH, d)
+        out["user"] = pub_user(u)
+        return out
 
 
 def end_session(tok):
@@ -362,10 +428,55 @@ class H(BaseHTTPRequestHandler):
             self._cookie = None
         super().end_headers()
 
+    ADMIN_ONLY = [(("GET", "PUT"), r"/api/settings"), (("POST",), r"/api/keys(/test)?"), (("POST",), r"/api/run"),
+                  (("POST", "DELETE"), r"/api/import.*"), (("PUT",), r"/api/shared/alerts"), (("PUT",), r"/api/sma/apps"),
+                  (("GET", "POST"), r"/api/sma/backfill"), (("POST",), r"/api/sma/brands"), (("DELETE",), r"/api/sma/brands/b[0-9a-f]{8}"),
+                  (("PUT",), r"/api/sma/groups"), (("GET", "POST", "PUT", "DELETE"), r"/api/users(/.*)?")]
+
+    def is_admin(self):
+        u = getattr(self, "user", None)
+        return u is None or u.get("role", "admin") == "admin"   # no user = the admin key
+
+    def brand_ok(self, bid):
+        return self.is_admin() or (bid or "") in (self.user.get("brands") or [])
+
+    def gate(self):
+        """Users (not admins) see only their brands and can't change workspace settings. True = refused."""
+        if self.is_admin():
+            return False
+        path, _, qs = self.path.partition("?")
+        for meths, rx in self.ADMIN_ONLY:
+            if self.command in meths and re.fullmatch(rx, path):
+                self.send(403, {"error": "Only an admin can do this."})
+                return True
+        ids = re.findall(r"^/api/(?:sma/brands|upload/sma|sma/rb/brandstyle)/(b[0-9a-f]{8})", path) + re.findall(r"(?:^|&)brand=(b[0-9a-f]{8})", qs)
+        if any(not self.brand_ok(b) for b in ids):
+            self.send(403, {"error": "You don't have access to this brand."})
+            return True
+        return False
+
+    def brand_names(self):
+        return {(b.get("name") or "").strip().lower() for b in sma.brands() if self.brand_ok(b["id"])}
+
+    def user_mentions(self, f):
+        """mentions.json for a user: mentions of their brands' alerts (keywords) or their brands' own profiles."""
+        st = os.stat(f)
+        key = (self.user["email"], int(st.st_mtime), st.st_size, tuple(sorted(self.user.get("brands") or [])))
+        hit = USER_MENTIONS.get(self.user["email"])
+        if hit and hit[0] == key:
+            return hit[1]
+        d = json.load(open(f))
+        names = self.brand_names()
+        regs = [fetch.kw_regex(k) for a in (load_shared().get("alerts") or []) if (a.get("brand") or "").strip().lower() in names for k in a.get("keywords") or [] if str(k).strip()]
+        keep = lambda m: any(str(x).strip().lower() in names for x in m.get("brands") or []) or any(r.search((m.get("title") or "") + " " + (m.get("text") or "")) for r in regs)
+        d["mentions"] = [m for m in d.get("mentions") or [] if keep(m)]
+        USER_MENTIONS[self.user["email"]] = (key, d)
+        return d
+
     def authed(self):
         self.user = session_user(self.token())
         if self.user:
-            return True
+            return not self.gate()
         env = read_env()
         key = env.get("SENTIMETER_ADMIN_KEY", "")
         got = self.headers.get("Authorization", "").removeprefix("Bearer ").strip()
@@ -411,7 +522,43 @@ class H(BaseHTTPRequestHandler):
                 return True
             FAILS.pop(ip, None)
             self.set_cookie(new_session(u["email"]), SESSION_DAYS * 86400)
-            self.send(200, {"user": {"email": u["email"], "role": u.get("role", "admin")}})
+            with LOCK:
+                d = _load(USERS_PATH, {"users": []})
+                for x in d.get("users", []):
+                    if x["email"] == u["email"]:
+                        x["last_login"] = int(time.time())
+                _save(USERS_PATH, d)
+            self.send(200, {"user": pub_user(u)})
+            return True
+        if path == "/api/auth/password" and self.command == "POST":
+            me = session_user(self.token())
+            if not me:
+                self.send(401, {"error": "Please log in."})
+                return True
+            try:
+                b = self.body()
+            except Exception:
+                b = {}
+            u = next((x for x in users() if x["email"] == me["email"]), None)
+            if not u or not check_pw(u, str(b.get("old", ""))):
+                time.sleep(1)
+                self.send(400, {"error": "Your current password is incorrect."})
+                return True
+            new = str(b.get("new", ""))
+            if len(new) < 8:
+                self.send(400, {"error": "The new password needs at least 8 characters."})
+                return True
+            with LOCK:
+                d = _load(USERS_PATH, {"users": []})
+                for x in d.get("users", []):
+                    if x["email"] == me["email"]:
+                        x["salt"], x["hash"] = hash_pw(new)
+                        x["password_set"] = int(time.time())
+                _save(USERS_PATH, d)
+                tok_h = hashlib.sha256((self.token() or "").encode()).hexdigest()
+                sess = _load(SESSIONS_PATH, {})
+                _save(SESSIONS_PATH, {k: v for k, v in sess.items() if v.get("email") != me["email"] or k == tok_h})   # other sign-ins end
+            self.send(200, {"ok": True})
             return True
         if path == "/api/auth/setup" and self.command == "POST":
             try:
@@ -464,6 +611,28 @@ class H(BaseHTTPRequestHandler):
             out["youtube_summary"] = sma_youtube.summary(sma_youtube.data(b["id"]))
         return out
 
+    def user_routes(self):
+        """GET/POST /api/users, PUT/DELETE /api/users/<email> (admins only, enforced by the gate)."""
+        path = self.path.split("?")[0]
+        if not path.startswith("/api/users"):
+            return False
+        me = (getattr(self, "user", None) or {}).get("email", "")
+        try:
+            if path == "/api/users" and self.command == "GET":
+                return self.send(200, {"users": [pub_user(u) for u in users()], "domain": STAFF_DOMAIN}) or True
+            if path == "/api/users" and self.command == "POST":
+                b = self.body()
+                return self.send(200, user_admin("create", b.get("email"), b, me)) or True
+            um = re.fullmatch(r"/api/users/([^/]+)", path)
+            if um and self.command in ("PUT", "DELETE"):
+                email = urllib.parse.unquote(um.group(1))
+                return self.send(200, user_admin("update" if self.command == "PUT" else "delete", email, self.body() if self.command == "PUT" else {}, me)) or True
+        except ValueError as e:
+            return self.send(400, {"error": str(e)}) or True
+        except KeyError as e:
+            return self.send(404, {"error": str(e).strip("'")}) or True
+        return self.send(405, {"error": "Method not allowed"}) or True
+
     def sma_routes(self):
         """Social Media Analytics API. Returns True when handled."""
         path, _, qs = self.path.partition("?")
@@ -474,9 +643,9 @@ class H(BaseHTTPRequestHandler):
         email = (getattr(self, "user", None) or {}).get("email", "admin key")
         try:
             if path == "/api/sma/brands" and m == "GET":
-                return self.send(200, {"brands": [self.pub_brand(b) for b in sma.brands()], "redirect_uri": sma.redirect_uri(), "apps": self.pub_apps()}) or True
+                return self.send(200, {"brands": [self.pub_brand(b) for b in sma.brands() if self.brand_ok(b["id"])], "redirect_uri": sma.redirect_uri(), "apps": self.pub_apps()}) or True
             if path == "/api/sma/rb/reports" and m == "GET":
-                return self.send(200, {"items": sma_rb.list_reports()}) or True
+                return self.send(200, {"items": [r for r in sma_rb.list_reports() if not r.get("brand") or self.brand_ok(r.get("brand"))]}) or True
             if path == "/api/sma/rb/prefs":
                 if m == "GET":
                     return self.send(200, {"prefs": sma_rb.user_prefs(email)}) or True
@@ -502,7 +671,10 @@ class H(BaseHTTPRequestHandler):
                 return self.send(405, {"error": "Method not allowed"}) or True
             rr = re.fullmatch(r"/api/sma/rb/reports/(r[0-9a-f]{10})", path)
             if rr and m == "GET":
-                return self.send(200, {"report": sma_rb.get_report(rr.group(1))}) or True
+                rep = sma_rb.get_report(rr.group(1))
+                if rep.get("brand") and not self.brand_ok(rep["brand"]):
+                    return self.send(403, {"error": "You don't have access to this brand."}) or True
+                return self.send(200, {"report": rep}) or True
             if rr and m == "DELETE":
                 sma_rb.delete_report(rr.group(1))
                 return self.send(200, {"ok": True}) or True
@@ -511,7 +683,10 @@ class H(BaseHTTPRequestHandler):
                 fp = sma_rb.asset_path(ra.group(1))
                 return self.send_file(fp, sma_rb.asset_type(fp) if fp else None, "private, max-age=604800") or True
             if path == "/api/sma/groups" and m == "GET":
-                return self.send(200, {"groups": sma.groups()}) or True
+                gs = sma.groups()
+                if not self.is_admin():   # a user sees groups made only of their brands
+                    gs = [g for g in gs if g.get("brands") and all(self.brand_ok(x) for x in g.get("brands") or [])]
+                return self.send(200, {"groups": gs}) or True
             if path == "/api/sma/groups" and m == "PUT":
                 return self.send(200, {"groups": sma.save_groups(self.body().get("groups"), email)}) or True
             if path == "/api/sma/apps" and m == "GET":
@@ -598,10 +773,13 @@ class H(BaseHTTPRequestHandler):
                 return self.send(405, {"error": "Method not allowed"}) or True
             if path == "/api/sma/publish/recent" and m == "GET":
                 since = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("since", [""])[0][:40]
-                return self.send(200, {"now": sma.iso(), "next_due": sma_extra.next_due(), "posts": sma_extra.recent_results(since) if since else []}) or True   # no since: just the server's clock
+                return self.send(200, {"now": sma.iso(), "next_due": sma_extra.next_due(), "posts": [p for p in (sma_extra.recent_results(since) if since else []) if self.brand_ok(p["bid"])]}) or True   # no since: just the server's clock
             if path == "/api/sma/publish/multi" and m == "POST":
                 try:
-                    return self.send(200, sma_extra.save_multi(self.body(), email)) or True
+                    body = self.body()
+                    if any(not self.brand_ok(str((t or {}).get("bid"))) for t in body.get("targets") or []):
+                        return self.send(403, {"error": "You don't have access to one of these brands."}) or True
+                    return self.send(200, sma_extra.save_multi(body, email)) or True
                 except ValueError as e:
                     return self.send(400, {"error": str(e)}) or True
             ps = re.fullmatch(r"/api/sma/brands/(b[0-9a-f]{8})/(posts|posts/(p[0-9a-f]{10})|posts/media|media/(m[0-9a-f]{12}))", path)
@@ -931,12 +1109,16 @@ class H(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(raw)
             return
-        if not self.authed() or self.sma_routes():
+        if not self.authed() or self.user_routes() or self.sma_routes():
             return
         if self.path.split("?")[0] in ("/api/data/mentions.json", "/api/data/imported.json"):
             f = os.path.join(DATA_DIR, os.path.basename(self.path.split("?")[0]))
             if not os.path.exists(f):
                 return self.send(404, {"error": "No data yet"})
+            if not self.is_admin():
+                if f.endswith("imported.json"):
+                    return self.send(404, {"error": "No data yet"})
+                return self.send(200, self.user_mentions(f))
             st = os.stat(f)
             etag = f'"{int(st.st_mtime)}-{st.st_size}"'
             if self.headers.get("If-None-Match") == etag:
@@ -961,7 +1143,11 @@ class H(BaseHTTPRequestHandler):
         if self.path == "/api/settings":
             return self.send(200, self.overview())
         if self.path == "/api/shared":
-            return self.send(200, load_shared())
+            d = load_shared()
+            if not self.is_admin():
+                names = self.brand_names()
+                d = {**d, "alerts": [a for a in d.get("alerts") or [] if (a.get("brand") or "").strip().lower() in names]}
+            return self.send(200, d)
         if self.path == "/api/status":
             tail = []
             try:
@@ -972,7 +1158,7 @@ class H(BaseHTTPRequestHandler):
         self.send(404, {"error": "Not found"})
 
     def do_PUT(self):
-        if self.auth_routes() or not self.authed() or self.limited() or self.sma_routes():
+        if self.auth_routes() or not self.authed() or self.limited() or self.user_routes() or self.sma_routes():
             return
         if self.path == "/api/shared/alerts":
             try:
@@ -1001,7 +1187,7 @@ class H(BaseHTTPRequestHandler):
         self.send(200, self.overview())
 
     def do_DELETE(self):
-        if self.auth_routes() or not self.authed() or self.limited() or self.sma_routes():
+        if self.auth_routes() or not self.authed() or self.limited() or self.user_routes() or self.sma_routes():
             return
         if self.path == "/api/import":
             for f in ("imported.json",):
@@ -1028,7 +1214,16 @@ class H(BaseHTTPRequestHandler):
                 if n > sma_rb.MAX_DOC:
                     raise ValueError("This report is too large to save (over 8 MB).")
                 who = (getattr(self, "user", None) or {}).get("email", "admin key")
-                doc = sma_rb.save_report(rb.group(2), self.rfile.read(n), who)
+                raw = self.rfile.read(n)
+                if not self.is_admin():
+                    try:
+                        bb = str((json.loads(raw or b"{}") or {}).get("brand") or "")
+                    except Exception:
+                        bb = ""
+                    old = sma_rb.get_report(rb.group(2)) if rb.group(2) != "new" else {}
+                    if (bb and not self.brand_ok(bb)) or (old.get("brand") and not self.brand_ok(old["brand"])):
+                        return self.send(403, {"error": "You don't have access to this brand."}) or True
+                doc = sma_rb.save_report(rb.group(2), raw, who)
                 return self.send(200, {"id": doc["id"], "updated": doc["updated"], "updated_by": doc["updated_by"]}) or True
             except ValueError as e:
                 return self.send(400, {"error": str(e)}) or True
@@ -1050,7 +1245,7 @@ class H(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.upload_video():
             return
-        if self.auth_routes() or not self.authed() or self.limited(240) or self.sma_routes():
+        if self.auth_routes() or not self.authed() or self.limited(240) or self.user_routes() or self.sma_routes():
             return
         if self.path == "/api/shared/edits":
             try:

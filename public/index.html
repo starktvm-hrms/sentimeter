@@ -692,6 +692,8 @@ textarea{width:100%;min-height:110px;resize:vertical;font:14px/1.55 var(--f-mono
   .side-head,.alert-list,.side-foot{display:none}
 }
 @media (prefers-reduced-motion: reduce){.gauge .marker{transition:none}}
+body.not-admin .admin-only{display:none!important}
+.usr-brands{display:flex;flex-wrap:wrap;gap:6px 14px}.usr-brands label{display:inline-flex;gap:6px;align-items:center}
 </style>
 
 <div class="app">
@@ -719,12 +721,13 @@ textarea{width:100%;min-height:110px;resize:vertical;font:14px/1.55 var(--f-mono
       <a href="#reports" data-view="reports" data-key="reports" class="nav-sub">Sentiment report</a>
       <a href="#sma" data-view="sma" data-key="allbrands"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="7" r="2.8"/><path d="M2.5 16.5c.6-2.6 2.6-4 5-4s4.4 1.4 5 4"/><path d="M13 4.6a2.6 2.6 0 0 1 0 5M14.5 12.7c1.5.5 2.6 1.8 3 3.8"/></svg>Workspace<svg class="chev" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 3l4 4-4 4"/></svg></a>
       <a href="#sma" data-view="sma" data-key="brandset" data-bhref="sma-{b}-settings" class="nav-sub">Brand settings</a>
-      <a href="#sources" data-view="sources" data-key="sources" class="nav-sub">Sources &amp; keys</a>
+      <a href="#sources" data-view="sources" data-key="sources" class="nav-sub admin-only">Sources &amp; keys</a>
+      <a href="#users" data-view="users" data-key="users" class="nav-sub admin-only">Users</a>
       <a href="#analyze" data-view="analyze" data-key="analyze" class="nav-sub">Analyze text</a>
     </nav>
     <div class="side-head"><span id="alerts-head">Listening alerts</span><button id="new-alert" title="New alert" aria-label="New alert">+</button></div>
     <div class="alert-list" id="alert-list"></div>
-    <div class="side-foot"><div id="side-foot"></div><a class="ws-chip" href="#sma" style="text-decoration:none"><span class="ws-ic"><svg width="22" height="22" viewBox="0 0 30 30"><rect x="3" y="17" width="6" height="10" rx="3" fill="#fff"/><rect x="12" y="10" width="6" height="17" rx="3" fill="#fff" opacity=".85"/><rect x="21" y="3" width="6" height="24" rx="3" fill="#fff" opacity=".7"/></svg></span><span style="min-width:0"><b>Stark Agency</b><span>Agency Workspace</span></span></a><div class="user-chip" id="user-chip" hidden><span id="user-email" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0"></span><button type="button" id="logout">Log out</button></div></div>
+    <div class="side-foot"><div id="side-foot"></div><a class="ws-chip" href="#sma" style="text-decoration:none"><span class="ws-ic"><svg width="22" height="22" viewBox="0 0 30 30"><rect x="3" y="17" width="6" height="10" rx="3" fill="#fff"/><rect x="12" y="10" width="6" height="17" rx="3" fill="#fff" opacity=".85"/><rect x="21" y="3" width="6" height="24" rx="3" fill="#fff" opacity=".7"/></svg></span><span style="min-width:0"><b>Stark Agency</b><span>Agency Workspace</span></span></a><div class="user-chip" id="user-chip" hidden><span id="user-email" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0"></span><button type="button" id="chpw" title="Change your password">Password</button><button type="button" id="logout">Log out</button></div></div>
   </aside>
 
   <main>
@@ -787,8 +790,8 @@ textarea{width:100%;min-height:110px;resize:vertical;font:14px/1.55 var(--f-mono
       </nav>
       <div class="login-wrap">
         <form class="login" id="login-form" novalidate>
-          <div><h1>Log in</h1><p class="sub" style="margin-top:6px">Use your Sentimeter account to open the dashboard.</p></div>
-          <div class="field"><label for="login-email">Email</label><input type="email" id="login-email" autocomplete="username" required></div>
+          <div><h1>Log in</h1><p class="sub" style="margin-top:6px">Log in with your Stark email. Accounts are created by your admin.</p></div>
+          <div class="field"><label for="login-email">Stark email</label><input type="email" id="login-email" autocomplete="username" placeholder="name@stark.in" required></div>
           <div class="field"><label for="login-password">Password</label><div class="pw"><input type="password" id="login-password" autocomplete="current-password" required style="padding-right:64px"><button type="button" id="login-show" aria-label="Show password">Show</button></div></div>
           <p class="err" id="login-err" role="alert"></p>
           <button class="btn primary" id="login-submit" type="submit">Log in</button>
@@ -1024,6 +1027,8 @@ textarea{width:100%;min-height:110px;resize:vertical;font:14px/1.55 var(--f-mono
     </section>
 
     <!-- ANALYZE -->
+    <section class="content" id="v-users" hidden><div id="users-root"></div></section>
+    <section class="content" id="v-users" hidden><div id="users-root"></div></section>
     <section class="content" id="v-analyze" hidden>
       <div class="page-head"><div><h1>Analyze text</h1><p class="sub">Paste any post, comment or review to see how it is scored, word by word.</p></div></div>
       <div class="card"><div class="card-body"><textarea id="single-input" spellcheck="false" aria-label="Post text"></textarea></div></div>
@@ -2211,7 +2216,7 @@ async function smaRefresh(){
   if(a&&a.closest&&a.closest("#sma-root")&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)){const r=smaRoute();const b=r.bid&&SMA.brands.find(x=>x.id===r.bid);clearTimeout(SMA.poll);if(b&&smaBusy(b))SMA.poll=setTimeout(smaRefresh,2000);return;}
   renderSMA();
 }
-function bfCardHTML(fold){const c=`<div class="card no-print"><div class="card-head"><h2>Fetch a past month for every brand</h2><span class="hint">Facebook & Instagram for that month, YouTube & LinkedIn for the past year, X posts of that month</span></div><div class="card-body">
+function bfCardHTML(fold){if(!isAdmin())return "";const c=`<div class="card no-print"><div class="card-head"><h2>Fetch a past month for every brand</h2><span class="hint">Facebook & Instagram for that month, YouTube & LinkedIn for the past year, X posts of that month</span></div><div class="card-body">
     <div style="display:flex;flex-wrap:wrap;gap:6px 14px;margin-bottom:8px">${(()=>{const o=[];const n=new Date();for(let i=1;i<=12;i++){const d=new Date(Date.UTC(n.getFullYear(),n.getMonth()-i,1));o.push(`<label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" data-bfm="${d.toISOString().slice(0,7)}"> ${d.toLocaleDateString("en-IN",{month:"short",year:"numeric",timeZone:"UTC"})}</label>`);}return o.join("");})()}</div>
     <div class="toolbar" style="margin:0"><button class="btn primary" type="button" id="bf-go">Fetch the ticked months for all brands</button><span class="hint" id="bf-msg"></span></div>
     <p class="hint" style="margin:8px 0 0">Runs in the background (a few minutes). Facebook, Instagram, YouTube and LinkedIn use the connected accounts at no cost; X uses one Apify run per brand for that month's own posts. Instagram keeps followers-per-day for the last 30 days only, so older months show reach, views and interactions but not new followers.</p>
@@ -2229,7 +2234,7 @@ function bfBind(){const go=$("bf-go");if(!go)return;
   bfStatus();}
 function renderBrands(root){
   root.innerHTML=`<div class="page-head"><div><h1>Social Media Analytics</h1><p class="sub">Performance reports from each brand's own social accounts, connected through the platforms' official APIs.</p></div></div>
-  <div class="card"><div class="card-body"><div class="toolbar"><input type="text" id="sma-new" placeholder="New brand name, e.g. Kerala Tourism" style="flex:1;min-width:220px" aria-label="New brand name"><button class="btn primary" id="sma-add" type="button">Add brand</button><span id="sma-msg" class="hint"></span></div></div></div>
+  <div class="card admin-only"><div class="card-body"><div class="toolbar"><input type="text" id="sma-new" placeholder="New brand name, e.g. Kerala Tourism" style="flex:1;min-width:220px" aria-label="New brand name"><button class="btn primary" id="sma-add" type="button">Add brand</button><span id="sma-msg" class="hint"></span></div></div></div>
   ${bfCardHTML()}
   <div class="eyebrow">Brands</div>
   ${SMA.brands.length?`<div class="brand-grid">${SMA.brands.map(b=>{const li=b.linkedin,s=b.linkedin_summary||{};const ok=li.connected&&li.org_urn;
@@ -4444,7 +4449,7 @@ function preview(){if(!draft)return;readDraft();const p=periods();const n=MENTIO
   $("set-preview").textContent=`These settings match ${n} mentions in the selected period${ex?`, ${ex} removed by exclusions`:""}.`;}
 
 /* ---------- Routing ---------- */
-const VIEWS=["overview","publish","calendar","dashboard","mentions","reports","sma","competitors","groupreport","builder","sources","analyze","alert-setup"];const PUBLIC_VIEWS=["home","login"];let AUTH=null,AUTH_MODE="local";
+const VIEWS=["overview","publish","calendar","dashboard","mentions","reports","sma","competitors","groupreport","builder","sources","analyze","alert-setup","users"];const PUBLIC_VIEWS=["home","login"];let AUTH=null,AUTH_MODE="local";
 function current(){const h=location.hash.slice(1);if(AUTH_MODE==="server"&&!AUTH)return h==="login"?"login":"home";if(PUBLIC_VIEWS.includes(h))return h;if(h.startsWith("m-"))return"mentions";if(h==="sma"||h.startsWith("sma-"))return"sma";if(h.startsWith("builder"))return"builder";return VIEWS.includes(h)?h:(AUTH_MODE==="server"?"overview":"dashboard");}
 function selId(){const h=location.hash.slice(1);return h.startsWith("m-")?h.slice(2):null;}
 function render(){
@@ -4452,15 +4457,75 @@ function render(){
   const pub=PUBLIC_VIEWS.includes(v);document.querySelector(".app").classList.toggle("public",pub);document.querySelector(".app").classList.toggle("sma-view",v==="sma"||v==="competitors"||v==="groupreport"||v==="publish"||v==="overview"||v==="calendar");document.querySelector(".app").classList.toggle("new-view",["overview","publish","calendar","builder"].includes(v));document.querySelector(".app").classList.toggle("rb-view",v==="builder");document.querySelector(".app").classList.toggle("listen-view",["dashboard","mentions","reports","alert-setup","analyze"].includes(v));
   VIEWS.concat(PUBLIC_VIEWS).forEach(x=>$("v-"+x).hidden=x!==v);
   if(pub){renderPublic(v);return;}
-  $("user-chip").hidden=!AUTH;if(AUTH)$("user-email").textContent=AUTH.email;
+  $("user-chip").hidden=!AUTH;if(AUTH){$("user-email").textContent=AUTH.name||AUTH.email;$("user-email").title=AUTH.email+(AUTH.role==="user"?" · user":" · admin");}
+  document.body.classList.toggle("not-admin",!isAdmin());
+  if(!isAdmin()&&(v==="sources"||v==="users")){go("overview");return;}
   syncBrandFromHash();renderBrandNav(v);
   {const ln=$("listen-note"),cb=curBrandName(),a=activeAlert(),ab=a?String(a.virtual?a.brand:(a.brand||"")).trim():"";
    const show=["dashboard","mentions","reports","alert-setup"].includes(v)&&cb&&ab.toLowerCase()!==cb.toLowerCase()&&!brandAlert(cb);
    ln.hidden=!show;if(show)ln.innerHTML=`${esc(cb)} has no listening alerts yet, so this shows ${ab?`<b>${esc(ab)}</b>'s alert`:"a stand-alone alert"} <b>${esc(a.name)}</b>. <button class="btn" type="button" data-addsec="${esc(cb)}">Add an alert for ${esc(cb)}</button>`;}
   renderChrome();
-  if(v==="dashboard")renderDashboard();else if(v==="mentions")renderMentions();else if(v==="reports")renderReports();else if(v==="sma")renderSMA();else if(v==="competitors")renderCompetitors();else if(v==="groupreport")renderGroupReport();else if(v==="builder")renderBuilder();else if(v==="publish")renderPublish();else if(v==="overview")renderOverview();else if(v==="calendar")renderCalendar();else if(v==="sources")renderSources();else if(v==="analyze")renderAnalyze();else renderSettings();
+  if(v==="dashboard")renderDashboard();else if(v==="mentions")renderMentions();else if(v==="reports")renderReports();else if(v==="sma")renderSMA();else if(v==="competitors")renderCompetitors();else if(v==="groupreport")renderGroupReport();else if(v==="builder")renderBuilder();else if(v==="users")renderUsers();else if(v==="publish")renderPublish();else if(v==="overview")renderOverview();else if(v==="calendar")renderCalendar();else if(v==="sources")renderSources();else if(v==="analyze")renderAnalyze();else renderSettings();
 }
 function go(v){if(location.hash==="#"+v)render();else location.hash=v;}
+const isAdmin=()=>AUTH_MODE!=="server"||!AUTH||AUTH.role!=="user";
+/* ===== Users (admins only): Stark accounts, roles and the brands each user can see ===== */
+const USERS={list:null,edit:null,msg:"",pw:null};
+async function renderUsers(){const root=$("users-root");
+  if(!isAdmin()){root.innerHTML=pageHeader("Users","Only an admin can manage users.");return;}
+  ensureBrands();if(!SMA.brands){root.innerHTML=pageHeader("Users","Loading…");setTimeout(()=>current()==="users"&&renderUsers(),600);return;}
+  if(!USERS.list){root.innerHTML=pageHeader("Users","Loading…");try{USERS.list=(await smaApiRoot("/users")).users;}catch(e){root.innerHTML=pageHeader("Users",esc(e.message));return;}}
+  const bn=id=>(SMA.brands.find(b=>b.id===id)||{}).name||"(removed brand)";const E=USERS.edit;
+  const form=E?`<div class="card"><div class="card-head"><h2>${E.isNew?"New user":"Edit "+esc(E.email)}</h2></div><div class="card-body"><div class="form">
+      <label class="f" for="u-email">Stark email</label><input type="email" id="u-email" value="${esc(E.email||"")}" placeholder="name@stark.in" ${E.isNew?"":"disabled"}>
+      <label class="f" for="u-name">Name</label><input type="text" id="u-name" value="${esc(E.name||"")}" placeholder="Full name">
+      <label class="f" for="u-role">Role</label><select class="select" id="u-role"><option value="user" ${E.role!=="admin"?"selected":""}>User: only the brands ticked below</option><option value="admin" ${E.role==="admin"?"selected":""}>Admin: every brand, users and settings</option></select>
+      <span class="f">Brands</span><div><div class="usr-brands">${SMA.brands.map(b=>`<label><input type="checkbox" data-ub="${b.id}" ${(E.brands||[]).includes(b.id)?"checked":""}> ${esc(b.name)}</label>`).join("")}</div>
+        <div class="hint" style="margin-top:4px">${E.role==="admin"?"Admins see every brand; the ticks apply if the role is changed to User.":"The user sees only these brands: their analytics, reports, publishing, calendar and listening."} <button type="button" class="btn" id="u-allb" style="padding:3px 8px;font-size:12px">All / none</button></div></div>
+      <label class="f" for="u-pw">${E.isNew?"Password":"New password"}</label><div><input type="text" id="u-pw" placeholder="${E.isNew?"Leave empty to generate one":"Leave empty to keep the current one"}" autocomplete="new-password">${E.isNew?"":`<label class="rb-chk" style="display:inline-flex;gap:6px;margin-left:10px"><input type="checkbox" id="u-gen"> Generate a new password</label>`}</div>
+    </div><div class="form-actions">${E.isNew?"":`<button class="btn danger" type="button" id="u-del">Remove user</button>`}<span class="spacer"></span><span class="hint" id="u-msg"></span><button class="btn" type="button" id="u-cancel">Cancel</button><button class="btn primary" type="button" id="u-save">${E.isNew?"Create user":"Save"}</button></div></div></div>`:"";
+  const pwBox=USERS.pw?`<div class="card" style="border:2px solid var(--pos)"><div class="card-body"><b>Password for ${esc(USERS.pw.email)}:</b> <code style="font-size:16px;user-select:all">${esc(USERS.pw.password)}</code>
+      <button type="button" class="btn" id="u-copy" style="margin-left:8px;display:inline-flex;width:auto">Copy</button><p class="hint" style="margin:6px 0 0">Shown once: share it with the user; they can change it from Password at the bottom of the sidebar.</p></div></div>`:"";
+  root.innerHTML=pageHeader("Users","Create Stark accounts, choose who is an admin, and allocate brands to each user.",`<button class="btn primary" type="button" id="u-new">+ New user</button>`)+pwBox+form+
+    `<div class="card"><div class="card-body"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>User</th><th>Role</th><th>Brands</th><th>Last login</th><th></th></tr></thead><tbody>
+    ${USERS.list.map(u=>`<tr><td><b>${esc(u.name||u.email.split("@")[0])}</b><div class="hint">${esc(u.email)}${AUTH&&u.email===AUTH.email?" · you":""}</div></td><td>${u.role==="admin"?'<span class="pill pos">Admin</span>':'<span class="pill neu">User</span>'}</td>
+      <td>${u.role==="admin"?'<span class="hint">All brands</span>':(u.brands||[]).length?u.brands.map(bn).map(esc).join(", "):'<span class="neg-c">No brands yet</span>'}</td>
+      <td class="hint">${u.last_login?new Date(u.last_login*1000).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}):"Never"}</td><td><button type="button" class="btn" data-uedit="${esc(u.email)}">Edit</button></td></tr>`).join("")}</tbody></table></div>
+    <p class="hint" style="margin:10px 0 0">New accounts use a Stark email (@stark.in). Users see only their brands; Sources &amp; keys, Users, new brands and listening-alert setup are for admins.</p></div></div>`;
+  $("u-new").onclick=()=>{USERS.edit={isNew:true,role:"user",brands:[]};USERS.pw=null;USERS.msg="";renderUsers();};
+  document.querySelectorAll("#users-root [data-uedit]").forEach(x=>x.onclick=()=>{const u=USERS.list.find(y=>y.email===x.dataset.uedit);USERS.edit={...u};USERS.pw=null;USERS.msg="";renderUsers();});
+  if($("u-copy"))$("u-copy").onclick=()=>{try{navigator.clipboard.writeText(USERS.pw.password);$("u-copy").textContent="Copied";}catch(e){}};
+  if(!E)return;
+  const msg=t=>{USERS.msg=t;$("u-msg").textContent=t;$("u-msg").className="hint neg-c";};
+  if(USERS.msg)msg(USERS.msg);
+  $("u-email").oninput=e=>{if(E.isNew)E.email=e.target.value;};$("u-name").oninput=e=>{E.name=e.target.value;};   // keep what's typed if the form redraws
+  document.querySelectorAll("#users-root [data-ub]").forEach(i=>i.onchange=()=>{E.brands=[...document.querySelectorAll("#users-root [data-ub]")].filter(x=>x.checked).map(x=>x.dataset.ub);});
+  $("u-role").onchange=e=>{E.role=e.target.value;E.name=$("u-name").value;E.brands=[...document.querySelectorAll("#users-root [data-ub]")].filter(i=>i.checked).map(i=>i.dataset.ub);if(E.isNew)E.email=$("u-email").value;renderUsers();};
+  $("u-allb").onclick=()=>{const bx=[...document.querySelectorAll("#users-root [data-ub]")],all=bx.every(i=>i.checked);bx.forEach(i=>i.checked=!all);};
+  $("u-cancel").onclick=()=>{USERS.edit=null;USERS.msg="";renderUsers();};
+  $("u-save").onclick=async()=>{const email=$("u-email").value.trim().toLowerCase(),body={name:$("u-name").value.trim(),role:$("u-role").value,brands:[...document.querySelectorAll("#users-root [data-ub]")].filter(i=>i.checked).map(i=>i.dataset.ub)};
+    const pw=$("u-pw").value;if(pw)body.password=pw;if($("u-gen")&&$("u-gen").checked)body.reset_password=true;
+    if(E.isNew&&!/^[^@\s]+@stark\.in$/i.test(email))return msg("Use a Stark email address (name@stark.in).");
+    if(pw&&pw.length<8)return msg("The password needs at least 8 characters.");
+    try{const r=E.isNew?await smaApiRoot("/users",{method:"POST",body:JSON.stringify({email,...body})}):await smaApiRoot("/users/"+encodeURIComponent(E.email),{method:"PUT",body:JSON.stringify(body)});
+      USERS.pw=r.password?{email:r.user.email,password:r.password}:null;USERS.edit=null;USERS.msg="";USERS.list=null;renderUsers();}catch(e){msg(e.message);}};
+  if($("u-del"))$("u-del").onclick=async()=>{if($("u-del").dataset.arm!=="1"){$("u-del").dataset.arm="1";$("u-del").textContent="Click again to remove";return;}
+    try{await smaApiRoot("/users/"+encodeURIComponent(E.email),{method:"DELETE"});USERS.edit=null;USERS.list=null;renderUsers();}catch(e){msg(e.message);}};}
+async function smaApiRoot(path,opts={}){const r=await fetch("api"+path,{credentials:"same-origin",headers:{"Content-Type":"application/json"},...opts});const j=await r.json().catch(()=>({}));
+  if(r.status===401&&AUTH_MODE==="server"){AUTH=null;go("login");}if(!r.ok)throw new Error(j.error||("Request failed ("+r.status+")"));return j;}
+/* change your own password */
+function chpwOpen(){let el=$("chpw-pop");if(!el){el=document.createElement("div");el.id="chpw-pop";document.body.appendChild(el);}
+  el.innerHTML=`<div role="dialog" aria-modal="true" style="position:fixed;inset:0;z-index:100001;background:rgba(15,12,35,.45);display:flex;align-items:center;justify-content:center;padding:16px"><form class="card" id="chpw-f" style="width:min(400px,100%);padding:22px 24px;display:flex;flex-direction:column;gap:10px">
+    <h2 style="margin:0">Change password</h2><div class="hint">${esc(AUTH?AUTH.email:"")}</div>
+    <label class="f" for="cp-old">Current password</label><input type="password" id="cp-old" autocomplete="current-password">
+    <label class="f" for="cp-new">New password (8+ characters)</label><input type="password" id="cp-new" autocomplete="new-password">
+    <label class="f" for="cp-new2">Type it again</label><input type="password" id="cp-new2" autocomplete="new-password">
+    <p class="neg-c" id="cp-msg" style="margin:0"></p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" type="button" id="cp-cancel">Cancel</button><button class="btn primary" type="submit">Change password</button></div></form></div>`;
+  const close=()=>{el.innerHTML="";};$("cp-cancel").onclick=close;$("cp-old").focus();
+  $("chpw-f").onsubmit=async e=>{e.preventDefault();const o=$("cp-old").value,n=$("cp-new").value;if(n.length<8)return $("cp-msg").textContent="The new password needs at least 8 characters.";if(n!==$("cp-new2").value)return $("cp-msg").textContent="The two new passwords don't match.";
+    try{const r=await fetch("api/auth/password",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({old:o,new:n})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||"Could not change the password.");
+      el.querySelector("form").innerHTML=`<h2 style="margin:0">Password changed</h2><p class="hint">Other sign-ins of this account were ended.</p><div style="display:flex;justify-content:flex-end"><button class="btn primary" type="button" id="cp-ok">OK</button></div>`;$("cp-ok").onclick=close;}
+    catch(err){$("cp-msg").textContent=err.message;}};}
 /* ================= Brand dashboard (home), Publish & Schedule, Content Calendar ================= */
 const PUB={tab:"create",draft:null,preview:"facebook",device:"desktop",posts:{},postsFor:{},range:7,busy:false};
 const PICON={facebook:'<svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="12" fill="#1877f2"/><path d="M13.3 19v-6.1h2l.3-2.4h-2.3V9c0-.7.2-1.2 1.2-1.2h1.2V5.7c-.2 0-1-.1-1.8-.1-1.8 0-3 1.1-3 3.1v1.8H8.9v2.4h2V19z" fill="#fff"/></svg>',
@@ -5029,6 +5094,7 @@ $("login-form").addEventListener("submit",async e=>{
 });
 $("login-show").onclick=()=>{const i=$("login-password");const s=i.type==="password";i.type=s?"text":"password";$("login-show").textContent=s?"Hide":"Show";$("login-show").setAttribute("aria-label",s?"Hide password":"Show password");};
 $("home-more").onclick=()=>$("home-features").scrollIntoView({behavior:"smooth",block:"start"});
+$("chpw").onclick=chpwOpen;
 $("logout").onclick=async()=>{try{await fetch("api/auth/logout",{method:"POST",credentials:"same-origin"});}catch(e){}AUTH=null;LIVE=null;SIMPORT=null;ADM=null;acctDraft=null;location.hash="home";location.reload();};
 start();
 window.SentimeterAnalyze=analyze;
