@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Sentimeter: sentiment analysis and social listening reports for social media and digital platforms.">
+<meta name="google-site-verification" content="na_CDAkpsC0SVVn3eR10VbOhnNmLOTZP1DsukTe7feY" />
 <style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
 </head>
 <body>
@@ -3343,16 +3344,17 @@ function grpToolbar(){const k=SMA.pkind||"month";return `<div class="toolbar no-
 async function renderGroupReport(quick){const root=$("grp-root");const seq=++GRP.seq;
   const head=`<div class="page-head"><div><h1>Group report</h1><p class="sub">One report for several brands: each brand's social media analytics and publishing summary, one after another.</p></div></div>`;
   if(AUTH_MODE!=="server"){root.innerHTML=head+`<p class="hint">This needs the Sentimeter server and a login.</p>`;return;}
+  if(SMA.brands&&!SMA.viewBrands&&!isAdmin()){try{SMA.viewBrands=(await smaApi("/brands")).view_brands||[];}catch(e){SMA.viewBrands=[];}}
   if(!SMA.brands||!GRP.groups){root.innerHTML=head+`<p class="hint">Loading…</p>`;
-    try{if(!SMA.brands)SMA.brands=(await smaApi("/brands")).brands;if(!GRP.groups)GRP.groups=(await smaApi("/groups")).groups;}catch(e){root.innerHTML=head+`<p class="neg-c">${esc(e.message)}</p>`;return;}}
+    try{if(!SMA.brands){const j=await smaApi("/brands");SMA.brands=j.brands;SMA.viewBrands=j.view_brands||[];}if(!GRP.groups)GRP.groups=(await smaApi("/groups")).groups;}catch(e){root.innerHTML=head+`<p class="neg-c">${esc(e.message)}</p>`;return;}}
   if(GRP.sel==null){try{GRP.sel=localStorage.getItem("sentimeter-group");}catch(e){}}
   if(!GRP.groups.some(g=>g.id===GRP.sel))GRP.sel=(GRP.groups[0]||{}).id||null;
   const g=GRP.groups.find(x=>x.id===GRP.sel);
-  const bar=`<div class="toolbar no-print">${GRP.groups.length?`<select class="select" id="grp-sel" aria-label="Brand group">${GRP.groups.map(x=>`<option value="${x.id}" ${x.id===GRP.sel?"selected":""}>${esc(x.name)} (${x.brands.length} brand${x.brands.length===1?"":"s"})</option>`).join("")}</select><button class="btn" type="button" id="grp-edit">Edit group</button>`:""}
-    <button class="btn" type="button" id="grp-new">New group</button><span id="grp-msg" class="hint"></span></div>`;
+  const bar=`<div class="toolbar no-print">${GRP.groups.length?`<select class="select" id="grp-sel" aria-label="Brand group">${GRP.groups.map(x=>`<option value="${x.id}" ${x.id===GRP.sel?"selected":""}>${esc(x.name)} (${x.brands.length} brand${x.brands.length===1?"":"s"})</option>`).join("")}</select><button class="btn admin-only" type="button" id="grp-edit">Edit group</button>`:""}
+    <button class="btn admin-only" type="button" id="grp-new">New group</button><span id="grp-msg" class="hint"></span></div>`;
   const top=head+bar+(GRP.edit?grpEditorHTML():"");
   if(!g){root.innerHTML=top+(GRP.edit?"":`<div class="card"><p class="empty">No brand groups yet. Click <b>New group</b>, name it (for example "Tourism clients") and tick the brands to include.</p></div>`);bindGroup();return;}
-  const bs=g.brands.map(id=>SMA.brands.find(b=>b.id===id)).filter(Boolean);
+  const bs=g.brands.map(id=>SMA.brands.find(b=>b.id===id)||(SMA.viewBrands||[]).find(b=>b.id===id)).filter(Boolean);   // incl. brands readable through an allocated group
   if(!bs.length){root.innerHTML=top+`<div class="card"><p class="empty">This group has no brands left. Click <b>Edit group</b> to add some.</p></div>`;bindGroup();return;}
   if(!quick){root.innerHTML=top+`<p class="hint">Loading ${bs.length} brand${bs.length>1?"s":""}…</p>`;bindGroup();await Promise.all(bs.map(b=>grpLoad(b,true)));
     const pgNeed=bs.filter(b=>((b.extra||{}).config||{sections:{}}).sections.pages!==false).map(b=>[b,PAGE_NETS.map(x=>x[0]).filter(n=>!PG_TRIED[b.id+n]&&pageNeeds(b,n))]).filter(x=>x[1].length);
@@ -4474,7 +4476,7 @@ const USERS={list:null,edit:null,msg:"",pw:null};
 async function renderUsers(){const root=$("users-root");
   if(!isAdmin()){root.innerHTML=pageHeader("Users","Only an admin can manage users.");return;}
   ensureBrands();if(!SMA.brands){root.innerHTML=pageHeader("Users","Loading…");setTimeout(()=>current()==="users"&&renderUsers(),600);return;}
-  if(!USERS.list){root.innerHTML=pageHeader("Users","Loading…");try{USERS.list=(await smaApiRoot("/users")).users;}catch(e){root.innerHTML=pageHeader("Users",esc(e.message));return;}}
+  if(!USERS.list){root.innerHTML=pageHeader("Users","Loading…");try{USERS.list=(await smaApiRoot("/users")).users;USERS.groups=(await smaApi("/groups")).groups||[];}catch(e){root.innerHTML=pageHeader("Users",esc(e.message));return;}}
   const bn=id=>(SMA.brands.find(b=>b.id===id)||{}).name||"(removed brand)";const E=USERS.edit;
   const form=E?`<div class="card"><div class="card-head"><h2>${E.isNew?"New user":"Edit "+esc(E.email)}</h2></div><div class="card-body"><div class="form">
       <label class="f" for="u-email">Stark email</label><input type="email" id="u-email" value="${esc(E.email||"")}" placeholder="name@stark.in" ${E.isNew?"":"disabled"}>
@@ -4482,14 +4484,17 @@ async function renderUsers(){const root=$("users-root");
       <label class="f" for="u-role">Role</label><select class="select" id="u-role"><option value="user" ${E.role!=="admin"?"selected":""}>User: only the brands ticked below</option><option value="admin" ${E.role==="admin"?"selected":""}>Admin: every brand, users and settings</option></select>
       <span class="f">Brands</span><div><div class="usr-brands">${SMA.brands.map(b=>`<label><input type="checkbox" data-ub="${b.id}" ${(E.brands||[]).includes(b.id)?"checked":""}> ${esc(b.name)}</label>`).join("")}</div>
         <div class="hint" style="margin-top:4px">${E.role==="admin"?"Admins see every brand; the ticks apply if the role is changed to User.":"The user sees only these brands: their analytics, reports, publishing, calendar and listening."} <button type="button" class="btn" id="u-allb" style="padding:3px 8px;font-size:12px">All / none</button></div></div>
+      <span class="f">Group reports</span><div>${(USERS.groups||[]).length?`<div class="usr-brands">${USERS.groups.map(g=>`<label><input type="checkbox" data-ug="${g.id}" ${(E.groups||[]).includes(g.id)?"checked":""}> ${esc(g.name)} <span class="hint">(${g.brands.length} brand${g.brands.length===1?"":"s"})</span></label>`).join("")}</div>`:`<span class="hint">No group reports yet (Reports › Group report).</span>`}
+        <div class="hint" style="margin-top:4px">${E.role==="admin"?"Admins see every group report.":"The user can open these group reports, with their brands' figures, even for brands not ticked above. They can't post for or change those brands."}</div></div>
       <label class="f" for="u-pw">${E.isNew?"Password":"New password"}</label><div><input type="text" id="u-pw" placeholder="${E.isNew?"Leave empty to generate one":"Leave empty to keep the current one"}" autocomplete="new-password">${E.isNew?"":`<label class="rb-chk" style="display:inline-flex;gap:6px;margin-left:10px"><input type="checkbox" id="u-gen"> Generate a new password</label>`}</div>
     </div><div class="form-actions">${E.isNew?"":`<button class="btn danger" type="button" id="u-del">Remove user</button>`}<span class="spacer"></span><span class="hint" id="u-msg"></span><button class="btn" type="button" id="u-cancel">Cancel</button><button class="btn primary" type="button" id="u-save">${E.isNew?"Create user":"Save"}</button></div></div></div>`:"";
   const pwBox=USERS.pw?`<div class="card" style="border:2px solid var(--pos)"><div class="card-body"><b>Password for ${esc(USERS.pw.email)}:</b> <code style="font-size:16px;user-select:all">${esc(USERS.pw.password)}</code>
       <button type="button" class="btn" id="u-copy" style="margin-left:8px;display:inline-flex;width:auto">Copy</button><p class="hint" style="margin:6px 0 0">Shown once: share it with the user; they can change it from Password at the bottom of the sidebar.</p></div></div>`:"";
   root.innerHTML=pageHeader("Users","Create Stark accounts, choose who is an admin, and allocate brands to each user.",`<button class="btn primary" type="button" id="u-new">+ New user</button>`)+pwBox+form+
-    `<div class="card"><div class="card-body"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>User</th><th>Role</th><th>Brands</th><th>Last login</th><th></th></tr></thead><tbody>
+    `<div class="card"><div class="card-body"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>User</th><th>Role</th><th>Brands</th><th>Group reports</th><th>Last login</th><th></th></tr></thead><tbody>
     ${USERS.list.map(u=>`<tr><td><b>${esc(u.name||u.email.split("@")[0])}</b><div class="hint">${esc(u.email)}${AUTH&&u.email===AUTH.email?" · you":""}</div></td><td>${u.role==="admin"?'<span class="pill pos">Admin</span>':'<span class="pill neu">User</span>'}</td>
       <td>${u.role==="admin"?'<span class="hint">All brands</span>':(u.brands||[]).length?u.brands.map(bn).map(esc).join(", "):'<span class="neg-c">No brands yet</span>'}</td>
+      <td>${u.role==="admin"?'<span class="hint">All</span>':(u.groups||[]).map(id=>(USERS.groups.find(g=>g.id===id)||{}).name).filter(Boolean).map(esc).join(", ")||'<span class="hint">None</span>'}</td>
       <td class="hint">${u.last_login?new Date(u.last_login*1000).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}):"Never"}</td><td><button type="button" class="btn" data-uedit="${esc(u.email)}">Edit</button></td></tr>`).join("")}</tbody></table></div>
     <p class="hint" style="margin:10px 0 0">New accounts use a Stark email (@stark.in). Users see only their brands; Sources &amp; keys, Users, new brands and listening-alert setup are for admins.</p></div></div>`;
   $("u-new").onclick=()=>{USERS.edit={isNew:true,role:"user",brands:[]};USERS.pw=null;USERS.msg="";renderUsers();};
@@ -4499,11 +4504,12 @@ async function renderUsers(){const root=$("users-root");
   const msg=t=>{USERS.msg=t;$("u-msg").textContent=t;$("u-msg").className="hint neg-c";};
   if(USERS.msg)msg(USERS.msg);
   $("u-email").oninput=e=>{if(E.isNew)E.email=e.target.value;};$("u-name").oninput=e=>{E.name=e.target.value;};   // keep what's typed if the form redraws
+  document.querySelectorAll("#users-root [data-ug]").forEach(i=>i.onchange=()=>{E.groups=[...document.querySelectorAll("#users-root [data-ug]")].filter(x=>x.checked).map(x=>x.dataset.ug);});
   document.querySelectorAll("#users-root [data-ub]").forEach(i=>i.onchange=()=>{E.brands=[...document.querySelectorAll("#users-root [data-ub]")].filter(x=>x.checked).map(x=>x.dataset.ub);});
   $("u-role").onchange=e=>{E.role=e.target.value;E.name=$("u-name").value;E.brands=[...document.querySelectorAll("#users-root [data-ub]")].filter(i=>i.checked).map(i=>i.dataset.ub);if(E.isNew)E.email=$("u-email").value;renderUsers();};
   $("u-allb").onclick=()=>{const bx=[...document.querySelectorAll("#users-root [data-ub]")],all=bx.every(i=>i.checked);bx.forEach(i=>i.checked=!all);};
   $("u-cancel").onclick=()=>{USERS.edit=null;USERS.msg="";renderUsers();};
-  $("u-save").onclick=async()=>{const email=$("u-email").value.trim().toLowerCase(),body={name:$("u-name").value.trim(),role:$("u-role").value,brands:[...document.querySelectorAll("#users-root [data-ub]")].filter(i=>i.checked).map(i=>i.dataset.ub)};
+  $("u-save").onclick=async()=>{const email=$("u-email").value.trim().toLowerCase(),body={name:$("u-name").value.trim(),role:$("u-role").value,brands:[...document.querySelectorAll("#users-root [data-ub]")].filter(i=>i.checked).map(i=>i.dataset.ub),groups:[...document.querySelectorAll("#users-root [data-ug]")].filter(i=>i.checked).map(i=>i.dataset.ug)};
     const pw=$("u-pw").value;if(pw)body.password=pw;if($("u-gen")&&$("u-gen").checked)body.reset_password=true;
     if(E.isNew&&!/^[^@\s]+@stark\.in$/i.test(email))return msg("Use a Stark email address (name@stark.in).");
     if(pw&&pw.length<8)return msg("The password needs at least 8 characters.");

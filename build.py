@@ -11,6 +11,7 @@ head = """<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Sentimeter: sentiment analysis and social listening reports for social media and digital platforms.">
+<meta name="google-site-verification" content="na_CDAkpsC0SVVn3eR10VbOhnNmLOTZP1DsukTe7feY" />
 <style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
 </head>
 <body>

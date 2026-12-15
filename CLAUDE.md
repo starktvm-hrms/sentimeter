@@ -29,6 +29,7 @@
 ## Users & access
 - Roles: admin (everything) and user (only the brands allocated on the Users page). Existing accounts without a role are admins.
 - New accounts must use a Stark email (@stark.in); only admins create users (`admin.py`: `user_admin`, `/api/users`).
+- Group reports can be allocated per user (`groups` on the user): that gives read-only access (GET) to the group's brands for the group report (`brand_view`, `/api/sma/brands` → `view_brands`); posting, settings and the brand menu stay limited to the user's own brands (`brand_ok`).
 - Access is enforced on the server (`Handler.gate`, `brand_ok`): every brand route, report, group, publishing and listening response must be checked or filtered for users. Hiding in the page is not enough.
 
 ## Competitors

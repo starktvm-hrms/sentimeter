@@ -241,7 +241,7 @@ STAFF_DOMAIN = "@stark.in"   # new accounts must use a Stark email
 
 def pub_user(u):
     """What the browser may know about an account (never the password hash)."""
-    return {"email": u["email"], "role": u.get("role", "admin"), "name": u.get("name", ""), "brands": list(u.get("brands") or []),
+    return {"email": u["email"], "role": u.get("role", "admin"), "name": u.get("name", ""), "brands": list(u.get("brands") or []), "groups": list(u.get("groups") or []),
             "created": u.get("created"), "last_login": u.get("last_login")}
 
 
@@ -282,6 +282,9 @@ def user_admin(action, email, body, me):
         if "brands" in body or action == "create":
             known = {b["id"] for b in sma.brands()}
             u["brands"] = [x for x in (body.get("brands") or []) if x in known][:200]
+        if "groups" in body or action == "create":   # group reports this user can open (read-only access to their brands there)
+            gids = {g["id"] for g in sma.groups()}
+            u["groups"] = [x for x in (body.get("groups") or []) if x in gids][:50]
         pw = body.get("password")
         if action == "create" or body.get("reset_password") or pw:
             if not pw:
@@ -440,6 +443,16 @@ class H(BaseHTTPRequestHandler):
     def brand_ok(self, bid):
         return self.is_admin() or (bid or "") in (self.user.get("brands") or [])
 
+    def group_brands(self):
+        """Brands a user may read only because a group report allocated to them contains them."""
+        if self.is_admin():
+            return set()
+        mine = set(self.user.get("groups") or [])
+        return {b for g in sma.groups() if g.get("id") in mine for b in g.get("brands") or []} - set(self.user.get("brands") or [])
+
+    def brand_view(self, bid):
+        return self.brand_ok(bid) or (bid or "") in self.group_brands()
+
     def gate(self):
         """Users (not admins) see only their brands and can't change workspace settings. True = refused."""
         if self.is_admin():
@@ -450,7 +463,7 @@ class H(BaseHTTPRequestHandler):
                 self.send(403, {"error": "Only an admin can do this."})
                 return True
         ids = re.findall(r"^/api/(?:sma/brands|upload/sma|sma/rb/brandstyle)/(b[0-9a-f]{8})", path) + re.findall(r"(?:^|&)brand=(b[0-9a-f]{8})", qs)
-        if any(not self.brand_ok(b) for b in ids):
+        if any(not (self.brand_view(b) if self.command == "GET" else self.brand_ok(b)) for b in ids):   # group-report brands: reading only
             self.send(403, {"error": "You don't have access to this brand."})
             return True
         return False
@@ -643,7 +656,9 @@ class H(BaseHTTPRequestHandler):
         email = (getattr(self, "user", None) or {}).get("email", "admin key")
         try:
             if path == "/api/sma/brands" and m == "GET":
-                return self.send(200, {"brands": [self.pub_brand(b) for b in sma.brands() if self.brand_ok(b["id"])], "redirect_uri": sma.redirect_uri(), "apps": self.pub_apps()}) or True
+                gb = self.group_brands()
+                return self.send(200, {"brands": [self.pub_brand(b) for b in sma.brands() if self.brand_ok(b["id"])], "view_brands": [self.pub_brand(b) for b in sma.brands() if b["id"] in gb],
+                                       "redirect_uri": sma.redirect_uri(), "apps": self.pub_apps()}) or True
             if path == "/api/sma/rb/reports" and m == "GET":
                 return self.send(200, {"items": [r for r in sma_rb.list_reports() if not r.get("brand") or self.brand_ok(r.get("brand"))]}) or True
             if path == "/api/sma/rb/prefs":
@@ -685,7 +700,8 @@ class H(BaseHTTPRequestHandler):
             if path == "/api/sma/groups" and m == "GET":
                 gs = sma.groups()
                 if not self.is_admin():   # a user sees groups made only of their brands
-                    gs = [g for g in gs if g.get("brands") and all(self.brand_ok(x) for x in g.get("brands") or [])]
+                    mine = set(self.user.get("groups") or [])
+                    gs = [g for g in gs if g.get("id") in mine or (g.get("brands") and all(self.brand_ok(x) for x in g.get("brands") or []))]
                 return self.send(200, {"groups": gs}) or True
             if path == "/api/sma/groups" and m == "PUT":
                 return self.send(200, {"groups": sma.save_groups(self.body().get("groups"), email)}) or True
