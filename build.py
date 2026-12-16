@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Build public/index.html from src/: splice the scoring engine into the app and wrap it in a full HTML document."""
+import re
 from pathlib import Path
 root = Path(__file__).parent
 app = (root / "src/app.template.html").read_text()
@@ -11,6 +12,9 @@ head = """<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Sentimeter: sentiment analysis and social listening reports for social media and digital platforms.">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="logo-180.png">
+<meta name="theme-color" content="#6236ff">
 <meta name="google-site-verification" content="na_CDAkpsC0SVVn3eR10VbOhnNmLOTZP1DsukTe7feY" />
 <style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
 </head>
@@ -28,6 +32,12 @@ rbv = hashlib.sha256((rb_js + rb_css).encode()).hexdigest()[:10]
 for f in ("privacy.html", "terms.html", "legal.css"):
     (root / "public" / f).write_text((root / "src/legal" / f).read_text())
 body = body.replace("__RBV__", rbv)
+# Sentimeter logo (src/brand/logo.svg): inline in the page, and as the favicon
+logo = (root / "src/brand/logo.svg").read_text()
+mark = lambda px: re.sub(r'<svg [^>]*>', f'<svg class="logo-mark" width="{px}" height="{px}" viewBox="0 0 64 64" aria-hidden="true">', logo.strip(), count=1)
+body = body.replace("__LOGO30__", mark(32)).replace("__LOGO28__", mark(28))
+(root / "public/logo.svg").write_text(logo)
+(root / "public/logo-180.png").write_bytes((root / "src/brand/logo-180.png").read_bytes())
 # public/version.txt: lets anyone check which code the server has (no secrets in it)
 import datetime, subprocess
 try:
