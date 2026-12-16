@@ -36,8 +36,10 @@ function elStyle(e, z, mode) {
   return `left:${e.x}px;top:${e.y}px;width:${e.w}px;height:${e.h}px;z-index:${z};opacity:${e.hidden && mode === "edit" ? .35 : e.opacity ?? 1};` +
     (s.bg ? `background:${s.bg};` : "") + (bw ? `border:${bw}px ${s.borderS || "solid"} ${s.borderC};` : "") + (s.radius ? `border-radius:${s.radius}px;` : "") +
     (s.shadow ? `box-shadow:0 6px 18px rgba(23,19,43,.10),0 1px 3px rgba(23,19,43,.08);` : "") + (s.pad && e.type !== "image" ? `padding:${s.pad}px;` : "") +
-    (rotOf(e) ? `transform:rotate(${rotOf(e)}deg);` : "");
+    (tfOf(e) ? `transform:${tfOf(e)};` : "");
 }
+/* the element's transform: rotation, then mirroring (flips keep the box where it is) */
+const tfOf = e => [rotOf(e) ? `rotate(${rotOf(e)}deg)` : "", e.flipH || e.flipV ? `scale(${e.flipH ? -1 : 1},${e.flipV ? -1 : 1})` : ""].filter(Boolean).join(" ");
 /* rotation in degrees, clockwise, around the element's centre (0 = none) */
 const rotOf = e => { const r = ((+e.rot || 0) % 360 + 360) % 360; return Math.round(r * 10) / 10; };
 function setRot(els, deg) { els.filter(e => !e.locked).forEach(e => { e.rot = (((Math.round(deg * 10) / 10) % 360) + 360) % 360; }); }
@@ -123,7 +125,7 @@ function elInner(e, doc, vals, mode) {
 function elHTML(e, doc, vals, mode, z) {
   if (e.hidden && mode !== "edit") return "";
   if (e.type === "spacer" && mode !== "edit") return "";
-  return `<div class="rb-el t-${e.type}${e.locked && mode === "edit" ? " locked" : ""}" data-id="${e.id}"${rotOf(e) ? ` data-rot="${rotOf(e)}"` : ""} ${e.link && mode === "view" ? `data-link="${esc(e.link)}"` : ""} style="${elStyle(e, z, mode)}">${elInner(e, doc, vals, mode)}</div>`;
+  return `<div class="rb-el t-${e.type}${e.locked && mode === "edit" ? " locked" : ""}" data-id="${e.id}"${tfOf(e) ? ` data-rot="${rotOf(e)}"` : ""} ${e.link && mode === "view" ? `data-link="${esc(e.link)}"` : ""} style="${elStyle(e, z, mode)}">${elInner(e, doc, vals, mode)}</div>`;
 }
 function pageHTML(doc, pi, mode) {
   const pg = doc.pages[pi], [pw, ph] = pageDims(doc, pg), vals = fieldValues(doc, pi, doc.pages.length);
@@ -207,7 +209,9 @@ function selToolsHTML(els) {
     TB("dup", "Duplicate (Ctrl+D)", "⧉"), TB("front", "Bring forward", "⬆"), TB("back", "Send backward", "⬇"),
     els.length > 1 && !grouped ? TB("group", "Group (Ctrl+G)", "▣ Group") : "", grouped ? TB("ungroup", "Ungroup (Ctrl+Shift+G)", "▢ Ungroup") : "",
     els.length > 1 ? TB("alignmenu", "Align", "⫶ Align") : "",
-    TB("rot90", "Rotate 90° clockwise (drag the round handle above the element for any angle)", "⟳"),
+    TB("rot90", "Rotate 90° clockwise (drag the round handle below the element for any angle)", "⟳"),
+    TB("flipH", "Flip horizontally (mirror left to right)", `<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M10 2v16" stroke-dasharray="2 2"/><path d="M7.5 5L2.5 15h5z"/><path d="M12.5 5l5 10h-5z" fill="currentColor"/></svg>`),
+    TB("flipV", "Flip vertically (mirror top to bottom)", `<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M2 10h16" stroke-dasharray="2 2"/><path d="M5 7.5L15 2.5v5z"/><path d="M5 12.5l10 5v-5z" fill="currentColor"/></svg>`),
     TB("lock", locked ? "Unlock" : "Lock", locked ? "🔓" : "🔒"), TB("del", "Delete (Del)", "🗑", 'class="rb-tb danger"')].join("");
 }
 function textToolsHTML() {
@@ -360,7 +364,7 @@ function startRotate(ev, px, py) {
     if (e2.shiftKey) r = Math.round(r / 15) * 15;
     else { const near = Math.round(r / 45) * 45; if (Math.abs(r - near) < 3) r = near; else r = Math.round(r); }   // settle on 0, 45, 90… when close
     e.rot = r % 360;
-    if (node) { node.style.transform = rotOf(e) ? `rotate(${rotOf(e)}deg)` : ""; }
+    if (node) { node.style.transform = tfOf(e); }
     drawOverlay();
   };
   const up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); ST.drag = false; ST.rotating = false; commit("rotate"); renderStage(); renderNavSoon(); renderRight(); };

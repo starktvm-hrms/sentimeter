@@ -1407,8 +1407,10 @@ function elStyle(e, z, mode) {
   return `left:${e.x}px;top:${e.y}px;width:${e.w}px;height:${e.h}px;z-index:${z};opacity:${e.hidden && mode === "edit" ? .35 : e.opacity ?? 1};` +
     (s.bg ? `background:${s.bg};` : "") + (bw ? `border:${bw}px ${s.borderS || "solid"} ${s.borderC};` : "") + (s.radius ? `border-radius:${s.radius}px;` : "") +
     (s.shadow ? `box-shadow:0 6px 18px rgba(23,19,43,.10),0 1px 3px rgba(23,19,43,.08);` : "") + (s.pad && e.type !== "image" ? `padding:${s.pad}px;` : "") +
-    (rotOf(e) ? `transform:rotate(${rotOf(e)}deg);` : "");
+    (tfOf(e) ? `transform:${tfOf(e)};` : "");
 }
+/* the element's transform: rotation, then mirroring (flips keep the box where it is) */
+const tfOf = e => [rotOf(e) ? `rotate(${rotOf(e)}deg)` : "", e.flipH || e.flipV ? `scale(${e.flipH ? -1 : 1},${e.flipV ? -1 : 1})` : ""].filter(Boolean).join(" ");
 /* rotation in degrees, clockwise, around the element's centre (0 = none) */
 const rotOf = e => { const r = ((+e.rot || 0) % 360 + 360) % 360; return Math.round(r * 10) / 10; };
 function setRot(els, deg) { els.filter(e => !e.locked).forEach(e => { e.rot = (((Math.round(deg * 10) / 10) % 360) + 360) % 360; }); }
@@ -1494,7 +1496,7 @@ function elInner(e, doc, vals, mode) {
 function elHTML(e, doc, vals, mode, z) {
   if (e.hidden && mode !== "edit") return "";
   if (e.type === "spacer" && mode !== "edit") return "";
-  return `<div class="rb-el t-${e.type}${e.locked && mode === "edit" ? " locked" : ""}" data-id="${e.id}"${rotOf(e) ? ` data-rot="${rotOf(e)}"` : ""} ${e.link && mode === "view" ? `data-link="${esc(e.link)}"` : ""} style="${elStyle(e, z, mode)}">${elInner(e, doc, vals, mode)}</div>`;
+  return `<div class="rb-el t-${e.type}${e.locked && mode === "edit" ? " locked" : ""}" data-id="${e.id}"${tfOf(e) ? ` data-rot="${rotOf(e)}"` : ""} ${e.link && mode === "view" ? `data-link="${esc(e.link)}"` : ""} style="${elStyle(e, z, mode)}">${elInner(e, doc, vals, mode)}</div>`;
 }
 function pageHTML(doc, pi, mode) {
   const pg = doc.pages[pi], [pw, ph] = pageDims(doc, pg), vals = fieldValues(doc, pi, doc.pages.length);
@@ -1578,7 +1580,9 @@ function selToolsHTML(els) {
     TB("dup", "Duplicate (Ctrl+D)", "⧉"), TB("front", "Bring forward", "⬆"), TB("back", "Send backward", "⬇"),
     els.length > 1 && !grouped ? TB("group", "Group (Ctrl+G)", "▣ Group") : "", grouped ? TB("ungroup", "Ungroup (Ctrl+Shift+G)", "▢ Ungroup") : "",
     els.length > 1 ? TB("alignmenu", "Align", "⫶ Align") : "",
-    TB("rot90", "Rotate 90° clockwise (drag the round handle above the element for any angle)", "⟳"),
+    TB("rot90", "Rotate 90° clockwise (drag the round handle below the element for any angle)", "⟳"),
+    TB("flipH", "Flip horizontally (mirror left to right)", `<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M10 2v16" stroke-dasharray="2 2"/><path d="M7.5 5L2.5 15h5z"/><path d="M12.5 5l5 10h-5z" fill="currentColor"/></svg>`),
+    TB("flipV", "Flip vertically (mirror top to bottom)", `<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M2 10h16" stroke-dasharray="2 2"/><path d="M5 7.5L15 2.5v5z"/><path d="M5 12.5l10 5v-5z" fill="currentColor"/></svg>`),
     TB("lock", locked ? "Unlock" : "Lock", locked ? "🔓" : "🔒"), TB("del", "Delete (Del)", "🗑", 'class="rb-tb danger"')].join("");
 }
 function textToolsHTML() {
@@ -1731,7 +1735,7 @@ function startRotate(ev, px, py) {
     if (e2.shiftKey) r = Math.round(r / 15) * 15;
     else { const near = Math.round(r / 45) * 45; if (Math.abs(r - near) < 3) r = near; else r = Math.round(r); }   // settle on 0, 45, 90… when close
     e.rot = r % 360;
-    if (node) { node.style.transform = rotOf(e) ? `rotate(${rotOf(e)}deg)` : ""; }
+    if (node) { node.style.transform = tfOf(e); }
     drawOverlay();
   };
   const up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); ST.drag = false; ST.rotating = false; commit("rotate"); renderStage(); renderNavSoon(); renderRight(); };
@@ -2200,6 +2204,7 @@ function layoutPanel(els) {
   const al = [["l", "Left"], ["c", "Centre"], ["r", "Right"], ["t", "Top"], ["m", "Middle"], ["b", "Bottom"]];
   return `${one ? `<div class="rb-2">${F("X", inNum(K("x"), e.x))}${F("Y", inNum(K("y"), e.y))}</div><div class="rb-2">${F("Width", inNum(K("w"), e.w, { min: 8 }))}${F("Height", inNum(K("h"), e.h, { min: 6 }))}</div>` : ""}
     <div class="rb-subh">Rotation</div><div class="rb-2">${F("Angle (°)", inNum(K("rot"), one ? rotOf(e) : (els.every(x => rotOf(x) === rotOf(e)) ? rotOf(e) : ""), { min: -360, max: 360 }))}<div class="rb-seg" style="align-self:end"><button type="button" data-act="rotm90" title="Rotate 90° anticlockwise">⟲ 90°</button><button type="button" data-act="rot90" title="Rotate 90° clockwise">⟳ 90°</button><button type="button" data-act="rot0" title="Straighten">0°</button></div></div>
+    <div class="rb-subh">Flip</div><div class="rb-seg"><button type="button" data-act="flipH" aria-pressed="${!!e.flipH}" title="Mirror left to right">⇋ Horizontal${e.flipH ? " ✓" : ""}</button><button type="button" data-act="flipV" aria-pressed="${!!e.flipV}" title="Mirror top to bottom">⇵ Vertical${e.flipV ? " ✓" : ""}</button></div>
     <div class="rb-subh">${one ? "Align on page" : "Align selection"}</div><div class="rb-seg wrap">${al.map(([k, l]) => `<button type="button" data-align="${k}">${l}</button>`).join("")}</div>
     ${!one ? `<div class="rb-seg wrap" style="margin-top:6px"><button type="button" data-align="dh">Distribute horizontally</button><button type="button" data-align="dv">Distribute vertically</button></div>` : ""}
     <div class="rb-subh">Layer</div><div class="rb-seg wrap"><button type="button" data-layer="top">To front</button><button type="button" data-layer="up">Forward</button><button type="button" data-layer="down">Backward</button><button type="button" data-layer="bottom">To back</button></div>
@@ -3011,6 +3016,7 @@ async function doAct(a, btn) {
     case "del": return delSel();
     case "front": return layer("up");
     case "rot90": { const els = selEls(); if (!els.length || els.every(e => e.locked)) return; els.forEach(e => setRot([e], rotOf(e) + 90)); commit("rotate"); renderStage(); renderNavSoon(); return renderRight(); }
+    case "flipH": case "flipV": { const els = selEls().filter(e => !e.locked); if (!els.length) return; els.forEach(e => { e[a] = !e[a]; }); commit("flip"); renderStage(); renderNavSoon(); return renderRight(); }
     case "rot0": { const els = selEls(); setRot(els, 0); commit("rotate"); renderStage(); renderNavSoon(); return renderRight(); }
     case "rotm90": { const els = selEls(); els.forEach(e => setRot([e], rotOf(e) - 90)); commit("rotate"); renderStage(); renderNavSoon(); return renderRight(); }
     case "back": return layer("down");

@@ -453,6 +453,7 @@ async function doAct(a, btn) {
     case "del": return delSel();
     case "front": return layer("up");
     case "rot90": { const els = selEls(); if (!els.length || els.every(e => e.locked)) return; els.forEach(e => setRot([e], rotOf(e) + 90)); commit("rotate"); renderStage(); renderNavSoon(); return renderRight(); }
+    case "flipH": case "flipV": { const els = selEls().filter(e => !e.locked); if (!els.length) return; els.forEach(e => { e[a] = !e[a]; }); commit("flip"); renderStage(); renderNavSoon(); return renderRight(); }
     case "rot0": { const els = selEls(); setRot(els, 0); commit("rotate"); renderStage(); renderNavSoon(); return renderRight(); }
     case "rotm90": { const els = selEls(); els.forEach(e => setRot([e], rotOf(e) - 90)); commit("rotate"); renderStage(); renderNavSoon(); return renderRight(); }
     case "back": return layer("down");
