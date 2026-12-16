@@ -30,6 +30,21 @@ function footerHTML(doc, pi, vals) {
 
 /* ----- elements ----- */
 function ytId(u) { return (String(u || "").match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})/) || [])[1] || ""; }
+/* Text boxes are flex columns (for vertical alignment). Chrome can't place the caret or a mouse selection in loose text
+   directly inside a flex box, so while editing, runs of loose text and inline tags are wrapped in a <div>. */
+const BLOCK_TAGS = /^(P|DIV|UL|OL|H[1-6]|BLOCKQUOTE|TABLE|PRE|HR)$/;
+function blockWrap(html) {
+  const t = document.createElement("template"); t.innerHTML = html || "";
+  const out = document.createElement("div"); let run = null;
+  [...t.content.childNodes].forEach(n => {
+    if (n.nodeType === 1 && BLOCK_TAGS.test(n.nodeName)) { run = null; out.appendChild(n); return; }
+    if (n.nodeType === 3 && !n.nodeValue.trim() && !run) return;   // whitespace between blocks
+    if (!run) { run = document.createElement("div"); out.appendChild(run); }
+    run.appendChild(n);
+  });
+  if (!out.childNodes.length) out.innerHTML = "<div><br></div>";
+  return out.innerHTML;
+}
 function elStyle(e, z, mode) {
   const s = e.style;
   const bw = +s.borderW || 0;
@@ -99,7 +114,7 @@ function elInner(e, doc, vals, mode) {
   switch (e.type) {
     case "text": {
       const editing = mode === "edit" && ST && ST.editing === e.id;
-      const html = editing ? cleanHTML(p.html) : fillFields(cleanHTML(p.html), vals);
+      const html = editing ? blockWrap(cleanHTML(p.html)) : fillFields(cleanHTML(p.html), vals);
       return `<div class="rb-txt${editing ? " editing" : ""}" ${editing ? 'contenteditable="true" spellcheck="true"' : ""} style="font-family:'${esc(p.font || doc.theme.font)}',sans-serif;font-size:${p.size}px;font-weight:${p.weight};color:${p.color};text-align:${p.align};line-height:${p.lh};letter-spacing:${p.ls || 0}px;justify-content:${p.valign === "middle" ? "center" : p.valign === "bottom" ? "flex-end" : "flex-start"}${p.bg ? ";background:" + p.bg : ""}">${html}</div>`;
     }
     case "image": {
@@ -195,9 +210,11 @@ function placeCtx() {
   const editing = ST.editing && els.length === 1 && els[0].type === "text";
   bar.innerHTML = editing ? textToolsHTML() : selToolsHTML(els);
   bar.hidden = false;
+  const vis = host.parentElement.clientWidth - 16; bar.style.maxWidth = vis + "px"; bar.style.flexWrap = bar.scrollWidth > vis ? "wrap" : "nowrap";
+  bar.style.whiteSpace = "normal";
   const top = host.offsetTop + b.y * z - bar.offsetHeight - 10, left = host.offsetLeft + (b.x + b.w / 2) * z - bar.offsetWidth / 2;
   bar.style.top = Math.max(host.offsetTop - bar.offsetHeight + 2, top < host.offsetTop + 4 && b.y * z > 60 ? top : top < 0 ? host.offsetTop + (b.y + b.h) * z + 10 : top) + "px";
-  bar.style.left = clamp(left, 4, host.parentElement.scrollWidth - bar.offsetWidth - 4) + "px";
+  const sc = host.parentElement; bar.style.left = clamp(left, sc.scrollLeft + 4, Math.max(sc.scrollLeft + 4, sc.scrollLeft + sc.clientWidth - bar.offsetWidth - 4)) + "px";
 }
 const TB = (act, title, inner, extra) => `<button type="button" class="rb-tb" data-act="${act}" title="${title}" aria-label="${title}" ${extra || ""}>${inner}</button>`;
 function selToolsHTML(els) {
@@ -375,6 +392,18 @@ function startRotate(ev, px, py) {
 function startEdit(id) {
   const e = findEl(id); if (!e || e.type !== "text" || e.locked) return;
   ST.sel = [id]; ST.editing = id; renderStage(); renderRight();
+}
+/* after a double-click opens a text box, select the word under the pointer (not just a caret at the end) */
+function selectWordAt(x, y) {
+  const box = $q(`#rb-stage-host .rb-el[data-id="${ST.editing}"] .rb-txt`); if (!box) return;
+  const r = document.caretRangeFromPoint ? document.caretRangeFromPoint(x, y) : (() => { const p = document.caretPositionFromPoint && document.caretPositionFromPoint(x, y); if (!p) return null; const q = document.createRange(); q.setStart(p.offsetNode, p.offset); return q; })();
+  if (!r || !box.contains(r.startContainer)) return;
+  const n = r.startContainer, s = getSelection();
+  if (n.nodeType !== 3) { s.removeAllRanges(); s.addRange(r); return; }
+  const t = n.nodeValue; let a = r.startOffset, b = r.startOffset;
+  while (a > 0 && /\S/.test(t[a - 1])) a--;
+  while (b < t.length && /\S/.test(t[b])) b++;
+  const w = document.createRange(); w.setStart(n, a); w.setEnd(n, b); s.removeAllRanges(); s.addRange(w);
 }
 function finishEdit() {
   const id = ST.editing; if (!id) return;

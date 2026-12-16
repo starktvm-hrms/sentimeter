@@ -250,7 +250,7 @@ function bindEditor(root) {
   host.addEventListener("pointerdown", onPointerDown);
   host.addEventListener("dblclick", ev => {
     const n = ev.target.closest(".rb-el"); if (!n) return; const e = findEl(n.dataset.id); if (!e) return;
-    if (e.type === "text") startEdit(e.id);
+    if (e.type === "text") { if (ST.editing !== e.id) { startEdit(e.id); selectWordAt(ev.clientX, ev.clientY); } }   // already editing: the browser selects the word
     else if (e.type === "image" && !e.locked) pickFile("image", f => uploadInto(e.id, f));
     else if (e.type === "widget") { ST.etab = "content"; renderRight(); openDrawer("right"); }
   });
