@@ -383,7 +383,7 @@ function onField(ev, final) {
   if (t.type === "color") { const hx = t.parentElement.querySelector(".hex"); if (hx) hx.value = v; t.parentElement.classList.remove("is-transp"); }
   if (t.dataset.k) {
     const els = selEls(); if (!els.length) return;
-    els.forEach(e => { if (e.locked && /^(x|y|w|h)$/.test(t.dataset.k)) return; setPath(e, t.dataset.k, v); });
+    els.forEach(e => { if (e.locked && /^(x|y|w|h|rot)$/.test(t.dataset.k)) return; setPath(e, t.dataset.k, v); });
     if (t.dataset.k.startsWith("props.font") && v) loadGoogleFont(v);
     if (t.dataset.k.startsWith("props.cfg")) { const e = els[0]; if (t.dataset.k === "props.cfg.brand") ensureData(doc).then(() => { renderStage(); renderNavSoon(); }); }
     renderStage(); renderNavSoon();
@@ -452,6 +452,9 @@ async function doAct(a, btn) {
     case "copy": return copySel();
     case "del": return delSel();
     case "front": return layer("up");
+    case "rot90": { const els = selEls(); if (!els.length || els.every(e => e.locked)) return; els.forEach(e => setRot([e], rotOf(e) + 90)); commit("rotate"); renderStage(); renderNavSoon(); return renderRight(); }
+    case "rot0": { const els = selEls(); setRot(els, 0); commit("rotate"); renderStage(); renderNavSoon(); return renderRight(); }
+    case "rotm90": { const els = selEls(); els.forEach(e => setRot([e], rotOf(e) - 90)); commit("rotate"); renderStage(); renderNavSoon(); return renderRight(); }
     case "back": return layer("down");
     case "group": return groupSel(true);
     case "ungroup": return groupSel(false);

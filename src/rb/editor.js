@@ -35,8 +35,12 @@ function elStyle(e, z, mode) {
   const bw = +s.borderW || 0;
   return `left:${e.x}px;top:${e.y}px;width:${e.w}px;height:${e.h}px;z-index:${z};opacity:${e.hidden && mode === "edit" ? .35 : e.opacity ?? 1};` +
     (s.bg ? `background:${s.bg};` : "") + (bw ? `border:${bw}px ${s.borderS || "solid"} ${s.borderC};` : "") + (s.radius ? `border-radius:${s.radius}px;` : "") +
-    (s.shadow ? `box-shadow:0 6px 18px rgba(23,19,43,.10),0 1px 3px rgba(23,19,43,.08);` : "") + (s.pad && e.type !== "image" ? `padding:${s.pad}px;` : "");
+    (s.shadow ? `box-shadow:0 6px 18px rgba(23,19,43,.10),0 1px 3px rgba(23,19,43,.08);` : "") + (s.pad && e.type !== "image" ? `padding:${s.pad}px;` : "") +
+    (rotOf(e) ? `transform:rotate(${rotOf(e)}deg);` : "");
 }
+/* rotation in degrees, clockwise, around the element's centre (0 = none) */
+const rotOf = e => { const r = ((+e.rot || 0) % 360 + 360) % 360; return Math.round(r * 10) / 10; };
+function setRot(els, deg) { els.filter(e => !e.locked).forEach(e => { e.rot = (((Math.round(deg * 10) / 10) % 360) + 360) % 360; }); }
 const SHAPES = [["rect", "Rectangle"], ["rounded", "Rounded rectangle"], ["circle", "Circle / ellipse"], ["triangle", "Triangle"], ["rtriangle", "Right triangle"],
   ["diamond", "Diamond"], ["pentagon", "Pentagon"], ["hexagon", "Hexagon"], ["octagon", "Octagon"], ["star", "Star"], ["star4", "4-point star"], ["heart", "Heart"],
   ["arrow_r", "Arrow right"], ["arrow_l", "Arrow left"], ["arrow_u", "Arrow up"], ["arrow_d", "Arrow down"], ["chevron", "Chevron"], ["plus", "Plus"],
@@ -119,7 +123,7 @@ function elInner(e, doc, vals, mode) {
 function elHTML(e, doc, vals, mode, z) {
   if (e.hidden && mode !== "edit") return "";
   if (e.type === "spacer" && mode !== "edit") return "";
-  return `<div class="rb-el t-${e.type}${e.locked && mode === "edit" ? " locked" : ""}" data-id="${e.id}" ${e.link && mode === "view" ? `data-link="${esc(e.link)}"` : ""} style="${elStyle(e, z, mode)}">${elInner(e, doc, vals, mode)}</div>`;
+  return `<div class="rb-el t-${e.type}${e.locked && mode === "edit" ? " locked" : ""}" data-id="${e.id}"${rotOf(e) ? ` data-rot="${rotOf(e)}"` : ""} ${e.link && mode === "view" ? `data-link="${esc(e.link)}"` : ""} style="${elStyle(e, z, mode)}">${elInner(e, doc, vals, mode)}</div>`;
 }
 function pageHTML(doc, pi, mode) {
   const pg = doc.pages[pi], [pw, ph] = pageDims(doc, pg), vals = fieldValues(doc, pi, doc.pages.length);
@@ -163,10 +167,16 @@ function drawOverlay(guides) {
     const one = els.length === 1 ? els[0] : null;
     if (!one) els.forEach(e => h += `<div class="rb-sel ghost" style="left:${e.x}px;top:${e.y}px;width:${e.w}px;height:${e.h}px;border-width:${1 / z}px"></div>`);
     const b = selBox(els);
-    h += `<div class="rb-sel${one && one.locked ? " locked" : ""}" style="left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px;border-width:${1.5 / z}px">`;
-    if (one && !one.locked && ST.editing !== one.id) h += ["nw", "n", "ne", "e", "se", "s", "sw", "w"].map(k => `<i class="rb-h h-${k}" data-h="${k}" style="width:${hs}px;height:${hs}px;margin:${-hs / 2}px;border-width:${1.5 / z}px"></i>`).join("");
+    const r = one ? rotOf(one) : 0;
+    h += `<div class="rb-sel${one && one.locked ? " locked" : ""}" style="left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px;border-width:${1.5 / z}px${r ? `;transform:rotate(${r}deg)` : ""}">`;
+    if (one && !one.locked && ST.editing !== one.id) {
+      h += ["nw", "n", "ne", "e", "se", "s", "sw", "w"].map(k => `<i class="rb-h h-${k}" data-h="${k}" style="width:${hs}px;height:${hs}px;margin:${-hs / 2}px;border-width:${1.5 / z}px;cursor:${rCursor(k, r)}"></i>`).join("");
+      const rs = 20 / z;
+      h += `<i class="rb-rotstem" style="height:${18 / z}px;top:100%;width:${1.5 / z}px;margin-left:${-0.75 / z}px"></i><i class="rb-h h-rot" data-h="rot" title="Drag to rotate (Shift: 15° steps)" style="width:${rs}px;height:${rs}px;margin-left:${-rs / 2}px;top:calc(100% + ${18 / z}px);border-width:${1.5 / z}px"><svg viewBox="0 0 20 20" width="100%" height="100%" fill="none" stroke="#6739F5" stroke-width="2.2" stroke-linecap="round"><path d="M15 10a5 5 0 1 1-1.6-3.7"/><path d="M14 3.5v3.2h-3.2"/></svg></i>`;
+    }
     if (one && one.locked) h += `<span class="rb-lockbadge" style="transform:scale(${1 / z})">🔒</span>`;
-    h += `<span class="rb-dims" style="transform:scale(${1 / z})">${Math.round(b.w)} × ${Math.round(b.h)}</span></div>`;
+    const rotUI = one && !one.locked && ST.editing !== one.id;
+    h += `<span class="rb-dims" style="transform:scale(${1 / z})${r ? ` rotate(${-r}deg)` : ""}${rotUI ? `;margin-top:${46 / z}px` : ""}">${ST.rotating && one ? Math.round(r) + "°" : `${Math.round(b.w)} × ${Math.round(b.h)}${r ? ` · ${r}°` : ""}`}</span></div>`;
   }
   (guides || []).forEach(g => h += g.v ? `<div class="rb-guide v" style="left:${g.p}px;width:${1 / z}px"></div>` : `<div class="rb-guide h" style="top:${g.p}px;height:${1 / z}px"></div>`);
   if (ST.marq) { const m = ST.marq; h += `<div class="rb-marq" style="left:${Math.min(m.x0, m.x1)}px;top:${Math.min(m.y0, m.y1)}px;width:${Math.abs(m.x1 - m.x0)}px;height:${Math.abs(m.y1 - m.y0)}px;border-width:${1 / z}px"></div>`; }
@@ -197,6 +207,7 @@ function selToolsHTML(els) {
     TB("dup", "Duplicate (Ctrl+D)", "⧉"), TB("front", "Bring forward", "⬆"), TB("back", "Send backward", "⬇"),
     els.length > 1 && !grouped ? TB("group", "Group (Ctrl+G)", "▣ Group") : "", grouped ? TB("ungroup", "Ungroup (Ctrl+Shift+G)", "▢ Ungroup") : "",
     els.length > 1 ? TB("alignmenu", "Align", "⫶ Align") : "",
+    TB("rot90", "Rotate 90° clockwise (drag the round handle above the element for any angle)", "⟳"),
     TB("lock", locked ? "Unlock" : "Lock", locked ? "🔓" : "🔒"), TB("del", "Delete (Del)", "🗑", 'class="rb-tb danger"')].join("");
 }
 function textToolsHTML() {
@@ -247,7 +258,7 @@ function onPointerDown(ev) {
   const elNode = ev.target.closest(".rb-el");
   if (ST.editing && elNode && elNode.dataset.id === ST.editing) return;   // let the caret work
   const [px, py] = pagePoint(ev);
-  if (handle) return startResize(ev, handle.dataset.h, px, py);
+  if (handle) return handle.dataset.h === "rot" ? startRotate(ev, px, py) : startResize(ev, handle.dataset.h, px, py);
   if (elNode) {
     const id = elNode.dataset.id;
     if (ev.shiftKey || ev.ctrlKey || ev.metaKey) { select([id], true); return; }
@@ -302,11 +313,13 @@ function startResize(ev, h, px, py) {
   const ratio = e.type === "image" && e.props.ratio && e.props.ratio !== "free" ? (() => { const [a, b] = e.props.ratio.split(":").map(Number); return a / b; })() : null;
   const T0 = snapTargets([e.id]), th = 6 / ST.zoom;
   const node = $q(`#rb-stage-host .rb-el[data-id="${e.id}"]`);
+  const rot = rotOf(e), rad = rot * Math.PI / 180, cs = Math.cos(rad), sn0 = Math.sin(rad);
   const mv = e2 => {
     ST.drag = true;
     const [x, y] = pagePoint(e2); let dx = x - px, dy = y - py; const guides = [];
+    if (rot) { const lx = dx * cs + dy * sn0, ly = -dx * sn0 + dy * cs; dx = lx; dy = ly; }   // pointer movement in the element's own axes
     let { x: nx, y: ny, w: nw, h: nh } = o;
-    const sn = (val, cands, vertical) => { if (!ST.snap || e2.altKey) return val; const s = snapAxis(cands, [val], th); if (s) { guides.push({ v: vertical ? 1 : 0, p: s[1] }); return val + s[0]; } return ST.grid ? Math.round(val / ST.grid) * ST.grid : val; };
+    const sn = (val, cands, vertical) => { if (!ST.snap || e2.altKey || rot) return val; const s = snapAxis(cands, [val], th); if (s) { guides.push({ v: vertical ? 1 : 0, p: s[1] }); return val + s[0]; } return ST.grid ? Math.round(val / ST.grid) * ST.grid : val; };
     if (h.includes("e")) nw = sn(o.x + o.w + dx, T0.xs, 1) - o.x;
     if (h.includes("w")) { const l = sn(o.x + dx, T0.xs, 1); nw = o.x + o.w - l; nx = l; }
     if (h.includes("s")) nh = sn(o.y + o.h + dy, T0.ys, 0) - o.y;
@@ -316,11 +329,41 @@ function startResize(ev, h, px, py) {
     else if (keep && (h === "e" || h === "w")) nh = nw / keep; else if (keep) { nw = nh * keep; if (h === "n" || h === "s") { /* width follows */ } }
     if (nw < 8) { if (h.includes("w")) nx -= 8 - nw; nw = 8; }
     if (nh < 6) { if (h.includes("n")) ny -= 6 - nh; nh = 6; }
+    if (rot) {   // keep the opposite edge or corner where it was on the page
+      const ax = h.includes("e") ? -1 : h.includes("w") ? 1 : 0, ay = h.includes("s") ? -1 : h.includes("n") ? 1 : 0;
+      const P = (cx, cy, w, hh) => [cx + (ax * w / 2) * cs - (ay * hh / 2) * sn0, cy + (ax * w / 2) * sn0 + (ay * hh / 2) * cs];
+      const [ox0, oy0] = P(o.x + o.w / 2, o.y + o.h / 2, o.w, o.h), [ox1, oy1] = P(nx + nw / 2, ny + nh / 2, nw, nh);
+      nx += ox0 - ox1; ny += oy0 - oy1;
+    }
     Object.assign(e, { x: Math.round(nx), y: Math.round(ny), w: Math.round(nw), h: Math.round(nh) });
     if (node) { Object.assign(node.style, { left: e.x + "px", top: e.y + "px", width: e.w + "px", height: e.h + "px" }); }
     drawOverlay(guides);
   };
   const up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); ST.drag = false; commit("resize"); renderStage(); renderNavSoon(); renderRight(); };
+  addEventListener("pointermove", mv); addEventListener("pointerup", up);
+}
+
+function rCursor(k, r) {   // resize cursor that follows the element's rotation
+  const base = { n: 0, ne: 45, e: 90, se: 135, s: 180, sw: 225, w: 270, nw: 315 }[k], a = ((base + r) % 180 + 180) % 180;
+  return ["ns-resize", "nesw-resize", "ew-resize", "nwse-resize"][Math.round(a / 45) % 4];
+}
+function startRotate(ev, px, py) {
+  ev.stopPropagation();
+  const e = selEls()[0]; if (!e || e.locked) return;
+  const cx = e.x + e.w / 2, cy = e.y + e.h / 2, node = $q(`#rb-stage-host .rb-el[data-id="${e.id}"]`);
+  const a0 = Math.atan2(py - cy, px - cx) * 180 / Math.PI, r0 = rotOf(e);
+  const mv = e2 => {
+    ST.drag = true; ST.rotating = true;
+    const [x, y] = pagePoint(e2);
+    let r = r0 + Math.atan2(y - cy, x - cx) * 180 / Math.PI - a0;
+    r = ((r % 360) + 360) % 360;
+    if (e2.shiftKey) r = Math.round(r / 15) * 15;
+    else { const near = Math.round(r / 45) * 45; if (Math.abs(r - near) < 3) r = near; else r = Math.round(r); }   // settle on 0, 45, 90… when close
+    e.rot = r % 360;
+    if (node) { node.style.transform = rotOf(e) ? `rotate(${rotOf(e)}deg)` : ""; }
+    drawOverlay();
+  };
+  const up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); ST.drag = false; ST.rotating = false; commit("rotate"); renderStage(); renderNavSoon(); renderRight(); };
   addEventListener("pointermove", mv); addEventListener("pointerup", up);
 }
 

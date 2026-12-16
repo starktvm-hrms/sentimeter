@@ -105,7 +105,7 @@ function textRuns(pageNode) {
   const tw = document.createTreeWalker(pageNode, NodeFilter.SHOW_TEXT, { acceptNode: n => /\S/.test(n.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT });
   const range = document.createRange();
   for (let n = tw.nextNode(); n; n = tw.nextNode()) {
-    const host = n.parentElement; if (!host || host.closest(".rb-spacer,.rb-ov")) continue;
+    const host = n.parentElement; if (!host || host.closest(".rb-spacer,.rb-ov,.rb-el[data-rot]")) continue;   // rotated text stays in the picture only
     const cs = getComputedStyle(host); if (cs.visibility === "hidden" || cs.display === "none" || +cs.opacity === 0) continue;
     const clip = (host.closest(".rb-el") || pageNode).getBoundingClientRect();
     const re = /\S+/g; let m, line = null;
