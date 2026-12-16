@@ -24,6 +24,9 @@ rb_css = (root / "src/rb/rb.css").read_text()
 rbv = hashlib.sha256((rb_js + rb_css).encode()).hexdigest()[:10]
 (root / "public/rb.js").write_text(rb_js)
 (root / "public/rb.css").write_text(rb_css)
+# legal pages: plain static pages (Google, Meta and Pinterest app reviews link to them)
+for f in ("privacy.html", "terms.html", "legal.css"):
+    (root / "public" / f).write_text((root / "src/legal" / f).read_text())
 body = body.replace("__RBV__", rbv)
 # public/version.txt: lets anyone check which code the server has (no secrets in it)
 import datetime, subprocess
