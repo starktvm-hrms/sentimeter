@@ -32,6 +32,13 @@
 - Group reports can be allocated per user (`groups` on the user): that gives read-only access (GET) to the group's brands for the group report (`brand_view`, `/api/sma/brands` → `view_brands`); posting, settings and the brand menu stay limited to the user's own brands (`brand_ok`).
 - Access is enforced on the server (`Handler.gate`, `brand_ok`): every brand route, report, group, publishing and listening response must be checked or filtered for users. Hiding in the page is not enough.
 
+## Pinterest & Reddit
+- Official APIs only, with one workspace app each (Workspace › Platform apps, `sma.APP_FIELDS`); each brand signs in on Brand settings (`fetcher/sma_pinterest.py`, `fetcher/sma_reddit.py`), synced daily.
+- Their data travels in the brand's `/extra` response (`SMA.extra[bid].pinterest|reddit`), so reports, the deck, group report and builder share it (`P2K`, `p2Data`, `mrCollect`, `mrModel`).
+- Publishing: Pinterest image pins to the board chosen in settings; Reddit text or link posts to the post's subreddit or the brand default (no images). Pinterest needs Standard access for real pins.
+- The Reddit app also gives listening an app-only token (`fetch.src_reddit`), with the public JSON search as fallback.
+- Privacy Policy and Terms are static pages in `src/legal/`, copied to `public/` by `build.py`; keep them in line with what the app collects.
+
 ## Competitors
 - Competitors are tracked by monthly follower counts only. Don't collect competitors' posts: switched off on purpose to save the monthly Apify budget.
 

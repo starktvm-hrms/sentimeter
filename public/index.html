@@ -2205,7 +2205,7 @@ async function renderSMA(){
   renderBrand(root,b,r.tab);
   clearTimeout(SMA.poll);SMA.poll=null;if(smaBusy(b))SMA.poll=setTimeout(smaRefresh,2000);
 }
-function smaBusy(b){const e=b.extra||{};return b.linkedin.syncing||b.meta.syncing||b.youtube.syncing||Object.values(e.apify||{}).some(s=>s.syncing)||(e.competitors||{}).syncing;}
+function smaBusy(b){const e=b.extra||{};return b.linkedin.syncing||b.meta.syncing||b.youtube.syncing||(b.pinterest||{}).syncing||(b.reddit||{}).syncing||Object.values(e.apify||{}).some(s=>s.syncing)||(e.competitors||{}).syncing;}
 async function smaLoadYT(b){try{SMA.yt[b.id]=(await smaApi(`/brands/${b.id}/youtube?channel=${encodeURIComponent(b.youtube.channel_id||"")}`)).data||{};SMA.ytFor[b.id]=(b.youtube.channel_id||"")+"|"+(b.youtube.last_sync||"");}catch(e){SMA.yt[b.id]=SMA.yt[b.id]||{};}}
 function ytChannelPicker(b,label){const chs=b.youtube.channels||[];if(chs.length<2)return "";
   return `<div class="toolbar no-print"><span class="eyebrow">${label||"Channel"}</span><div class="chips" role="group" aria-label="YouTube channel">${chs.map(c=>`<button class="chip" type="button" data-yt-select="${esc(c.id)}" aria-pressed="${c.id===b.youtube.channel_id}">${esc(c.title||c.id)}${c.connected?"":" (reconnect)"}</button>`).join("")}</div></div>`;}
@@ -2266,7 +2266,11 @@ const APPS_INFO={
   meta:{name:"Facebook & Instagram (Meta)",badge:`<span class="src" style="background:var(--c1)">f</span><span class="src" style="background:var(--c5)">IG</span>`,idl:"App ID",secl:"App Secret",
     steps:`Create one <b>Business</b> app at <a href="https://developers.facebook.com/apps" target="_blank" rel="noopener noreferrer">developers.facebook.com/apps</a> with <b>Facebook Login for Business</b>, and add the redirect URL below as a Valid OAuth Redirect URI. App ID and Secret are under App settings > Basic. In development mode, people who connect Pages need a role on the app.`},
   youtube:{name:"YouTube (Google)",badge:`<span class="src" style="background:var(--neg)">YT</span>`,idl:"Client ID",secl:"Client Secret",
-    steps:`In one <a href="https://console.cloud.google.com/" target="_blank" rel="noopener noreferrer">Google Cloud</a> project, enable the <b>YouTube Data API v3</b> and <b>YouTube Analytics API</b>, set up the OAuth consent screen, and create an OAuth client of type <b>Web application</b> with the redirect URI below. While the app is in Testing, add each channel's Google account as a test user (connections then last 7 days); publish the app for lasting connections.`}};
+    steps:`In one <a href="https://console.cloud.google.com/" target="_blank" rel="noopener noreferrer">Google Cloud</a> project, enable the <b>YouTube Data API v3</b> and <b>YouTube Analytics API</b>, set up the OAuth consent screen, and create an OAuth client of type <b>Web application</b> with the redirect URI below. While the app is in Testing, add each channel's Google account as a test user (connections then last 7 days); publish the app for lasting connections.`},
+  pinterest:{name:"Pinterest",badge:`<span class="src" style="background:#e60023">P</span>`,idl:"App ID",secl:"App secret key",
+    steps:`At <a href="https://developers.pinterest.com/apps/" target="_blank" rel="noopener noreferrer">developers.pinterest.com/apps</a>, connect the agency's Pinterest business account, click <b>Connect app</b>, and add the redirect URL below under Redirect URIs. Pinterest gives new apps <b>Trial access</b> (analytics and test pins only); request <b>Standard access</b> for real pins. It asks for this site's privacy policy: <span class="code">${esc(location.origin)}/privacy.html</span>.`},
+  reddit:{name:"Reddit",badge:`<span class="src" style="background:#ff4500">r/</span>`,idl:"Client ID",secl:"Secret",
+    steps:`Signed in to Reddit, open <a href="https://www.reddit.com/prefs/apps" target="_blank" rel="noopener noreferrer">reddit.com/prefs/apps</a>, click <b>create another app</b>, choose <b>web app</b> and paste the redirect URL below as the redirect uri. The Client ID is the code under the app's name. Besides brand accounts, this app also makes Reddit listening (mentions) more reliable. Reddit's <a href="https://support.reddithelp.com/hc/en-us/articles/42728983564564-Responsible-Builder-Policy" target="_blank" rel="noopener noreferrer">Responsible Builder Policy</a> may require registering the app first.`}};
 function appsCardHTML(){const A=SMA.apps;if(!A)return `<div class="card"><div class="card-body"><p class="hint" style="margin:0">Loading…</p></div></div>`;
   return `<div class="card"><div class="card-body"><p class="hint" style="margin:0 0 4px">One app per platform serves every brand, now and in future. Each brand then connects its own page or channel in its Brand settings. Secrets stay on the server and are never shown again.</p>
     <div class="apps-grid">${Object.entries(APPS_INFO).map(([k,I])=>{const a=A[k]||{};const ok=a.id&&a.has_secret;return `<div class="app-box">
@@ -2544,7 +2548,7 @@ function adsBind(b){
 function brandHead(b,tab){
   const T=[["platform","Platform"],["report","Report"],["ads","Paid ads"],["monthly","Report deck"],["source","Source"],["settings","Settings"]];
   return `<div class="crumbs no-print"><a href="#sma">Brands</a><span>/</span><span>${esc(b.name)}</span></div>
-  <div class="page-head"><div><h1>${esc(b.name)}</h1><p class="sub">${[b.linkedin.org_name?"LinkedIn: "+esc(b.linkedin.org_name):"",b.meta.page_connected?"Facebook: "+esc(b.meta.page_name||""):"",b.meta.page_connected&&b.meta.ig_username?"Instagram: @"+esc(b.meta.ig_username):"",b.youtube.channel_id&&b.youtube.connected?"YouTube: "+esc(b.youtube.channel_title||""):""].filter(Boolean).join(" · ")||(APK.some(k=>apOn(b,k))?"Public data via Apify: "+APK.filter(k=>apOn(b,k)).map(k=>MRP[k].n).join(", "):"No platform connected yet")}${smaBusy(b)?" · syncing…":""}</p></div><span id="sma-msg" class="hint" role="status"></span></div>
+  <div class="page-head"><div><h1>${esc(b.name)}</h1><p class="sub">${[b.linkedin.org_name?"LinkedIn: "+esc(b.linkedin.org_name):"",b.meta.page_connected?"Facebook: "+esc(b.meta.page_name||""):"",b.meta.page_connected&&b.meta.ig_username?"Instagram: @"+esc(b.meta.ig_username):"",b.youtube.channel_id&&b.youtube.connected?"YouTube: "+esc(b.youtube.channel_title||""):"",(b.pinterest||{}).connected?"Pinterest: "+esc(b.pinterest.username||""):"",(b.reddit||{}).connected?"Reddit: u/"+esc(b.reddit.username||""):""].filter(Boolean).join(" · ")||(APK.some(k=>apOn(b,k))?"Public data via Apify: "+APK.filter(k=>apOn(b,k)).map(k=>MRP[k].n).join(", "):"No platform connected yet")}${smaBusy(b)?" · syncing…":""}</p></div><span id="sma-msg" class="hint" role="status"></span></div>
   <nav class="sma-tabs" aria-label="Brand sections">${T.map(([k,n])=>`<a href="#sma-${b.id}-${k}" aria-current="${k===tab?"page":"false"}">${n}</a>`).join("")}</nav>`;
 }
 function renderBrand(root,b,tab){
@@ -2584,6 +2588,7 @@ function smaPlatform(b){
     ${metaCard("f","Facebook","var(--c1)",mt.page_connected,ms.facebook,esc(mt.page_name||""))}
     ${metaCard("IG","Instagram","var(--c5)",mt.page_connected&&!!mt.ig_id,ms.instagram,"@"+esc(mt.ig_username||""))}
     ${ytCard}
+    ${P2K.map(k=>p2Card(b,k)).join("")}
     ${["x","tiktok"].map(k=>{const e=b.extra||{},on=((e.config||{}).apify||{})[k],s=(e.apify||{})[k]||{};return `<div class="plat-card${on?"":" off"}"><div class="plat-head"><span class="src" style="background:${MRP[k].c}">${MRPX[k]}</span><b>${k==="x"?"X (Twitter)":"TikTok"}</b><span class="pill ${on&&s.last_sync&&!s.last_error?"pos":"neu"}" style="margin-left:auto">${on?"Apify":"Not set up"}</span></div>
       ${on&&s.posts?`<div class="hint">Public data via Apify</div><div class="mini-kpis"><div><span class="hint">Followers</span><b>${s.followers!=null?compact(s.followers):"–"}</b></div><div><span class="hint">Posts saved</span><b>${fmtInt(s.posts)}</b></div><div><span class="hint">Last run</span><b style="font-size:15px">${relAgo(s.last_sync)}</b></div></div><a class="btn primary" href="#sma-${b.id}-monthly">Open report deck</a>`
         :`<p class="hint" style="margin:0">${on?(s.syncing?"First collection running…":"Waiting for the first collection."):"Collect public posts and followers with Apify (no official API needed)."}</p><a class="btn${on?"":" primary"}" href="#sma-${b.id}-settings">${on?"Settings":"Set up in Settings"}</a>`}
@@ -2591,7 +2596,7 @@ function smaPlatform(b){
   </div>`;
 }
 /* ---------- Monthly report (standard Stark template) ---------- */
-const MRP={linkedin:{n:"LinkedIn",a:"in",c:"#0a66c2"},facebook:{n:"Facebook",a:"f",c:"#1877f2"},instagram:{n:"Instagram",a:"IG",c:"#d62976"},youtube:{n:"YouTube",a:"YT",c:"#e60000"},x:{n:"X",a:"X",c:"#111111"},tiktok:{n:"TikTok",a:"TT",c:"#010101"}};
+const MRP={linkedin:{n:"LinkedIn",a:"in",c:"#0a66c2"},facebook:{n:"Facebook",a:"f",c:"#1877f2"},instagram:{n:"Instagram",a:"IG",c:"#d62976"},youtube:{n:"YouTube",a:"YT",c:"#e60000"},x:{n:"X",a:"X",c:"#111111"},tiktok:{n:"TikTok",a:"TT",c:"#010101"},pinterest:{n:"Pinterest",a:"P",c:"#e60023"},reddit:{n:"Reddit",a:"r/",c:"#ff4500"}};
 const APK=["facebook","instagram","x","linkedin","youtube","tiktok"];
 const apData=(b,k)=>((SMA.extra[b.id]||{}).apify||{})[k]||(k==="x"?(SMA.extra[b.id]||{}).x:null)||{};
 function mrOfficial(b,k){const md=SMA.meta[b.id]||{},ld=SMA.data[b.id]||{};
@@ -2603,7 +2608,7 @@ const logoUrl=b=>`api/sma/brands/${b.id}/logo?v=${encodeURIComponent(b.logo||"")
 const thumbUrl=(bid,n)=>`api/sma/brands/${bid}/thumb/${encodeURIComponent(n)}`;
 const mrChip=k=>`<span class="mr-chip" style="background:${MRP[k].c}">${MRP[k].a}</span>`;
 function ytAllKey(b){return (b.youtube.channels||[]).filter(c=>c.connected||c.last_sync).map(c=>c.id+":"+(c.last_sync||"")).join("|");}
-const extraKey=b=>{const e=b.extra||{};return [...Object.values(e.apify||{}).map(s=>s.last_sync),(e.competitors||{}).last_sync].join("|");};
+const extraKey=b=>{const e=b.extra||{};return [...Object.values(e.apify||{}).map(s=>s.last_sync),(e.competitors||{}).last_sync,(b.pinterest||{}).last_sync,(b.reddit||{}).last_sync].join("|");};
 async function smaLoadExtra(b){try{SMA.extra[b.id]=(await smaApi(`/brands/${b.id}/extra`)).data||{};SMA.extraFor[b.id]=extraKey(b);}catch(e){SMA.extra[b.id]=SMA.extra[b.id]||{};}}
 async function smaLoadYTAll(b){const out={};
   await Promise.all((b.youtube.channels||[]).filter(c=>c.connected||c.last_sync).map(async c=>{try{out[c.id]=(await smaApi(`/brands/${b.id}/youtube?channel=${encodeURIComponent(c.id)}`)).data||{};}catch(e){}}));
@@ -2617,7 +2622,7 @@ function mrSim(a,b){if(a.length<3||b.length<3)return 0;const pre=Math.min(a.leng
   const A=new Set(a),B=new Set(b);let i=0;A.forEach(w=>{if(B.has(w))i++;});const jac=i/(A.size+B.size-i),mn=Math.min(A.size,B.size);return Math.max(jac,mn>=5?.85*i/mn:0);}
 function mrGroup(posts){const groups=[];
   [...posts].sort((x,y)=>x.published<y.published?-1:1).forEach(p=>{let best=null,bs=.55;const t=+new Date(p.published);
-    for(const g of groups){if(g.posts.some(q=>q.key===p.key))continue;const fam=q=>q.plat==="youtube"||q.plat==="x"||q.plat==="tiktok"?q.plat:"social";if(fam(p)!==fam(g.posts[0]))continue;if(Math.abs(g.t-t)>3*864e5)continue;const s=Math.max(...g.posts.map(q=>mrSim(p.toks,q.toks)));if(s>=bs){bs=s;best=g;}}
+    for(const g of groups){if(g.posts.some(q=>q.key===p.key))continue;const fam=q=>["youtube","x","tiktok","pinterest","reddit"].includes(q.plat)?q.plat:"social";if(fam(p)!==fam(g.posts[0]))continue;if(Math.abs(g.t-t)>3*864e5)continue;const s=Math.max(...g.posts.map(q=>mrSim(p.toks,q.toks)));if(s>=bs){bs=s;best=g;}}
     if(best)best.posts.push(p);else groups.push({t,posts:[p]});});
   const ord=["instagram","facebook","linkedin","youtube"];
   groups.forEach(g=>{g.posts.sort((x,y)=>ord.indexOf(x.plat)-ord.indexOf(y.plat));g.published=g.posts.map(p=>p.published).sort()[0];
@@ -2650,6 +2655,8 @@ function mrCollect(b,P){const only=P.only&&P.only.length?new Set(P.only):null;
     add("youtube",yd.channel.title||cid,yd.channel.subscribers??null,g==null?null:g-(l||0),yd.uploads,x=>({text:x.description||x.title,title:x.title,match:x.description||"",reach:n(x.total_views),eng:sum([x.total_likes,x.total_comments])}));});
   APK.filter(k=>apUse(b,k)).forEach(k=>{const d=apData(b,k);
     add(k,(d.profile||{}).name||"@"+((d.profile||{}).handle||""),(d.profile||{}).followers??null,null,d.posts,x=>({text:x.text||x.title,title:k==="youtube"?x.title:"",match:k==="youtube"?(x.text||""):undefined,reach:n(x.views),eng:apEng(x)}));});
+  P2K.forEach(k=>{const d=p2Data(b,k);if(!d.profile)return;
+    add(k,k==="reddit"?"u/"+(d.profile.username||""):(d.profile.name||d.profile.username||"Pinterest"),d.profile.followers??null,null,p2Posts(b,k),x=>({text:x.text||x.title,title:x.title||"",match:x.text||x.title||"",reach:k==="pinterest"?n(x.impressions):null,eng:p2Eng(k,x)}));});
   const groups=mrGroup(posts);
   return {days,accts,posts,groups,plats:[...new Set(accts.map(a=>a.plat))]};}
 /* ----- Monthly report: data model shared by the on-screen deck, the PDF and the PowerPoint ----- */
@@ -2702,6 +2709,22 @@ function mrModel(b,Pin,opt){
       charts:[hasV?{title:"Post views by day posted",kind:"line",series:[{name:"Views",color:SLC.line1,values:per(p=>p.views||0)}]}:{title:"Posts per day",kind:"bar",series:[{name:"Posts",color:SLC.bar,values:per(()=>1)}]},
         {title:"Engagements by day posted",kind:"bar",series:[{name:"Engagements",color:SLC.bar,values:per(apEng)}]},
         {title:hasV?"Posts per day":"Comments by day posted",kind:"bar",wide:true,note:"Public posts collected with Apify",series:[hasV?{name:"Posts",color:SLC.bar,values:per(()=>1)}:{name:"Comments",color:SLC.bar,values:per(p=>p.comments||0)}]}],days});});
+  P2K.forEach(k=>{const xd=p2Data(b,k);if(!xd.profile)return;const d=xd.daily||{};
+    const hist=xd.followers_hist||{},hk=Object.keys(hist).sort();const f0=hk.filter(q=>q<=days[0]).pop()||hk.find(q=>q>=days[0]&&q<=days[days.length-1]);const f1=hk.filter(q=>q<=days[days.length-1]).pop();
+    const fol=f1?hist[f1]:xd.profile.followers??null,gained=f0&&f1&&f0!==f1?hist[f1]-hist[f0]:null;
+    if(k==="pinterest"){const impr=S(d,"impressions"),eng=S(d,"engagement"),saves=S(d,"saves"),oc=S(d,"outbound_clicks");
+      plats.push({key:k,name:"Pinterest",reach:null,impr,eng,followers:fol,gained,
+        tiles:[["Impressions",impr,chg(impr,S(d,"impressions",prevDays))],["Saves",saves,chg(saves,S(d,"saves",prevDays))],["Outbound clicks",oc,chg(oc,S(d,"outbound_clicks",prevDays))]],
+        charts:[{title:"Impressions per day",kind:"line",series:[{name:"Impressions",color:SLC.line1,values:A(d,["impressions"])}]},
+          {title:"Saves and clicks per day",kind:"bar",series:[{name:"Saves and clicks",color:SLC.bar,values:A(d,["saves","pin_clicks","outbound_clicks"])}]},
+          {title:"Outbound clicks per day",kind:"bar",wide:true,note:"Clicks from pins to the brand's website",series:[{name:"Outbound clicks",color:SLC.bar,values:A(d,["outbound_clicks"])}]}],days:CD});}
+    else{const per=f=>days.map(q=>+((d[q]||{})[f])||0),tot=(f,ds)=>(ds||days).reduce((a,q)=>a+(+((d[q]||{})[f])||0),0);
+      const up=tot("upvotes"),cm=tot("comments"),np=tot("posts");
+      plats.push({key:k,name:"Reddit",reach:null,impr:null,eng:up+cm,followers:fol,gained,
+        tiles:[["Posts",np,chg(np,tot("posts",prevDays))],["Upvotes",up,chg(up,tot("upvotes",prevDays))],["Comments",cm,chg(cm,tot("comments",prevDays))]],
+        charts:[{title:"Upvotes by day posted",kind:"bar",series:[{name:"Upvotes",color:SLC.bar,values:per("upvotes")}]},
+          {title:"Comments by day posted",kind:"bar",series:[{name:"Comments",color:SLC.bar,values:per("comments")}]},
+          {title:"Posts per day",kind:"bar",wide:true,note:"Reddit doesn't share views or reach for posts",series:[{name:"Posts",color:SLC.bar,values:per("posts")}]}],days});}});
   if(b.linkedin.connected&&b.linkedin.org_urn||ld.daily){const d=ld.daily||{};
     const impr=S(d,"impressions"),reach=S(d,"unique_impressions"),eng=SM(d,["clicks","reactions","comments","shares"]),gained=SM(d,["followers_organic","followers_paid"]);
     plats.push({key:"linkedin",name:"LinkedIn",reach,impr,eng,clicks:S(d,"clicks"),followers:ld.followers_total??null,gained,
@@ -2716,8 +2739,8 @@ function mrModel(b,Pin,opt){
   const cards=[["Reach",tot("reach"),SLC.gr],["Impressions",tot("impr"),SLC.bl],["Engagements",tot("eng"),SLC.or],["Video views",tot("videoViews"),SLC.gr],
     ["Link clicks",tot("clicks"),SLC.gr,"LinkedIn only"],["Followers gained",tot("gained"),SLC.bl],["Posts published",R.posts.length,SLC.or],["Avg. engagement rate",rates.length?rates.reduce((a,x)=>a+x,0)/rates.length:null,SLC.gr,null,true]];
   const srt=list=>{const g=[...list];if(SMA.mrSort==="reach")g.sort((x,y)=>y.reach-x.reach);else if(SMA.mrSort==="eng")g.sort((x,y)=>y.eng-x.eng);else g.sort((x,y)=>x.published<y.published?-1:1);return SMA.mrLimit?g.slice(0,SMA.mrLimit):g;};
-  const isYT=g=>g.posts[0].plat==="youtube",isX=g=>g.posts[0].plat==="x",isTT=g=>g.posts[0].plat==="tiktok",isLI=g=>g.posts.every(p=>p.plat==="linkedin");
-  const social=R.groups.filter(g=>!isYT(g)&&!isX(g)&&!isTT(g)&&!isLI(g)),yts=R.groups.filter(isYT),xs=R.groups.filter(isX),tts=R.groups.filter(isTT),lis=R.groups.filter(isLI);
+  const isYT=g=>g.posts[0].plat==="youtube",isX=g=>g.posts[0].plat==="x",isTT=g=>g.posts[0].plat==="tiktok",isLI=g=>g.posts.every(p=>p.plat==="linkedin"),isP2=g=>P2K.includes(g.posts[0].plat);
+  const social=R.groups.filter(g=>!isYT(g)&&!isX(g)&&!isTT(g)&&!isLI(g)&&!isP2(g)),yts=R.groups.filter(isYT),xs=R.groups.filter(isX),tts=R.groups.filter(isTT),lis=R.groups.filter(isLI);
   const rc=(b.extra||{}).config||{sections:{},handles:{}};
   const rankOf=list=>{const r=[...list].sort((x,y)=>y.eng-x.eng);return g=>list.length>3?r.indexOf(g)+1:0;};
   const slides=[{type:"cover"}];
@@ -2740,6 +2763,7 @@ function mrModel(b,Pin,opt){
   if(plats.some(p=>p.key==="linkedin"))postSlides("Post-wise performance - LinkedIn",lis,"li");
   plats.filter(p=>p.key==="tiktok").forEach(p=>slides.push({type:"plat",p}));
   if(plats.some(p=>p.key==="tiktok"))postSlides("Post-wise performance - TikTok",tts,"x");
+  P2K.forEach(k=>{plats.filter(p=>p.key===k).forEach(p=>slides.push({type:"plat",p}));if(plats.some(p=>p.key===k))postSlides("Post-wise performance - "+MRP[k].n,R.groups.filter(g=>g.posts[0].plat===k),k==="pinterest"?"x":"social");});
   let L=null,Cm=null;
   slides.push(...mrAllSlides(b,{R},SMA.grpAll||"cards"));   // every post of the period (cards or table), after the platform pages
   slides.push(...paidSlides(b,P));   // paid performance from the brand's Meta ad accounts (loaded before the deck is drawn)
@@ -2853,7 +2877,7 @@ function mrCompetitors(b,P){
 /* ----- Extra slide HTML ----- */
 const MPLAT={Facebook:["f","#1877f2"],Instagram:["IG","#d62976"],X:["X","#111111"],LinkedIn:["in","#0a66c2"],YouTube:["YT","#e60000"],TikTok:["TT","#111111"],Snapchat:["SC","#e5c600"],Reddit:["R","#ff4500"],Bluesky:["B","#0085ff"],News:["N","#475569"],Blogs:["W","#475569"],Web:["W","#475569"]};
 const CPLN={fb:"Facebook",ig:"Instagram",x:"X",li:"LinkedIn",yt:"YouTube"};
-const MRPX={facebook:"f",instagram:"IG",x:"X",linkedin:"in",youtube:"YT",tiktok:"TT"};
+const MRPX={facebook:"f",instagram:"IG",x:"X",linkedin:"in",youtube:"YT",tiktok:"TT",pinterest:"P",reddit:"r/"};
 function slMention(c,kind){const m=c.m;const lab=labelOf(m);
   return `<div class="sl-pc"><div class="sl-im"><div class="ph"><span class="sl-chip" style="background:${MPLAT[m.platform]?MPLAT[m.platform][1]:"#64748b"};font-size:1cqw;min-width:2.4cqw;height:2.4cqw">${esc(MPLAT[m.platform]?MPLAT[m.platform][0]:m.platform.slice(0,1).toUpperCase())}</span></div>${c.yt?`<img src="https://i.ytimg.com/vi/${esc(c.yt)}/hqdefault.jpg" alt="" referrerpolicy="no-referrer">`:""}</div>
     <div class="sl-pb"><div class="sl-pd"><span><b style="color:var(--ink)">${esc(m.author)}</b> · ${esc(m.platform)}</span><span>${new Date(m.date).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})}</span></div>
@@ -3554,14 +3578,14 @@ function pageProfile(b, net) {
 }
 /* followers at the end of a day (YYYY-MM-DD) for one network: a stored daily snapshot near that day, else today's count
    less the daily net follows since then (when the daily data covers the gap), else null */
-const FOLLOW_NETS = [["facebook", "Facebook"], ["instagram", "Instagram"], ["youtube", "YouTube"], ["x", "X"], ["linkedin", "LinkedIn"], ["tiktok", "TikTok"]];
+const FOLLOW_NETS = [["facebook", "Facebook"], ["instagram", "Instagram"], ["youtube", "YouTube"], ["x", "X"], ["linkedin", "LinkedIn"], ["tiktok", "TikTok"], ["pinterest", "Pinterest"], ["reddit", "Reddit"]];
 function followerSources(b, net) {
   const md = SMA.meta[b.id] || {}, today = localDay(new Date());
   if (net === "facebook") return [{ now: (md.page || {}).followers, hist: md.fb_followers_hist, daily: md.fb_daily, net: x => x.follows == null && x.unfollows == null ? null : (+x.follows || 0) - (+x.unfollows || 0), today }];
   if (net === "instagram") return [{ now: (md.ig || {}).followers, hist: md.ig_followers_hist, daily: md.ig_daily, net: x => x.followers_gained == null ? null : +x.followers_gained, today }];
   if (net === "youtube") { const chs = Object.values(SMA.ytAll[b.id] || {}).filter(y => y.channel);
     if (chs.length) return chs.map(y => ({ now: y.channel.subscribers, hist: y.followers_hist, daily: y.daily, net: x => x.subs_gained == null && x.subs_lost == null ? null : (+x.subs_gained || 0) - (+x.subs_lost || 0), today })); }
-  const d = apData(b, net) || {};
+  const d = P2K.includes(net) ? p2Data(b, net) : apData(b, net) || {};
   return [{ now: (d.profile || {}).followers, hist: d.followers_hist, daily: null, net: null, today }];
 }
 function followersAt(b, net, day) {
@@ -3887,11 +3911,11 @@ function smaReportX(b){
     <p class="hint">Public data collected with Apify once a day (last collection ${d.last_sync?esc(relAgo(d.last_sync)):"–"}). Posts count on the day they were published, with their views and engagements as of the last collection; reposts by the account aren't included. X doesn't publish reach or impressions for other people's accounts, so the engagement rate is engagements ÷ views.</p>`;
 }
 function smaReport(b){
-  const opts=[["linkedin","LinkedIn",b.linkedin.connected&&b.linkedin.org_urn],["facebook","Facebook",b.meta.page_connected],["instagram","Instagram",b.meta.page_connected&&!!b.meta.ig_id],["youtube","YouTube",b.youtube.connected&&!!b.youtube.channel_id],["x","X",apOn(b,"x")||!!((((SMA.extra[b.id]||{}).x||{}).posts||[]).length)]];
+  const opts=[["linkedin","LinkedIn",b.linkedin.connected&&b.linkedin.org_urn],["facebook","Facebook",b.meta.page_connected],["instagram","Instagram",b.meta.page_connected&&!!b.meta.ig_id],["youtube","YouTube",b.youtube.connected&&!!b.youtube.channel_id],["x","X",apOn(b,"x")||!!((((SMA.extra[b.id]||{}).x||{}).posts||[]).length)],["pinterest","Pinterest",p2Has(b,"pinterest")],["reddit","Reddit",p2Has(b,"reddit")]];
   if(!SMA.plat||!opts.find(o=>o[0]===SMA.plat&&o[2]))SMA.plat=(opts.find(o=>o[2])||opts[0])[0];
-  const sw=`<div class="tabs no-print" role="tablist" style="border:1px solid var(--line);border-radius:12px;overflow:hidden;max-width:680px">${opts.map(([k,n,ok])=>`<button role="tab" type="button" data-plat="${k}" aria-selected="${k===SMA.plat}" ${ok?"":`title="Not connected" style="opacity:.5"`}>${n}</button>`).join("")}</div>`;
+  const sw=`<div class="tabs no-print" role="tablist" style="border:1px solid var(--line);border-radius:12px;overflow:hidden;max-width:860px;overflow-x:auto">${opts.map(([k,n,ok])=>`<button role="tab" type="button" data-plat="${k}" aria-selected="${k===SMA.plat}" ${ok?"":`title="Not connected" style="opacity:.5"`}>${n}</button>`).join("")}</div>`;
   if((SMA.plat==="facebook"||SMA.plat==="instagram")&&audNeeds(b)&&!AUD_TRIED[b.id])audEnsure(b).then(ch=>{if(ch&&SMA.plat&&current()==="sma")renderSMA();});
-  const body=SMA.plat==="linkedin"?smaReportLI(b):SMA.plat==="youtube"?ytChannelPicker(b,"Channel")+smaReportYT(b):SMA.plat==="x"?smaReportX(b):smaReportMeta(b,SMA.plat);
+  const body=SMA.plat==="linkedin"?smaReportLI(b):SMA.plat==="youtube"?ytChannelPicker(b,"Channel")+smaReportYT(b):SMA.plat==="x"?smaReportX(b):P2K.includes(SMA.plat)?smaReportP2(b,SMA.plat):smaReportMeta(b,SMA.plat);
   return bfCardHTML(true)+sw+body;
 }
 const RANGE_PRESETS=[["today","Today"],["yesterday","Yesterday"],[7,"Last 7 days"],[30,"Last 30 days"],["this_month","This month"],["last_month","Last month"],[90,"Last 90 days"],[365,"Last 365 days"]];
@@ -4152,6 +4176,8 @@ function smaSettings(b){
     </div></div>
     ${smaSettingsMeta(b)}
     ${smaSettingsYT(b)}
+    ${smaSettingsP2(b,"pinterest")}
+    ${smaSettingsP2(b,"reddit")}
     ${smaSettingsApify(b)}
     ${smaSettingsReport(b)}
     ${smaSettingsX(b)}`;
@@ -4290,6 +4316,97 @@ function smaSettingsYT(b){
       <a class="btn primary" href="api/sma/youtube/start?brand=${b.id}" ${configured?"":`aria-disabled="true" style="pointer-events:none;opacity:.5"`}>${(yt.channels||[]).length?"Add another channel":"Connect YouTube"}</a></div>
   </div></div>`;
 }
+/* ---------- Pinterest & Reddit: official APIs, each brand signs in with the workspace app (Platform apps) ---------- */
+const P2K=["pinterest","reddit"];
+const p2Data=(b,k)=>((SMA.extra[b.id]||{})[k])||{};
+const p2Posts=(b,k)=>k==="pinterest"?(p2Data(b,k).pins||[]):(p2Data(b,k).posts||[]);
+const p2Eng=(k,p)=>k==="pinterest"?(+p.saves||0)+(+p.pin_clicks||0)+(+p.outbound_clicks||0):Math.max(0,+p.score||0)+(+p.comments||0);
+const p2Has=(b,k)=>!!((b[k]||{}).connected||p2Data(b,k).profile);
+const p2Badge=k=>`<span class="src" style="background:${MRP[k].c}">${MRP[k].a}</span>`;
+function p2Card(b,k){const c=b[k]||{},s=b[k+"_summary"]||null,ok=c.connected;
+  const kp=k==="pinterest"?(s?[["Followers",s.followers!=null?compact(s.followers):"–"],["Impressions",compact(s.impressions||0)],["Saves",compact(s.saves||0)]]:null)
+    :(s?[["Followers",s.followers!=null?compact(s.followers):"–"],["Karma",s.karma!=null?compact(s.karma):"–"],["Posts saved",fmtInt(s.posts||0)]]:null);
+  return `<div class="plat-card${ok||s?"":" off"}"><div class="plat-head">${p2Badge(k)}<b>${MRP[k].n}</b><span class="pill ${ok?"pos":"neu"}" style="margin-left:auto">${ok?"Connected":"Not connected"}</span></div>
+    ${kp?`<div class="hint">${esc(k==="pinterest"?(c.name||c.username||""):"u/"+(c.username||""))}${k==="pinterest"?" · last 30 days":""}</div><div class="mini-kpis">${kp.map(([l,v])=>`<div><span class="hint">${l}</span><b>${v}</b></div>`).join("")}</div>
+      <div class="toolbar"><a class="btn primary" href="#sma-${b.id}-report" data-open-plat="${k}">Open report</a>${ok?`<button class="btn" type="button" data-sync-p2="${k}" ${c.syncing?"disabled":""}>${c.syncing?"Syncing…":"Sync now"}</button>`:""}</div>`
+    :ok?`<p class="hint" style="margin:0">${c.syncing?"First sync running…":"No data yet. Click Sync now."}</p><div class="toolbar"><button class="btn" type="button" data-sync-p2="${k}" ${c.syncing?"disabled":""}>Sync now</button></div>`
+    :`<p class="hint" style="margin:0">${k==="pinterest"?"Connect the brand's Pinterest business account to report impressions, saves, clicks, followers and top pins, and to post pins.":"Connect the brand's Reddit account to report its posts, upvotes, comments and karma, and to post to subreddits."}</p><a class="btn primary" href="#sma-${b.id}-settings">Set up in Settings</a>`}
+    ${c.last_error?`<p class="neg-c" style="margin:0;font-size:13px">${esc(c.last_error)}</p>`:""}</div>`;}
+function smaSettingsP2(b,k){const c=b[k]||{},configured=c.client_id&&c.has_client_secret,ok=c.connected,N=MRP[k].n;
+  const steps=k==="pinterest"?`<li>The brand's Pinterest needs to be a <b>business account</b> (free; Pinterest › Settings › Account management) for analytics.</li>
+      <li>Click <b>Connect Pinterest</b>, sign in as the brand's Pinterest account and allow access.</li>
+      <li>Choose the board new pins go to. Until Pinterest gives the workspace app <b>Standard access</b>, it accepts only test pins.</li>`
+    :`<li>Click <b>Connect Reddit</b>, sign in as the brand's Reddit account and click <b>Allow</b>.</li>
+      <li>Set the subreddit posts go to by default (each post can name its own). Subreddits have their own rules for new accounts, links and flair, and may remove or block posts.</li>`;
+  const pick=k==="pinterest"?(ok?`<div class="form"><label class="f" for="p2-board">Board for new pins</label><div class="toolbar">${(c.boards||[]).length?`<select class="select" id="p2-board"><option value="">Choose a board</option>${c.boards.map(x=>`<option value="${esc(x.id)}" ${x.id===c.board_id?"selected":""}>${esc(x.name)}</option>`).join("")}</select><button class="btn" type="button" data-p2-save="pinterest">Save</button>`:`<span class="hint">No boards found yet. Sync, or create a board in Pinterest.</span>`}</div></div>`:"")
+    :(ok?`<div class="form"><label class="f" for="p2-sr">Default subreddit</label><div class="toolbar"><span class="hint">r/</span><input type="text" id="p2-sr" value="${esc(c.subreddit||"")}" placeholder="e.g. u_${esc(c.username||"brand")} or kerala" style="max-width:240px" spellcheck="false"><button class="btn" type="button" data-p2-save="reddit">Save</button></div></div>`:"");
+  return `<div class="card"><div class="card-head"><h2>${p2Badge(k).replace('class="src"','class="src" style="margin-right:8px;background:'+MRP[k].c+'"')}${N} API integration</h2><span class="pill ${ok?"pos":configured?"neu":"neg"}">${ok?"Connected":configured?"Ready to connect":"Not set up"}</span></div><div class="card-body">
+    ${appLine(k,c.client_id,c.has_client_secret,c.app_mismatch,"Reconnect "+N)}
+    <ol class="steps">${steps}</ol>
+    ${c.last_error?`<p class="neg-c" style="margin:0">${esc(c.last_error)}</p>`:""}
+    ${pick}
+    <div class="form-actions"><span class="hint">${ok?`${k==="reddit"?"u/":""}${esc(c.username||"")} · connected by ${esc(c.connected_by||"")}${c.last_sync?" · synced "+relAgo(c.last_sync):""}`:""}</span><span class="spacer"></span>
+      ${ok?`<button class="btn" type="button" data-sync-p2="${k}" ${c.syncing?"disabled":""}>${c.syncing?"Syncing…":"Sync now"}</button><button class="btn danger" type="button" data-p2-disc="${k}">Disconnect</button>`:""}
+      <a class="btn primary" href="api/sma/${k}/start?brand=${b.id}" ${configured?"":`aria-disabled="true" style="pointer-events:none;opacity:.5"`}>${ok?"Reconnect "+N:"Connect "+N}</a></div>
+  </div></div>`;}
+function bindP2(b){
+  document.querySelectorAll("#sma-root [data-sync-p2]").forEach(btn=>btn.onclick=async()=>{
+    try{await smaApi(`/brands/${b.id}/${btn.dataset.syncP2}/sync`,{method:"POST",body:"{}"});smaMsg("Sync started.");setTimeout(smaRefresh,1500);}catch(e){smaMsg(e.message,true);}});
+  document.querySelectorAll("#sma-root [data-p2-disc]").forEach(btn=>btn.onclick=async()=>{const k=btn.dataset.p2Disc;
+    if(SMA.arm!=="p2d:"+k){SMA.arm="p2d:"+k;btn.textContent="Click again to disconnect";return;}SMA.arm=null;
+    try{await smaApi(`/brands/${b.id}/${k}/disconnect`,{method:"POST",body:"{}"});await smaRefresh();smaMsg(MRP[k].n+" disconnected. Its sign-in tokens are deleted; reports keep the data already collected.");}catch(e){smaMsg(e.message,true);}});
+  document.querySelectorAll("#sma-root [data-p2-save]").forEach(btn=>btn.onclick=async()=>{const k=btn.dataset.p2Save;
+    const body=k==="pinterest"?{board_id:$("p2-board").value}:{subreddit:$("p2-sr").value.trim()};
+    try{await smaApi(`/brands/${b.id}/${k}/settings`,{method:"POST",body:JSON.stringify(body)});await smaRefresh();smaMsg("Saved.");}catch(e){smaMsg(e.message,true);}});}
+/* daily figures for a Pinterest or Reddit report: Pinterest's own account analytics; Reddit by the day posts were made */
+function p2Daily(b,k){return p2Data(b,k).daily||{};}
+function smaReportP2(b,k){
+  const d=p2Data(b,k),prof=d.profile||{},c=b[k]||{},N=MRP[k].n;
+  if(!c.connected&&!prof.username)return `<div class="card"><p class="empty">${N} isn't connected for ${esc(b.name)} yet. Connect it in <a href="#sma-${b.id}-settings">Settings › ${N} API integration</a>.</p></div>`;
+  if(!d.synced_at)return `<div class="card"><p class="empty">${c.syncing?"The first sync is running…":"No data yet. Click <b>Sync now</b> in Settings."}</p></div>`;
+  const daily=p2Daily(b,k);let days=rangeDays(daily,SMA.range);
+  if(typeof SMA.range==="number"){const t=localDay(new Date());days=[];for(let i=SMA.range-1;i>=0;i--)days.push(addDays(t,-i));}
+  const prevDays=days.map(x=>addDays(x,-days.length)),hasPrev=prevDays.some(q=>daily[q]);
+  const sum=(ds,f)=>ds.reduce((a,q)=>a+(+((daily[q]||{})[f])||0),0),delta=(a,cc,pts)=>hasPrev?dlt(pts?a*100:a,pts?(cc==null?null:cc*100):cc,{pts}):"";
+  const fh=d.followers_hist||{},fk=Object.keys(fh).sort(),inP=fk.filter(q=>q>=days[0]&&q<=days[days.length-1]),before=fk.filter(q=>q<days[0]);
+  const fNow=prof.followers??(fk.length?fh[fk[fk.length-1]]:null),fStart=before.length?fh[before[before.length-1]]:inP.length?fh[inP[0]]:null,fEnd=inP.length?fh[inP[inP.length-1]]:fNow;
+  const gained=fStart!=null&&fEnd!=null&&(before.length||inP.length>1)?fEnd-fStart:null;
+  const inR=p=>{const q=localDay(new Date(p.published));return q>=days[0]&&q<=days[days.length-1];};
+  const posts=p2Posts(b,k).filter(inR);const pv=v=>v==null?"–":compact(v);
+  const post=p=>`<div style="display:flex;gap:10px;align-items:center">${p.thumb?`<img src="${esc(thumbUrl(b.id,p.thumb))}" alt="" loading="lazy" style="width:40px;height:40px;object-fit:cover;border-radius:8px;flex:none">`:""}<a class="name-link" href="${esc(p.url||"")}" target="_blank" rel="noopener noreferrer">${esc(((p.title||p.text||"(no text)")).slice(0,90))}</a></div>`;
+  let T,charts,table,foot;
+  if(k==="pinterest"){const F=["impressions","saves","pin_clicks","outbound_clicks","engagement"],cur={},prv={};F.forEach(f=>{cur[f]=sum(days,f);prv[f]=sum(prevDays,f);});
+    const er=o=>o.impressions?o.engagement/o.impressions:null;
+    T=[["Followers",fNow!=null?fmtInt(fNow):"–",gained!=null?`<span class="hint">${gained>=0?"+":""}${fmtInt(gained)} in period</span>`:""],["Impressions",compact(cur.impressions),delta(cur.impressions,prv.impressions)],
+      ["Saves",compact(cur.saves),delta(cur.saves,prv.saves)],["Pin clicks",compact(cur.pin_clicks),delta(cur.pin_clicks,prv.pin_clicks)],["Outbound clicks",compact(cur.outbound_clicks),delta(cur.outbound_clicks,prv.outbound_clicks)],
+      ["Engagements",compact(cur.engagement),delta(cur.engagement,prv.engagement)],["Engagement rate",er(cur)!=null?pctf(er(cur)):"–",er(cur)!=null&&er(prv)!=null?delta(er(cur),er(prv),true):""],["Pins published",fmtInt(posts.length),""]];
+    const last=days.filter(q=>daily[q]).pop(),cd=last?days.filter(q=>q<=last):days;
+    charts=[["Impressions per day","account-wide",cur.impressions?lineChart(cd,[{label:"impressions",color:"var(--accent)",values:cd.map(q=>(daily[q]||{}).impressions||0)}],{area:true,H:200}):""],
+      ["Saves and clicks per day","saves, pin clicks, outbound clicks",cur.saves+cur.pin_clicks+cur.outbound_clicks?barChart(cd.map(fmtDay),cd.map(q=>{const x=daily[q]||{};return (x.saves||0)+(x.pin_clicks||0)+(x.outbound_clicks||0);}),{days:cd,every:Math.ceil(cd.length/8),W:520,H:200}):""]];
+    const top=[...posts].sort((x,y)=>(y.impressions||0)-(x.impressions||0)).slice(0,10);
+    table=["Top pins","published in this period, by impressions",tbl([["Pin"],["Published"],["Board"],["Impressions","r"],["Saves","r"],["Pin clicks","r"],["Outbound clicks","r"]],top.map(p=>[post(p),fmtStamp(p.published).split(",")[0],esc(p.board||""),pv(p.impressions),pv(p.saves),pv(p.pin_clicks),pv(p.outbound_clicks)])),top.length];
+    foot=`Pinterest account analytics (all pins on the account, including other people's saves of the brand's pins), synced daily (last ${esc(relAgo(d.synced_at))}). Pinterest keeps 90 days of analytics; Sentimeter keeps each day it has collected.`;}
+  else{const F=["posts","upvotes","comments","my_comments"],cur={},prv={};F.forEach(f=>{cur[f]=sum(days,f);prv[f]=sum(prevDays,f);});
+    const kh=d.karma_hist||{},kk=Object.keys(kh).sort();
+    T=[["Followers",fNow!=null?fmtInt(fNow):"–",gained!=null?`<span class="hint">${gained>=0?"+":""}${fmtInt(gained)} in period</span>`:""],["Karma",prof.karma!=null?fmtInt(prof.karma):"–",`<span class="hint">${fmtInt(prof.link_karma||0)} post · ${fmtInt(prof.comment_karma||0)} comment</span>`],
+      ["Posts",fmtInt(cur.posts),delta(cur.posts,prv.posts)],["Upvotes on posts",compact(cur.upvotes),delta(cur.upvotes,prv.upvotes)],["Comments on posts",compact(cur.comments),delta(cur.comments,prv.comments)],
+      ["Avg. upvotes per post",cur.posts?compact(cur.upvotes/cur.posts):"–",""],["Comments made",fmtInt(cur.my_comments),delta(cur.my_comments,prv.my_comments)]];
+    charts=[["Upvotes by day posted","score of the account's posts",cur.upvotes?barChart(days.map(fmtDay),days.map(q=>(daily[q]||{}).upvotes||0),{days,every:Math.ceil(days.length/8),W:520,H:200}):""],
+      ["Comments by day posted","comments on the account's posts",cur.comments?barChart(days.map(fmtDay),days.map(q=>(daily[q]||{}).comments||0),{days,every:Math.ceil(days.length/8),W:520,H:200}):""]];
+    if(kk.length>1)charts.push(["Karma","one count per sync",lineChart(kk,[{label:"karma",color:"var(--accent)",values:kk.map(q=>kh[q])}],{H:180})]);
+    const top=[...posts].sort((x,y)=>p2Eng(k,y)-p2Eng(k,x)).slice(0,10);
+    table=["Top posts","published in this period, by upvotes and comments",tbl([["Post"],["Subreddit"],["Published"],["Upvotes","r"],["Upvoted","r"],["Comments","r"]],top.map(p=>[post(p),esc(p.subreddit||""),fmtStamp(p.published).split(",")[0],fmtInt(p.score||0),p.upvote_ratio!=null?Math.round(p.upvote_ratio*100)+"%":"–",fmtInt(p.comments||0)])),top.length];
+    foot=`The account's own posts and comments, synced daily (last ${esc(relAgo(d.synced_at))}). Posts count on the day they were made, with their upvotes and comments as of the last sync. Reddit doesn't share views or reach for posts.`;}
+  const fdays=fk.filter(q=>q>=days[0]&&q<=days[days.length-1]);
+  return smaToolbar(days,hasPrev,"li-csv","li-print",daily)+`
+    <div class="eyebrow">${N} · ${esc(k==="reddit"?"u/"+(prof.username||c.username||""):(prof.name||prof.username||""))}${prof.url?` · <a class="name-link" href="${esc(prof.url)}" target="_blank" rel="noopener noreferrer">open profile</a>`:""}</div>
+    <div class="tiles">${T.map(([l,v,dd])=>`<div class="tile"><div class="eyebrow">${l}</div><div class="big">${v}</div><div>${dd||""}</div></div>`).join("")}</div>
+    <div class="grid2r">${charts.map(([t,h,svg])=>`<div class="card"><div class="card-head"><h2>${t}</h2><span class="hint">${h}</span></div><div class="card-body"><div class="chart">${svg||`<p class="hint">Nothing in this period.</p>`}</div></div></div>`).join("")}</div>
+    ${fdays.length>1?`<div class="card"><div class="card-head"><h2>Followers</h2><span class="hint">one count per sync</span></div><div class="card-body"><div class="chart">${lineChart(fdays,[{label:"followers",color:"var(--accent)",values:fdays.map(q=>fh[q])}],{H:180})}</div></div></div>`:""}
+    <div class="card"><div class="card-head"><h2>${table[0]}</h2><span class="hint">${table[1]}</span></div><div class="card-body"><div class="tbl-wrap">${table[3]?table[2]:`<p class="empty" style="padding:6px 0">No posts in this period.</p>`}</div></div></div>
+    ${(d.notes||[]).length?`<details class="hint"><summary>${d.notes.length} note${d.notes.length>1?"s":""} from the last sync</summary><ul>${d.notes.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></details>`:""}
+    <p class="hint">${foot}</p>`;
+}
 function smaSettingsMeta(b){
   const mt=b.meta;const configured=mt.app_id&&mt.has_app_secret;
   return `<div class="card"><div class="card-head"><h2><span class="src" style="background:var(--c1);margin-right:4px">f</span><span class="src" style="background:var(--c5);margin-right:8px">IG</span>Facebook &amp; Instagram API integration</h2><span class="pill ${mt.page_connected?"pos":mt.connected?"neu":configured?"neu":"neg"}">${mt.page_connected?"Connected":mt.connected?"Choose a Page":configured?"Ready to connect":"Not set up"}</span></div><div class="card-body">
@@ -4352,6 +4469,7 @@ function bindBrand(b,tab){
       copyOutTo(rows.join("\n"),e.currentTarget,"Copy posts (CSV)",$("mr-out"));};
     document.querySelectorAll("#mr-deck .sl-im img").forEach(im=>{const next=()=>{const alt=(im.dataset.altSrc||"").split(" ").filter(Boolean);if(alt.length){im.dataset.altSrc=alt.slice(1).join(" ");im.src=alt[0];}else im.remove();};im.onerror=next;if(im.complete&&!im.naturalWidth)next();});
   }
+  bindP2(b);
   document.querySelectorAll("#sma-root [data-open-plat]").forEach(a=>a.addEventListener("click",()=>{SMA.plat=a.dataset.openPlat;}));
   document.querySelectorAll("#sma-root [data-plat]").forEach(x=>x.onclick=()=>{SMA.plat=x.dataset.plat;renderSMA();});
   if(tab==="source"&&$("meta-disconnect")){$("meta-disconnect").onclick=async e=>{if(SMA.arm!=="mdisc"){SMA.arm="mdisc";e.currentTarget.textContent="Click again to disconnect";return;}SMA.arm=null;
@@ -4375,6 +4493,8 @@ function bindBrand(b,tab){
       if(SMA.plat==="linkedin"){daily=(SMA.data[b.id]||{}).daily||{};F=["impressions","unique_impressions","clicks","reactions","comments","shares","followers_organic","followers_paid","page_views"];}
       else if(SMA.plat==="facebook"){daily=(SMA.meta[b.id]||{}).fb_daily||{};F=["views","reach","engagements","follows","unfollows","page_views","video_views"];}
       else if(SMA.plat==="x"){daily=xDaily(b);F=["posts","views","likes","reposts","replies","quotes","bookmarks","engagements"];}
+      else if(SMA.plat==="pinterest"){daily=p2Daily(b,"pinterest");F=["impressions","saves","pin_clicks","outbound_clicks","engagement"];}
+      else if(SMA.plat==="reddit"){daily=p2Daily(b,"reddit");F=["posts","upvotes","comments","my_comments"];}
       else if(SMA.plat==="youtube"){daily=(SMA.yt[b.id]||{}).daily||{};F=["views","watch_minutes","avg_view_duration","avg_view_pct","subs_gained","subs_lost","likes","comments","shares"];}
       else{daily=(SMA.meta[b.id]||{}).ig_daily||{};F=["reach","views","interactions","likes","comments","shares","saves","profile_views","accounts_engaged","followers_gained"];}
       const days=rangeDays(daily,SMA.range);
@@ -4539,16 +4659,19 @@ const PICON={facebook:'<svg viewBox="0 0 24 24" width="22" height="22"><circle c
   instagram:'<svg viewBox="0 0 24 24" width="22" height="22"><rect width="24" height="24" rx="6" fill="#dd2a7b"/><path d="M0 24V14c4 6 14 9 24 4v6z" fill="#f58529" opacity=".55"/><rect x="6" y="6" width="12" height="12" rx="3.6" fill="none" stroke="#fff" stroke-width="1.6"/><circle cx="12" cy="12" r="2.9" fill="none" stroke="#fff" stroke-width="1.6"/><circle cx="15.6" cy="8.4" r=".9" fill="#fff"/></svg>',
   youtube:'<svg viewBox="0 0 24 24" width="22" height="22"><rect width="24" height="24" rx="6" fill="#ff0000"/><path d="M10 8.5v7l6-3.5z" fill="#fff"/></svg>',
   x:'<svg viewBox="0 0 24 24" width="22" height="22"><rect width="24" height="24" rx="6" fill="#000"/><path d="M6.5 6h3.2l2.8 3.9L15.8 6h1.6l-4.2 4.9L18 18h-3.2l-3-4.2L8.2 18H6.6l4.5-5.2z" fill="#fff"/></svg>',
+  pinterest:'<svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="12" fill="#e60023"/><path d="M12.3 4.8c-4 0-6.1 2.7-6.1 5.3 0 1.4.6 2.8 1.8 3.2.2.1.4 0 .4-.2l.2-.7c0-.2 0-.3-.1-.4-.4-.4-.6-1-.6-1.8 0-2.3 1.7-4.4 4.5-4.4 2.5 0 3.8 1.5 3.8 3.5 0 2.6-1.2 4.8-2.9 4.8-.9 0-1.6-.8-1.4-1.7.3-1.1.8-2.4.8-3.2 0-.7-.4-1.4-1.2-1.4-1 0-1.7 1-1.7 2.3 0 .8.3 1.4.3 1.4l-1.1 4.6c-.3 1.4 0 3.1 0 3.3 0 .1.2.1.2 0 .1-.1 1.2-1.5 1.6-2.9l.6-2.4c.3.6 1.2 1.1 2.2 1.1 2.9 0 4.8-2.6 4.8-6.1 0-2.6-2.3-5.1-5.7-5.1z" fill="#fff"/></svg>',
+  reddit:'<svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="12" fill="#ff4500"/><ellipse cx="12" cy="13.6" rx="5.6" ry="3.9" fill="#fff"/><circle cx="17.2" cy="11" r="1.3" fill="#fff"/><circle cx="6.8" cy="11" r="1.3" fill="#fff"/><circle cx="15.6" cy="6.4" r="1.1" fill="#fff"/><path d="M12 9.7l1-3.6 2.6.4" fill="none" stroke="#fff" stroke-width=".9"/><circle cx="9.9" cy="13.2" r=".9" fill="#ff4500"/><circle cx="14.1" cy="13.2" r=".9" fill="#ff4500"/><path d="M10 15.4c1.2.8 2.8.8 4 0" fill="none" stroke="#ff4500" stroke-width=".8" stroke-linecap="round"/></svg>',
   linkedin:'<svg viewBox="0 0 24 24" width="22" height="22"><rect width="24" height="24" rx="5" fill="#0a66c2"/><path d="M7.3 9.8h2.2V17H7.3zM8.4 6.3a1.3 1.3 0 1 1 0 2.6 1.3 1.3 0 0 1 0-2.6zM11 9.8h2.1v1c.3-.6 1.1-1.2 2.2-1.2 2.3 0 2.7 1.5 2.7 3.5V17h-2.2v-3.4c0-.8 0-1.9-1.2-1.9s-1.3.9-1.3 1.8V17H11z" fill="#fff"/></svg>'};
-const PNAME={facebook:"Facebook",instagram:"Instagram",youtube:"YouTube",x:"X",linkedin:"LinkedIn"};
-const canPost=(b,k)=>k==="linkedin"?!!b.linkedin.can_post:k==="facebook"?!!b.meta.can_post_fb:k==="instagram"?!!b.meta.can_post_ig:k==="youtube"?!!(b.youtube||{}).can_post:k==="x"?!!(b.xpub||{}).can_post:false;
-const PLIMIT={facebook:63206,instagram:2200,youtube:5000,x:280,linkedin:3000};
+const PNAME={facebook:"Facebook",instagram:"Instagram",youtube:"YouTube",x:"X",linkedin:"LinkedIn",pinterest:"Pinterest",reddit:"Reddit"};
+const PUB_PLATS=["facebook","instagram","youtube","x","linkedin","pinterest","reddit"];
+const canPost=(b,k)=>k==="linkedin"?!!b.linkedin.can_post:k==="facebook"?!!b.meta.can_post_fb:k==="instagram"?!!b.meta.can_post_ig:k==="youtube"?!!(b.youtube||{}).can_post:k==="x"?!!(b.xpub||{}).can_post:P2K.includes(k)?!!(b[k]||{}).can_post:false;
+const PLIMIT={facebook:63206,instagram:2200,youtube:5000,x:280,linkedin:3000,pinterest:500,reddit:40000};
 const firstName=()=>{const e=(AUTH&&(AUTH.name||AUTH.email))||"";const n=String(e).split("@")[0].split(/[._\-\s]+/)[0]||"";return n?n.charAt(0).toUpperCase()+n.slice(1):"";};
 const initials=()=>{const e=(AUTH&&(AUTH.name||AUTH.email))||"";const p=String(e).split("@")[0].split(/[._\-\s]+/).filter(Boolean);return ((p[0]||"?")[0]+(p[1]?p[1][0]:"")).toUpperCase();};
 const greeting=()=>{const h=new Date().getHours();return h<12?"Good Morning":h<17?"Good Afternoon":"Good Evening";};
 const brandLogo=(b,s=34)=>b&&b.logo?`<img src="${logoUrl(b)}" alt="" style="width:${s}px;height:${s}px;border-radius:50%;object-fit:contain;background:#fff;border:1px solid var(--line)">`:`<span class="b-ini" style="width:${s}px;height:${s}px">${esc((b?b.name:"?").split(/\s+/).map(w=>w[0]).slice(0,2).join("").toUpperCase())}</span>`;
-function brandPlatforms(b){const off=k=>k==="facebook"?b.meta.page_connected:k==="instagram"?b.meta.page_connected&&!!b.meta.ig_id:k==="linkedin"?b.linkedin.connected&&!!b.linkedin.org_urn:k==="youtube"?(b.youtube.channels||[]).some(c=>c.connected):false;
-  return ["facebook","instagram","youtube","x","linkedin"].filter(k=>off(k)||apOn(b,k));}
+function brandPlatforms(b){const off=k=>k==="facebook"?b.meta.page_connected:k==="instagram"?b.meta.page_connected&&!!b.meta.ig_id:k==="linkedin"?b.linkedin.connected&&!!b.linkedin.org_urn:k==="youtube"?(b.youtube.channels||[]).some(c=>c.connected):P2K.includes(k)?!!(b[k]||{}).connected:false;
+  return PUB_PLATS.filter(k=>off(k)||apOn(b,k));}
 async function loadPosts(b,force){if(!force&&PUB.posts[b.id])return;try{PUB.posts[b.id]=(await smaApi(`/brands/${b.id}/posts`)).posts||[];}catch(e){PUB.posts[b.id]=PUB.posts[b.id]||[];}}
 async function ensureBrandData(b){const need=[];
   if(!SMA.data[b.id]||SMA.dataFor[b.id]!==(b.linkedin.last_sync||""))need.push(smaLoadData(b));
@@ -4609,7 +4732,7 @@ async function renderOverview(){const root=$("ov-root");
   <div class="ov-grid">
     <div class="ov-main">
       <div class="card ov-top"><div class="ov-brandrow"><label class="ov-bsel">${brandLogo(b)}<select id="ov-brand" aria-label="Brand">${SMA.brands.map(x=>`<option value="${x.id}" ${x.id===b.id?"selected":""}>${esc(x.name)}</option>`).join("")}</select></label>
-        <div class="ov-plats">${["facebook","instagram","youtube","x","linkedin"].map(k=>`<a class="pico${plats.includes(k)?"":" off"}" href="#sma-${b.id}-${plats.includes(k)?"report":"settings"}" title="${PNAME[k]}${plats.includes(k)?"":" (not connected)"}">${PICON[k]}</a>`).join("")}<a class="pico add" href="#sma-${b.id}-settings" title="Connect a platform">+</a></div></div>
+        <div class="ov-plats">${PUB_PLATS.map(k=>`<a class="pico${plats.includes(k)?"":" off"}" href="#sma-${b.id}-${plats.includes(k)?"report":"settings"}" title="${PNAME[k]}${plats.includes(k)?"":" (not connected)"}">${PICON[k]}</a>`).join("")}<a class="pico add" href="#sma-${b.id}-settings" title="Connect a platform">+</a></div></div>
         <div class="kpis4">${cards.map(([k,l,v,d,ic])=>`<div class="kcard k-${k}"><div class="kh"><svg width="24" height="24" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${ic}</svg>${l}</div><b>${v}</b>${d}</div>`).join("")}</div></div>
       <div class="ov-two"><div class="card"><div class="card-head"><h2>Performance Overview</h2><span class="legend-inline"><span><i class="ldot" style="background:#7c4dff"></i>Reach</span><span><i class="ldot" style="background:#3b82f6"></i>Engagements</span></span></div><div class="card-body"><div class="chart">${chart}</div></div></div>
         <div class="card"><div class="card-head"><h2>Sentiment Analysis</h2><a class="hint" href="#dashboard">Details</a></div><div class="card-body">${donut}</div></div></div>
@@ -4642,8 +4765,8 @@ function resultsHTML(p){const st={publishing:`<span class="hint" style="font-siz
   return st+(r?`<div class="res-row">${r}</div>`:"");}
 function postRowHTML(b,p){return `<div class="prow"><div class="pthumb">${postThumb(b,p)}${p.platforms[0]?`<span class="pbadge">${PICON[p.platforms[0]]}</span>`:""}</div><div class="pinfo"><b>${esc((p.title||p.text||"Untitled post").split("\n")[0].slice(0,60))}</b><span class="hint">📅 ${esc(whenLabel(p))}${p.platforms.length>1?` · ${p.platforms.length} platforms`:""}</span></div><button class="icon-round sm" type="button" data-edit-post="${p.id}" title="Open" aria-label="Open post">⋯</button></div>`;}
 /* ---- Publish & Schedule ---- */
-function draftFrom(p){return {id:p.id,platforms:[...p.platforms],text:p.text||"",title:p.title||"",media:[...(p.media||[])],video:p.video||"",vname:p.video?"Uploaded video":"",yt_privacy:p.yt_privacy||"public",mode:p.status==="queued"?"queue":"schedule",date:p.when?localDay(new Date(p.when)):"",time:p.when?new Date(p.when).toTimeString().slice(0,5):"10:00",tz:p.tz||"Asia/Kolkata"};}
-function newDraft(b){const t=new Date();t.setDate(t.getDate()+1);return {id:null,platforms:brandPlatforms(b).filter(k=>k!=="x"||canPost(b,"x")),text:"",title:"",media:[],video:"",vname:"",yt_privacy:"public",mode:"schedule",date:localDay(t),time:"10:00",tz:"Asia/Kolkata"};}
+function draftFrom(p){return {id:p.id,platforms:[...p.platforms],text:p.text||"",title:p.title||"",media:[...(p.media||[])],video:p.video||"",vname:p.video?"Uploaded video":"",yt_privacy:p.yt_privacy||"public",link:p.link||"",rd_sr:p.rd_sr||"",mode:p.status==="queued"?"queue":"schedule",date:p.when?localDay(new Date(p.when)):"",time:p.when?new Date(p.when).toTimeString().slice(0,5):"10:00",tz:p.tz||"Asia/Kolkata"};}
+function newDraft(b){const t=new Date();t.setDate(t.getDate()+1);return {id:null,platforms:brandPlatforms(b).filter(k=>k!=="x"||canPost(b,"x")),text:"",title:"",media:[],video:"",vname:"",yt_privacy:"public",link:"",rd_sr:"",mode:"schedule",date:localDay(t),time:"10:00",tz:"Asia/Kolkata"};}
 function bestTime(b){const hrs=Array(24).fill(0),cnt=Array(24).fill(0);const add=(d,e)=>{const h=new Date(d).getHours();hrs[h]+=e;cnt[h]++;};const md=SMA.meta[b.id]||{};
   (md.fb_posts||[]).forEach(p=>add(p.published,(p.reactions||0)+(p.comments||0)+(p.shares||0)));(md.ig_media||[]).forEach(p=>add(p.published,p.total_interactions!=null?p.total_interactions:(p.likes||0)+(p.comments||0)));
   APK.forEach(k=>(apData(b,k).posts||[]).forEach(p=>add(p.published,apEng(p))));const n=cnt.reduce((a,x)=>a+x,0);if(n<8)return null;
@@ -4656,6 +4779,8 @@ function previewHTML(b,D){const k=PUB.preview,txt=esc(D.text||"Your caption appe
   const head=`<div class="pv-head">${brandLogo(b,40)}<div><b>${esc(b.name)}</b><span class="hint">${k==="x"?"@"+esc(((b.extra||{}).config||{}).handles?.x||"brand"):k==="linkedin"?"Company page · Just now":"Just now · 🌐"}</span></div><span class="pv-more">⋯</span></div>`;
   if(k==="instagram")return `<div class="pv-card">${head}${img}<div class="pv-acts">♡ &nbsp; 💬 &nbsp; ➤</div><div class="pv-text"><b>${esc((((b.extra||{}).config||{}).handles||{}).instagram||b.name)}</b> ${txt}</div></div>`;
   if(k==="youtube")return `<div class="pv-card">${img}<div class="pv-text"><b style="font-size:15px">${esc(D.title||(D.text||"Video title").split("\n")[0].slice(0,100))}</b><div class="hint">${esc(b.name)} · 0 views · Just now</div></div></div>`;
+  if(k==="pinterest")return `<div class="pv-card">${D.media[0]?`<img class="pv-img" src="${mediaSrc(b,D.media[0])}" alt="" style="border-radius:16px">`:`<div class="pv-img ph" style="border-radius:16px">Pin image</div>`}<div class="pv-text"><b style="font-size:15px">${esc(D.title||(D.text||"Pin title").split("\n")[0].slice(0,100))}</b><div class="clamp">${txt}</div>${D.link?`<div class="hint">↗ ${esc(D.link.replace(/^https?:\/\//,"").slice(0,60))}</div>`:""}<div class="hint">${esc(b.name)} · <span style="background:#e60023;color:#fff;border-radius:999px;padding:2px 10px">Save</span></div></div></div>`;
+  if(k==="reddit")return `<div class="pv-card"><div class="pv-head">${PICON.reddit}<div><b>r/${esc(D.rd_sr||(b.reddit||{}).subreddit||"subreddit")}</b><span class="hint">u/${esc((b.reddit||{}).username||"brand")} · Just now</span></div></div><div class="pv-text"><b style="font-size:16px">${esc(D.title||(D.text||"Post title").split("\n")[0].slice(0,300))}</b>${D.link?`<div class="hint">↗ ${esc(D.link.slice(0,80))}</div>`:`<div class="clamp">${txt}</div>`}</div><div class="pv-acts">⬆ Vote ⬇ &nbsp; 💬 Comments &nbsp; ↗ Share</div></div>`;
   if(k==="x")return `<div class="pv-card">${head}<div class="pv-text">${txt}</div>${D.media[0]||D.video?img:""}<div class="pv-acts">💬 &nbsp; 🔁 &nbsp; ♡ &nbsp; 📊</div></div>`;
   return `<div class="pv-card">${head}<div class="pv-text clamp">${txt}</div>${img}<div class="pv-acts row3"><span>👍 Like</span><span>💬 Comment</span><span>↗ ${k==="linkedin"?"Repost":"Share"}</span></div></div>`;}
 const MEDIA_LOCAL={},VIDEO_LOCAL={};
@@ -4680,7 +4805,7 @@ async function renderPublish(){const root=$("pub-root");
   const tabs=[["create","Create Post",'<path d="M5 2.5h7l3.5 3.5v11H5z"/><path d="M8 10h5M8 13h5"/>'],["scheduled",`Scheduled (${cnt("scheduled")})`,'<rect x="3" y="4.5" width="14" height="12.5" rx="2"/><path d="M3 8.5h14M7 2.5v4M13 2.5v4"/>'],["published",`Published (${cnt("published")})`,'<circle cx="10" cy="10" r="7"/><path d="M7 10l2 2 4-4"/>'],["drafts",`Drafts (${cnt("draft")})`,'<path d="M5 2.5h7l3.5 3.5v11H5z"/>'],["queue",`Queue (${cnt("queued")})`,'<path d="M10 3l7 3.5-7 3.5-7-3.5z"/><path d="M3 10l7 3.5 7-3.5M3 13.5L10 17l7-3.5"/>'],["multi","Multi-brand post",'<rect x="2.5" y="3" width="7" height="6" rx="1.5"/><rect x="10.5" y="3" width="7" height="6" rx="1.5"/><rect x="2.5" y="11" width="7" height="6" rx="1.5"/><rect x="10.5" y="11" width="7" height="6" rx="1.5"/>']];
   const tabsHTML=`<div class="pub-tabs" role="tablist">${tabs.map(([k,l,ic])=>`<button role="tab" type="button" data-ptab="${k}" aria-selected="${PUB.tab===k}"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${ic}</svg>${l}</button>`).join("")}</div>`;
   const head=pageHeader(`<span class="ph-ic">${PICON_SEND}</span>Publish &amp; Schedule`,"Create, schedule and publish content across your social media channels.",`<label class="ov-bsel">${brandLogo(b)}<select id="pub-brand" aria-label="Brand">${SMA.brands.map(x=>`<option value="${x.id}" ${x.id===b.id?"selected":""}>${esc(x.name)}</option>`).join("")}</select></label>`);
-  const ready=["facebook","instagram","youtube","x","linkedin"].filter(k=>canPost(b,k));
+  const ready=PUB_PLATS.filter(k=>canPost(b,k));
   const note=`<div class="pub-note">${ready.length?`<b>Posting live for ${ready.map(k=>PNAME[k]).join(", ")}.</b> `:""}${b.linkedin.connected&&!b.linkedin.can_post?`LinkedIn: reconnect in <a href="#sma-${b.id}-settings">Brand settings</a> to allow posting. `:""}${b.meta.page_connected&&(!b.meta.can_post_fb||(b.meta.ig_id&&!b.meta.can_post_ig))?`Facebook &amp; Instagram: reconnect in <a href="#sma-${b.id}-settings">Brand settings</a> and allow posting. `:""}${(b.youtube||{}).connected&&!(b.youtube||{}).can_post?`YouTube: click <b>Add or reconnect channel</b> in <a href="#sma-${b.id}-settings">Brand settings</a> to allow uploads. `:""}${(b.xpub||{}).connected&&!(b.xpub||{}).can_post?`X: reconnect in <a href="#sma-${b.id}-settings">Brand settings</a>. `:""}${ready.length<5?"Platforms without posting permission are saved and scheduled here and post once connected.":""}</div>`;
   if(PUB.tab==="multi"){root.innerHTML=head+tabsHTML+multiHTML();bindPublish(b);bindMulti();return;}
   if(PUB.tab!=="create"){const st={scheduled:"scheduled",published:"published",drafts:"draft",queue:"queued"}[PUB.tab];const grp={scheduled:["scheduled","publishing","failed"],published:["published","partial"],draft:["draft"],queued:["queued"]}[st];const list=posts.filter(p=>grp.includes(p.status)).sort((x,y)=>(st==="scheduled"?(x.when<y.when?-1:1):(x.updated<y.updated?1:-1)));
@@ -4690,8 +4815,11 @@ async function renderPublish(){const root=$("pub-root");
   root.innerHTML=head+tabsHTML+`<div class="pub-grid">
     <div class="card"><div class="card-head"><h2>${D.id?"Edit Post":"Create Post"}</h2>${D.id?`<button class="btn" type="button" id="pub-new">New post</button>`:""}</div><div class="card-body pub-form">
       <div><div class="f-l">Post to</div><div class="chips-in">${D.platforms.map(k=>`<span class="pchip${canPost(b,k)?" live":""}" title="${PNAME[k]}: ${canPost(b,k)?"posts for real":"saved, waits for posting permission"}">${PICON[k]}${canPost(b,k)?`<i class="live-dot"></i>`:""}<button type="button" data-rm-plat="${k}" aria-label="Remove ${PNAME[k]}">×</button></span>`).join("")}
-        <select id="pub-add-plat" aria-label="Add platform"><option value="">${D.platforms.length?"Add":"Choose platforms"}</option>${["facebook","instagram","youtube","x","linkedin"].filter(k=>!D.platforms.includes(k)).map(k=>`<option value="${k}">${PNAME[k]}${conn.includes(k)?"":" (not connected)"}</option>`).join("")}</select></div></div>
-      ${D.platforms.includes("youtube")?`<div class="yt-row"><div style="flex:1;min-width:200px"><div class="f-l">YouTube title</div><input type="text" id="pub-title" maxlength="100" value="${esc(D.title)}" placeholder="Video title (defaults to the caption's first line)"></div>
+        <select id="pub-add-plat" aria-label="Add platform"><option value="">${D.platforms.length?"Add":"Choose platforms"}</option>${PUB_PLATS.filter(k=>!D.platforms.includes(k)).map(k=>`<option value="${k}">${PNAME[k]}${conn.includes(k)?"":" (not connected)"}</option>`).join("")}</select></div></div>
+      ${!D.platforms.includes("youtube")&&D.platforms.some(k=>P2K.includes(k))?`<div class="yt-row"><div style="flex:1;min-width:200px"><div class="f-l">${D.platforms.filter(k=>P2K.includes(k)).map(k=>PNAME[k]).join(" & ")} title</div><input type="text" id="pub-title" maxlength="100" value="${esc(D.title)}" placeholder="Title (defaults to the caption's first line)"></div></div>`:""}
+      ${D.platforms.some(k=>P2K.includes(k))?`<div class="yt-row"><div style="flex:1;min-width:200px"><div class="f-l">Link <span class="hint">(optional${D.platforms.includes("reddit")?"; makes it a Reddit link post":""})</span></div><input type="text" inputmode="url" id="pub-link" value="${esc(D.link||"")}" placeholder="https://…" style="width:100%" spellcheck="false"></div>
+        ${D.platforms.includes("reddit")?`<div><div class="f-l">Subreddit</div><input type="text" id="pub-sr" value="${esc(D.rd_sr||"")}" placeholder="${esc(((b.reddit||{}).subreddit)||"e.g. kerala")}" style="width:170px" spellcheck="false"></div>`:""}</div>`:""}
+      ${D.platforms.includes("youtube")?`<div class="yt-row"><div style="flex:1;min-width:200px"><div class="f-l">${D.platforms.some(k=>P2K.includes(k))?"Title (YouTube, Pinterest, Reddit)":"YouTube title"}</div><input type="text" id="pub-title" maxlength="100" value="${esc(D.title)}" placeholder="Video title (defaults to the caption's first line)"></div>
         <div><div class="f-l">Visibility</div><select class="select" id="pub-ytp">${[["public","Public"],["unlisted","Unlisted"],["private","Private"]].map(([v,l])=>`<option value="${v}" ${D.yt_privacy===v?"selected":""}>${l}</option>`).join("")}</select></div></div>`:""}
       <textarea id="pub-text" rows="7" placeholder="Write your caption… #hashtags">${esc(D.text)}</textarea>
       <div class="pub-tools"><label class="tool" title="Add image"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="14" height="12" rx="2"/><circle cx="7.5" cy="8.5" r="1.5"/><path d="M3 14l4-4 3 3 3-2 4 3"/></svg><input type="file" id="pub-img" accept="image/jpeg,image/png,image/webp" hidden multiple></label>
@@ -4701,6 +4829,9 @@ async function renderPublish(){const root=$("pub-root");
         <span class="spacer" style="flex:1"></span><span class="${len>lim?"neg-c":"hint"}" title="Limit for the selected platforms">${fmtInt(len)} / ${fmtInt(lim)}</span></div>
       ${D.platforms.includes("instagram")&&!D.media.length&&!D.video?`<div class="neg-c" style="font-size:12.5px">Instagram needs an image or a video.</div>`:""}
       ${D.platforms.includes("youtube")&&!D.video?`<div class="neg-c" style="font-size:12.5px">YouTube needs a video.</div>`:""}
+      ${D.platforms.includes("pinterest")&&!D.media.length?`<div class="neg-c" style="font-size:12.5px">Pinterest needs an image (the first image becomes the pin).</div>`:""}
+      ${D.platforms.includes("reddit")&&(D.media.length||D.video)?`<div class="hint" style="font-size:12.5px">Reddit gets the title and caption${D.link?" as a link post":" as a text post"}; images and videos aren't posted to Reddit.</div>`:""}
+      ${D.platforms.includes("reddit")&&!D.rd_sr&&!(b.reddit||{}).subreddit?`<div class="neg-c" style="font-size:12.5px">Reddit needs a subreddit: type one above, or set a default in Brand settings.</div>`:""}
       ${D.platforms.includes("x")&&!D.video&&D.media.length>4?`<div class="neg-c" style="font-size:12.5px">X takes the first 4 images.</div>`:""}
       ${len>lim?`<div class="neg-c" style="font-size:12.5px">Too long for ${D.platforms.filter(k=>PLIMIT[k]<len).map(k=>PNAME[k]).join(", ")}.</div>`:""}
       <div class="media-row">${D.media.map(id=>`<div class="mthumb"><img src="${mediaSrc(b,id)}" alt=""><button type="button" data-rm-media="${id}" aria-label="Remove image">×</button></div>`).join("")}${D.video?`<div class="mthumb">${VIDEO_LOCAL[D.video]?`<video src="${VIDEO_LOCAL[D.video]}" muted></video>`:`<span class="pt-ph">▶</span>`}<button type="button" id="rm-vid" aria-label="Remove video">×</button></div>`:""}${PUB.vprog!=null?`<div class="mthumb vprog"><span>${Math.round(PUB.vprog*100)}%</span></div>`:""}
@@ -4749,7 +4880,7 @@ function pubPopShow(list){let el=$("pub-pop");if(!el){el=document.createElement(
   el.firstElementChild.onclick=e=>{if(e.target===el.firstElementChild)close();};document.addEventListener("keydown",function k(e){if(e.key==="Escape"){close();document.removeEventListener("keydown",k);}});$("pub-pop-ok").focus();}
 pubPopCheck();   // takes the starting point right away, so a post published in the first seconds isn't missed
 /* ===== Multi-brand post: one image and caption, several brands' pages, one time ===== */
-const MB_PLATS=["facebook","instagram","x","linkedin"];
+const MB_PLATS=["facebook","instagram","x","linkedin","pinterest","reddit"];
 function mbState(){if(!PUB.multi){const t=new Date(Date.now()+36e5);PUB.multi={sel:{},text:"",custom:false,texts:{},media:[],mode:"schedule",date:localDay(t),time:String(t.getHours()).padStart(2,"0")+":00",results:null,busy:false};}return PUB.multi;}
 const mbCount=M=>Object.values(M.sel).reduce((a,o)=>a+Object.values(o).filter(Boolean).length,0);
 const mbBrands=M=>(SMA.brands||[]).filter(b=>MB_PLATS.some(k=>M.sel[b.id]&&M.sel[b.id][k]));
@@ -4762,7 +4893,7 @@ function multiHTML(){const M=mbState(),bs=SMA.brands||[],n=mbCount(M),nb=mbBrand
   return `<div class="pub-grid"><div class="card"><div class="card-head"><h2>Multi-brand post</h2><span class="hint">One image and caption for several brands' pages, at the same time</span></div><div class="card-body pub-form">
     <div><div class="f-l">Post to</div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Brand</th>${MB_PLATS.map(k=>`<th style="text-align:center"><button type="button" class="btn" data-mb-col="${k}" title="Tick ${PNAME[k]} for every connected brand" style="padding:4px 8px;display:inline-flex;gap:4px;align-items:center">${PICON[k]}<span style="font-size:12px">${PNAME[k]}</span></button></th>`).join("")}<th></th></tr></thead>
       <tbody>${bs.map(b=>`<tr><td style="white-space:nowrap"><span style="display:inline-flex;align-items:center;gap:8px">${brandLogo(b)}${esc(b.name)}</span></td>${MB_PLATS.map(k=>cell(b,k)).join("")}<td><button type="button" class="btn" data-mb-row="${b.id}" style="padding:4px 10px;font-size:12px">All</button></td></tr>`).join("")}</tbody></table></div>
-      <div class="hint" style="margin-top:4px">${n?`${n} page${n>1?"s":""} across ${nb} brand${nb>1?"s":""}.`:"Tick the pages to post to."} A green dot = posts for real; others are saved and wait for posting permission. YouTube isn't offered (it needs a video).</div></div>
+      <div class="hint" style="margin-top:4px">${n?`${n} page${n>1?"s":""} across ${nb} brand${nb>1?"s":""}.`:"Tick the pages to post to."} A green dot = posts for real; others are saved and wait for posting permission. YouTube isn't offered (it needs a video). Pinterest and Reddit take the caption's first line as the title; Reddit posts go to each brand's default subreddit (Brand settings).</div></div>
     <div><div class="f-l">Caption</div><textarea id="mb-text" rows="7" placeholder="Write the caption once… #hashtags">${esc(M.text)}</textarea>
       <div class="pub-tools"><label class="rb-chk" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="mb-custom" ${M.custom?"checked":""}> Adjust the caption per brand</label><span class="spacer" style="flex:1"></span><span class="${len>lim?"neg-c":"hint"}">${fmtInt(len)} / ${fmtInt(lim)}</span></div></div>
     ${M.custom?mbBrands(M).map(b=>`<div><div class="f-l">${esc(b.name)}</div><textarea data-mbt="${b.id}" rows="3" placeholder="Empty = the shared caption">${esc(M.texts[b.id]??"")}</textarea></div>`).join("")||`<p class="hint">Tick some brands first.</p>`:""}
@@ -4817,8 +4948,9 @@ function bindPublish(b){const D=PUB.draft;const rr=()=>renderPublish();bindHeade
   document.querySelectorAll("#pub-root [data-del-post]").forEach(x=>x.onclick=async()=>{if(x.dataset.arm!=="1"){x.dataset.arm="1";x.textContent="Click again to delete";return;}
     try{await smaApi(`/brands/${b.id}/posts/${x.dataset.delPost}`,{method:"DELETE"});await loadPosts(b,true);rr();}catch(e){alert(e.message);}});
   if(PUB.tab!=="create")return;
-  const keep=()=>{const t=$("pub-text");if(t)D.text=t.value;if($("pub-title"))D.title=$("pub-title").value;if($("pub-date"))D.date=$("pub-date").value;if($("pub-time"))D.time=$("pub-time").value;};
+  const keep=()=>{const t=$("pub-text");if(t)D.text=t.value;if($("pub-title"))D.title=$("pub-title").value;if($("pub-link"))D.link=$("pub-link").value.trim();if($("pub-sr"))D.rd_sr=$("pub-sr").value.trim().replace(/^\/?r\//,"");if($("pub-date"))D.date=$("pub-date").value;if($("pub-time"))D.time=$("pub-time").value;};
   $("pub-text").oninput=e=>{D.text=e.target.value;const pv=document.querySelector("#pub-root .pv-wrap");if(pv)pv.innerHTML=previewHTML(b,D);const lim=Math.min(...(D.platforms.length?D.platforms:["instagram"]).map(k=>PLIMIT[k]));const c=document.querySelector("#pub-root .pub-tools span:last-child");if(c){c.textContent=`${fmtInt([...D.text].length)} / ${fmtInt(lim)}`;c.className=[...D.text].length>lim?"neg-c":"hint";}};
+  ["pub-link","pub-sr"].forEach(id=>{if($(id))$(id).oninput=e=>{if(id==="pub-link")D.link=e.target.value.trim();else D.rd_sr=e.target.value.trim().replace(/^\/?r\//,"");const pv=document.querySelector("#pub-root .pv-wrap");if(pv)pv.innerHTML=previewHTML(b,D);};});
   if($("pub-title"))$("pub-title").oninput=e=>{D.title=e.target.value;const pv=document.querySelector("#pub-root .pv-wrap");if(pv)pv.innerHTML=previewHTML(b,D);};
   $("pub-add-plat").onchange=e=>{keep();if(e.target.value){D.platforms.push(e.target.value);PUB.preview=e.target.value;}rr();};
   document.querySelectorAll("#pub-root [data-rm-plat]").forEach(x=>x.onclick=()=>{keep();D.platforms=D.platforms.filter(k=>k!==x.dataset.rmPlat);rr();});
@@ -4837,7 +4969,7 @@ function bindPublish(b){const D=PUB.draft;const rr=()=>renderPublish();bindHeade
   const saveAs=async status=>{keep();const msg=$("pub-msg");let when="";if(PUB.vprog!=null){msg.textContent="Wait for the video to finish uploading.";msg.className="neg-c";return;}
     if(status==="scheduled"){if(!D.date||!D.time){msg.textContent="Choose a date and time.";msg.className="neg-c";return;}when=new Date(`${D.date}T${D.time}:00+05:30`).toISOString().replace(/\.\d+Z$/,"Z");
       if(when<new Date().toISOString()){msg.textContent="Choose a time in the future.";msg.className="neg-c";return;}}
-    try{const j=await smaApi(`/brands/${b.id}/posts`,{method:"POST",body:JSON.stringify({id:D.id,platforms:D.platforms,text:D.text,title:D.title,media:D.media,video:D.video||"",yt_privacy:D.yt_privacy||"public",status,when,tz:D.tz})});
+    try{const j=await smaApi(`/brands/${b.id}/posts`,{method:"POST",body:JSON.stringify({id:D.id,platforms:D.platforms,text:D.text,title:D.title,media:D.media,video:D.video||"",yt_privacy:D.yt_privacy||"public",link:D.link||"",rd_sr:D.rd_sr||"",status,when,tz:D.tz})});
       await loadPosts(b,true);PUB.draft=Object.assign(newDraft(b),{brand:b.id});PUB.tab=status==="draft"?"drafts":status==="queued"?"queue":"scheduled";rr();}
     catch(e){msg.textContent=e.message;msg.className="neg-c";}};
   $("pub-draft").onclick=()=>saveAs("draft");
@@ -4845,7 +4977,7 @@ function bindPublish(b){const D=PUB.draft;const rr=()=>renderPublish();bindHeade
   const publishNow=async()=>{keep();const msg=$("pub-msg");if(PUB.vprog!=null){msg.textContent="Wait for the video to finish uploading.";msg.className="neg-c";return;}
     if(!D.text.trim()&&!D.media.length&&!D.video){msg.textContent="Write a caption or add an image first.";msg.className="neg-c";return;}
     $("pub-go").disabled=true;msg.textContent=D.video&&D.platforms.includes("youtube")?"Publishing… (uploading the video to YouTube can take a few minutes)":"Publishing…";msg.className="hint";
-    try{await pubPopArm();await smaApi(`/brands/${b.id}/posts`,{method:"POST",body:JSON.stringify({id:D.id,platforms:D.platforms,text:D.text,title:D.title,media:D.media,video:D.video||"",yt_privacy:D.yt_privacy||"public",status:"now",tz:D.tz})});pubPopSoon();
+    try{await pubPopArm();await smaApi(`/brands/${b.id}/posts`,{method:"POST",body:JSON.stringify({id:D.id,platforms:D.platforms,text:D.text,title:D.title,media:D.media,video:D.video||"",yt_privacy:D.yt_privacy||"public",link:D.link||"",rd_sr:D.rd_sr||"",status:"now",tz:D.tz})});pubPopSoon();
       for(let i=0;i<(D.video?160:20);i++){await new Promise(r=>setTimeout(r,1500));await loadPosts(b,true);const last=(PUB.posts[b.id]||[]).slice().sort((x,y)=>x.updated<y.updated?1:-1)[0];if(last&&last.status!=="scheduled"&&last.status!=="publishing")break;}
       PUB.draft=Object.assign(newDraft(b),{brand:b.id});PUB.tab="published";rr();pubPopCheck();}
     catch(e){msg.textContent=e.message;msg.className="neg-c";$("pub-go").disabled=false;}};}

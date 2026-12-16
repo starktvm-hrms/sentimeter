@@ -190,10 +190,16 @@ def src_bing_news(cfg, kws):
 def src_reddit(cfg, kws):
     out = []
     terms = sorted({q_term(k) for k in kws}, key=str.lower)
+    try:   # the workspace Reddit app (Platform apps) gives an app-only token: steadier than the public JSON pages
+        import sma_reddit
+        api = sma_reddit.search if sma_reddit.app_token() else None
+    except Exception as e:
+        log("reddit app token failed, using public search:", e)
+        api = None
     for group in chunks(terms, 6):
-        url = "https://www.reddit.com/search.json?" + urllib.parse.urlencode({"q": " OR ".join(group), "sort": "new", "t": "week", "limit": 100})
+        q = " OR ".join(group)
         try:
-            data = json.loads(http(url))
+            data = api(q) if api else json.loads(http("https://www.reddit.com/search.json?" + urllib.parse.urlencode({"q": q, "sort": "new", "t": "week", "limit": 100})))
         except Exception as e:
             log("reddit failed:", e)
             break

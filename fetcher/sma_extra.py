@@ -766,7 +766,7 @@ def sync_competitor_posts(bid, month=None):
     save(bid, "competitors.json", d)
 
 
-FOLLOW_NETS = ("facebook", "instagram", "youtube", "x", "linkedin", "tiktok")
+FOLLOW_NETS = ("facebook", "instagram", "youtube", "x", "linkedin", "tiktok", "pinterest", "reddit")
 
 
 def set_follow_manual(bid, net, month, value, user=""):
@@ -992,7 +992,7 @@ def _seed_brand(b, s):
 
 # ---------------- Publish & Schedule: posts and media (publishing itself is set up later) ----------------
 
-POST_PLATFORMS = ("facebook", "instagram", "youtube", "x", "linkedin")
+POST_PLATFORMS = ("facebook", "instagram", "youtube", "x", "linkedin", "pinterest", "reddit")
 POST_STATUS = ("draft", "scheduled", "queued", "published", "failed")
 
 
@@ -1034,9 +1034,17 @@ def save_post(bid, body, user):
     if status != "draft" and "youtube" in plats and not video:
         raise ValueError("YouTube needs a video: upload one, or remove YouTube from this post.")
     yt_privacy = body.get("yt_privacy") if body.get("yt_privacy") in ("public", "unlisted", "private") else "public"
+    link = str(body.get("link") or "").strip()[:2000]
+    if link and not re.fullmatch(r"https?://[^\s]+", link):
+        raise ValueError("The link must start with http:// or https://.")
+    rd_sr = re.sub(r"^/?r/", "", str(body.get("rd_sr") or "").strip())[:21]
+    if rd_sr and not re.fullmatch(r"[A-Za-z0-9_]{2,21}", rd_sr):
+        raise ValueError("Subreddit names are 2-21 letters, digits or underscores.")
+    if status != "draft" and "pinterest" in plats and not media:
+        raise ValueError("Pinterest needs an image: add one, or remove Pinterest from this post.")
     now = sma.iso()
     rec = cur or {"id": "p" + _s.token_hex(5), "created": now, "created_by": user}
-    rec.update({"platforms": plats, "text": text, "title": str(body.get("title") or "")[:100], "media": media, "video": video, "yt_privacy": yt_privacy, "status": status,
+    rec.update({"platforms": plats, "text": text, "title": str(body.get("title") or "")[:100], "media": media, "video": video, "yt_privacy": yt_privacy, "link": link, "rd_sr": rd_sr, "status": status,
                 "when": when if status == "scheduled" else "", "tz": str(body.get("tz") or "Asia/Kolkata")[:40], "updated": now, "updated_by": user})
     if re.fullmatch(r"g[0-9a-f]{10}", str(body.get("group") or "")):
         rec["group"] = body["group"]   # created together with other brands' posts (multi-brand post)
@@ -1094,7 +1102,8 @@ def save_multi(body, user):
         try:
             media = [im["id"] if im["bid"] == bid else copy_media(im["bid"], im["id"], bid) for im in images]
             rec = save_post(bid, {"platforms": plats, "text": own_text if isinstance(own_text, str) and own_text.strip() else body.get("text"),
-                                  "media": media, "status": status, "when": body.get("when"), "tz": body.get("tz"), "group": group}, user)
+                                  "media": media, "status": status, "when": body.get("when"), "tz": body.get("tz"), "group": group,
+                                  "title": body.get("title"), "link": body.get("link")}, user)
             out.append({"bid": bid, "brand": name, "id": rec["id"], "status": rec["status"], "platforms": plats})
         except Exception as e:
             out.append({"bid": bid, "brand": name, "error": str(e)[:300], "platforms": plats})
@@ -1277,10 +1286,10 @@ def media_bytes(bid, mid):
     return raw, next((v for k, v in sma.LOGO_MAGIC.items() if raw.startswith(k)), "application/octet-stream")
 
 
-PUBLISHERS = {"linkedin", "facebook", "instagram", "youtube", "x"}
+PUBLISHERS = {"linkedin", "facebook", "instagram", "youtube", "x", "pinterest", "reddit"}
 PUBLISH_LOCK = threading.Lock()
 CLEANED = {}
-NAMES = {"linkedin": "LinkedIn", "facebook": "Facebook", "instagram": "Instagram", "youtube": "YouTube", "x": "X"}
+NAMES = {"linkedin": "LinkedIn", "facebook": "Facebook", "instagram": "Instagram", "youtube": "YouTube", "x": "X", "pinterest": "Pinterest", "reddit": "Reddit"}
 
 
 def can_publish(b, platform):
@@ -1297,6 +1306,12 @@ def can_publish(b, platform):
     if platform == "x":
         import sma_x
         return bool(sma_x.public(b).get("can_post"))
+    if platform == "pinterest":
+        import sma_pinterest
+        return bool(sma_pinterest.public(b).get("can_post"))
+    if platform == "reddit":
+        import sma_reddit
+        return bool(sma_reddit.public(b).get("can_post"))
     return False
 
 
@@ -1334,6 +1349,18 @@ def _publish_one(bid, p):
                 tags = [t.lstrip("#") for t in re.findall(r"#\w+", text)]
                 vid, url = sma_youtube.publish(bid, title[:100], text, vp, video_type(vp), p.get("yt_privacy") or "public", tags)
                 results[k] = {"ok": True, "id": vid, "url": url, "at": sma.iso()}
+            elif k == "pinterest":
+                import sma_pinterest
+                if not imgs:
+                    raise RuntimeError("Pinterest needs an image.")
+                title = (p.get("title") or "").strip() or (text.strip().splitlines() or [""])[0]
+                pid, url = sma_pinterest.publish(bid, title[:100], text, p.get("link") or "", imgs[0][0], imgs[0][1])
+                results[k] = {"ok": True, "id": pid, "url": url, "at": sma.iso()}
+            elif k == "reddit":
+                import sma_reddit
+                title = (p.get("title") or "").strip() or (text.strip().splitlines() or [""])[0]
+                rid, url = sma_reddit.publish(bid, title, text, p.get("link") or "", p.get("rd_sr") or None)
+                results[k] = {"ok": True, "id": rid, "url": url, "at": sma.iso()}
             elif k == "x":
                 import sma_x
                 if not text.strip() and not imgs and not vp:

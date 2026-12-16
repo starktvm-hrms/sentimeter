@@ -49,6 +49,8 @@ import fetch  # noqa: E402  (settings defaults, paths, usage)
 import sma  # noqa: E402  (Social Media Analytics: brands, LinkedIn)
 import sma_meta  # noqa: E402  (Social Media Analytics: Facebook and Instagram)
 import sma_youtube  # noqa: E402  (Social Media Analytics: YouTube)
+import sma_pinterest  # noqa: E402
+import sma_reddit  # noqa: E402
 import sma_extra  # noqa: E402  (report settings, X and competitors via Apify)
 import sma_x  # noqa: E402  (publishing to X)
 import sma_rb  # noqa: E402  (custom report builder)
@@ -463,7 +465,8 @@ class H(BaseHTTPRequestHandler):
                 self.send(403, {"error": "Only an admin can do this."})
                 return True
         ids = re.findall(r"^/api/(?:sma/brands|upload/sma|sma/rb/brandstyle)/(b[0-9a-f]{8})", path) + re.findall(r"(?:^|&)brand=(b[0-9a-f]{8})", qs)
-        if any(not (self.brand_view(b) if self.command == "GET" else self.brand_ok(b)) for b in ids):   # group-report brands: reading only
+        write = self.command != "GET" or re.fullmatch(r"/api/sma/[a-z]+/start", path)
+        if any(not (self.brand_ok(b) if write else self.brand_view(b)) for b in ids):   # group-report brands: reading only
             self.send(403, {"error": "You don't have access to this brand."})
             return True
         return False
@@ -609,6 +612,8 @@ class H(BaseHTTPRequestHandler):
         out["linkedin"]["redirect_uri"] = sma.redirect_uri()
         out["meta"]["redirect_uri"] = sma_meta.redirect_uri()
         out["youtube"]["redirect_uri"] = sma_youtube.redirect_uri()
+        out["pinterest"]["redirect_uri"] = sma_pinterest.redirect_uri()
+        out["reddit"]["redirect_uri"] = sma_reddit.redirect_uri()
         return out
 
     @staticmethod
@@ -622,6 +627,11 @@ class H(BaseHTTPRequestHandler):
         out["extra"] = sma_extra.public(b)
         if counts and out["youtube"].get("channel_id"):
             out["youtube_summary"] = sma_youtube.summary(sma_youtube.data(b["id"]))
+        out["pinterest"] = sma_pinterest.public(b)
+        out["reddit"] = sma_reddit.public(b)
+        if counts:
+            out["pinterest_summary"] = sma_pinterest.summary(sma_pinterest.data(b["id"]))
+            out["reddit_summary"] = sma_reddit.summary(sma_reddit.data(b["id"]))
         return out
 
     def user_routes(self):
@@ -709,7 +719,7 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, {"apps": self.pub_apps()}) or True
             if path == "/api/sma/apps" and m == "PUT":
                 body = self.body()
-                for kind in ("linkedin", "meta", "youtube"):
+                for kind in ("linkedin", "meta", "youtube", "pinterest", "reddit"):
                     a = body.get(kind)
                     if isinstance(a, dict):
                         sma.set_app(kind, a.get("id") if "id" in a else None, a.get("secret"), email)
@@ -750,6 +760,46 @@ class H(BaseHTTPRequestHandler):
                 if bid and cid and not err:
                     sma_youtube.sync_async(bid, full=True, cid=cid)
                 return self.redirect(f"/#sma-{bid}-settings" if bid else "/#sma") or True
+            for net, mod in (("pinterest", sma_pinterest), ("reddit", sma_reddit)):
+                if path == f"/api/sma/{net}/start" and m == "GET":
+                    try:
+                        return self.redirect(mod.start(q.get("brand", ""), email)) or True
+                    except (ValueError, KeyError) as e:
+                        if sma.get_brand(q.get("brand", "")):
+                            mod.set_cfg(q.get("brand", ""), last_error=str(e))
+                        return self.redirect(f"/#sma-{q.get('brand', '')}-settings") or True
+                if path == f"/api/sma/{net}/callback" and m == "GET":
+                    bid, err = mod.callback(q, email)
+                    if bid and not err:
+                        mod.sync_async(bid, full=True)
+                    return self.redirect(f"/#sma-{bid}-settings" if bid else "/#sma") or True
+            pr = re.fullmatch(r"/api/sma/brands/(b[0-9a-f]{8})/(pinterest|reddit)(?:/(sync|disconnect|settings))?", path)
+            if pr:
+                bid, net, action = pr.group(1), pr.group(2), pr.group(3)
+                mod = sma_pinterest if net == "pinterest" else sma_reddit
+                if not sma.get_brand(bid):
+                    return self.send(404, {"error": "Brand not found"}) or True
+                if not action and m == "GET":
+                    return self.send(200, {"brand": self.pub_brand(sma.get_brand(bid), False), "data": mod.data(bid)}) or True
+                if action == "sync" and m == "POST":
+                    if mod.key(bid) in sma.SYNCING:
+                        return self.send(409, {"error": "A sync is already running."}) or True
+                    mod.sync_async(bid, full=bool(self.body().get("full")))
+                    return self.send(202, {"started": True}) or True
+                if action == "disconnect" and m == "POST":
+                    mod.disconnect(bid)
+                    return self.send(200, {"brand": self.pub_brand(sma.get_brand(bid), False)}) or True
+                if action == "settings" and m == "POST":
+                    body = self.body()
+                    try:
+                        if net == "pinterest":
+                            mod.set_board(bid, str(body.get("board_id") or ""))
+                        else:
+                            mod.set_subreddit(bid, body.get("subreddit"))
+                    except ValueError as e:
+                        return self.send(400, {"error": str(e)}) or True
+                    return self.send(200, {"brand": self.pub_brand(sma.get_brand(bid), False)}) or True
+                return self.send(405, {"error": "Method not allowed"}) or True
             if path == "/api/sma/x/start" and m == "GET":
                 try:
                     return self.redirect(sma_x.start(q.get("brand", ""), email)) or True
@@ -838,7 +888,7 @@ class H(BaseHTTPRequestHandler):
                 if not sma.get_brand(bid):
                     return self.send(404, {"error": "Brand not found"}) or True
                 if what == "extra" and m == "GET":
-                    return self.send(200, {"data": sma_extra.data(bid)}) or True
+                    return self.send(200, {"data": {**sma_extra.data(bid), "pinterest": sma_pinterest.data(bid), "reddit": sma_reddit.data(bid)}}) or True
                 if (what in ("x/sync", "competitors/sync") or what.startswith("apify/")) and m == "POST":
                     try:
                         body = self.body()
@@ -1105,7 +1155,7 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.auth_routes():
             return
-        if re.match(r"/api/sma/(linkedin|meta|youtube|x)/callback", self.path) and not session_user(self.token()):
+        if re.match(r"/api/sma/(linkedin|meta|youtube|x|pinterest|reddit)/callback", self.path) and not session_user(self.token()):
             return self.redirect("/#login")
         pv = re.fullmatch(r"/api/public/media/(b[0-9a-f]{8})/(v[0-9a-f]{12})/([0-9a-f]{40})\.(mp4|mov|webm|m4v)", self.path.split("?")[0])
         if pv:  # post videos for Meta to fetch: same signed-link rule as images
@@ -1378,6 +1428,8 @@ def scheduler():
                 sma.daily_sync_due(today)
                 sma_meta.daily_due(today)
                 sma_youtube.daily_due(today)
+                sma_pinterest.daily_due(today)
+                sma_reddit.daily_due(today)
                 sma_extra.daily_due(today)
             done = fetch.load_usage().get("last_daily_run") == today
             last_try = tried.get(today, 0)

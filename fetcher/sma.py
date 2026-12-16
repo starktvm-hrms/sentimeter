@@ -113,7 +113,8 @@ def set_secrets(bid, **kv):
 
 # ---------------- workspace platform apps: one app per platform, shared by every brand ----------------
 # Non-secret ids in apps.json; secrets in secrets.json under "_apps". Each brand still signs in to its own page or channel.
-APP_FIELDS = {"linkedin": ("client_id", "li_client_secret"), "meta": ("app_id", "fb_app_secret"), "youtube": ("client_id", "yt_client_secret")}
+APP_FIELDS = {"linkedin": ("client_id", "li_client_secret"), "meta": ("app_id", "fb_app_secret"), "youtube": ("client_id", "yt_client_secret"),
+              "pinterest": ("app_id", "pin_client_secret"), "reddit": ("client_id", "rd_client_secret")}
 APP_RULES = {
     "linkedin": (r"[A-Za-z0-9]{6,40}", "LinkedIn Client ID: letters and digits, from the app's Auth tab.",
                  r"[A-Za-z0-9_.=+\-/]{8,200}", "LinkedIn Client Secret has unexpected characters."),
@@ -121,6 +122,10 @@ APP_RULES = {
              r"[a-f0-9]{32}", "Meta App Secret is 32 letters and digits (a-f, 0-9), from App settings > Basic."),
     "youtube": (r"[0-9]{6,20}-[a-z0-9]{10,64}\.apps\.googleusercontent\.com", "Google Client ID looks like 123456789012-abc...xyz.apps.googleusercontent.com.",
                 r"[A-Za-z0-9_\-]{20,80}", "Google Client Secret has unexpected characters (it usually starts with GOCSPX-)."),
+    "pinterest": (r"\d{5,20}", "Pinterest App ID is a number, shown on the app at developers.pinterest.com.",
+                  r"[A-Za-z0-9_\-]{20,100}", "Pinterest App secret key has unexpected characters."),
+    "reddit": (r"[A-Za-z0-9_\-]{10,40}", "Reddit Client ID is the code under the app's name at reddit.com/prefs/apps.",
+               r"[A-Za-z0-9_\-]{20,60}", "Reddit secret has unexpected characters."),
 }
 
 
