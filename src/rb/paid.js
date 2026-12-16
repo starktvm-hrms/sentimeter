@@ -100,7 +100,7 @@ function paidViewsBody(doc, c, w, h) {
   const card = (l, v, z, sub) => `<div class="rbw-pcard" style="--a:${col}"><i>${l}</i><b>${v == null ? "–" : compact(v)}</b>${chg(v, z)}${sub || ""}</div>`;
   const side = 150, kh = 86, ch = Math.max(80, h - kh - 10);
   return `<div style="display:flex;flex-direction:column;gap:10px;height:100%">
-    <div class="rbw-pgrid" style="--c:4;height:${kh}px">${card((plat === "facebook" ? "Facebook" : "Instagram") + " followers", V.followers, null)}${card("Views", c0.T, p0.T)}${card("Reach", c0.reach, p0.reach)}${card("Content interactions", c0.inter, p0.inter)}</div>
+    <div ${gridFit(w, kh, 4, 4, [V.followers, c0.T, c0.reach, c0.inter].map(v => v == null ? "–" : compact(v)))}height:${kh}px">${card((plat === "facebook" ? "Facebook" : "Instagram") + " followers", V.followers, null)}${card("Views", c0.T, p0.T)}${card("Reach", c0.reach, p0.reach)}${card("Content interactions", c0.inter, p0.inter)}</div>
     <div style="display:flex;gap:12px;min-height:0;flex:1">
       <div style="flex:1;min-width:0">${svgLine({ w: w - side - 12, h: ch, labels: V.days.map(x => fmtD(x)), series: [{ name: "Views", values: c0.tot, color: "#3F6E73" }, { name: "From organic", values: c0.org, color: "#7AA7D9" }, { name: "From ads", values: c0.ads, color: "#B9D3EC" }] })}</div>
       <div style="width:${side}px;flex:none;display:flex;flex-direction:column;justify-content:center;gap:10px;font-size:11px">
@@ -115,12 +115,13 @@ function paidBody(el, doc, c, w, h) {
   const { S, D, b, P } = st;
   if (k === "paidkpi") {
     const m = c.pmetric || "spend", Sp = paidPrevSum(doc, c, P), ch = paidChg(S, Sp, m);
-    return `<div class="rbw-kpi"><div class="rbw-kl">${esc(c.label || paidLabel(m))}</div><div class="rbw-kv" style="color:${doc.theme.ink}">${paidFmt(S, m, true)}</div>${paidChgHTML(ch)}${Sp && Sp[m] != null ? `<div class="rbw-kp">vs ${paidFmt(Sp, m, true)} previous ${doc.compare === "year" ? "year" : "period"}</div>` : ""}</div>`;
+    const fit = kpiFit(w, h, paidFmt(S, m, true));
+    return `<div class="rbw-kpi fit" ${fit.box}><div class="rbw-kl">${esc(c.label || paidLabel(m))}</div><div class="rbw-kv" style="${fit.kv}color:${doc.theme.ink}">${paidFmt(S, m, true)}</div>${paidChgHTML(ch)}${Sp && Sp[m] != null ? `<div class="rbw-kp">vs ${paidFmt(Sp, m, true)} previous ${doc.compare === "year" ? "year" : "period"}</div>` : ""}</div>`;
   }
   if (k === "paidsummary") {
     const ms = (c.pmetrics || []).filter(m => PAID_K.some(x => x[0] === m)), Sp = paidPrevSum(doc, c, P);
     if (!ms.length) return `<div class="rbc-empty">Tick at least one metric</div>`;
-    return `<div class="rbw-pgrid" style="--c:${clamp(+c.cols || 4, 1, 6)}">${ms.map(m => { const d = PAID_K.find(x => x[0] === m); return `<div class="rbw-pcard" style="--a:#${d[2]}"><i>${esc(d[1])}</i><b>${paidFmt(S, m, true)}</b>${paidChgHTML(paidChg(S, Sp, m))}</div>`; }).join("")}</div>`;
+    return `<div ${gridFit(w, h, ms.length, clamp(+c.cols || 4, 1, 6), ms.map(m => paidFmt(S, m, true)))}">${ms.map(m => { const d = PAID_K.find(x => x[0] === m); return `<div class="rbw-pcard" style="--a:#${d[2]}"><i>${esc(d[1])}</i><b>${paidFmt(S, m, true)}</b>${paidChgHTML(paidChg(S, Sp, m))}</div>`; }).join("")}</div>`;
   }
   if (k === "paidtrend") {
     const m = PAID_DAILY.some(x => x[0] === c.pmetric) ? c.pmetric : "spend";

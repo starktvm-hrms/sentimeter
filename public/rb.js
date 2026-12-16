@@ -586,6 +586,24 @@ function manualRows(txt) {
   return String(txt || "").split(/\n/).map(l => l.split(/[,\t]/)).filter(a => a.length >= 2 && a[0].trim() && !isNaN(parseFloat(a[1]))).map(a => [a[0].trim(), parseFloat(a[1])]);
 }
 const fmtMetric = (metric, v) => v == null ? "–" : METRICS[metric] && METRICS[metric].pct ? pctf(v) : metric === "net_sentiment" ? (v > 0 ? "+" : "") + Math.round(v) : compact(v);
+/* metric cards: text grows and shrinks with the box; the big number also fits the width */
+function kpiFit(w, h, valHTML) {
+  const s = Math.max(.55, Math.min(6, h / 90, w / 168));   // 1 at the default card (200 × 118 with its padding)
+  const len = Math.max(2, String(valHTML).replace(/<[^>]*>/g, "").replace(/&[a-z#0-9]+;/gi, "x").length);
+  const kv = Math.max(12, Math.min(30 * Math.max(s, Math.min(h / 90, 6)), w / (len * .64), h * .5));
+  return { box: `style="--ks:${s.toFixed(3)};gap:${(3 * s).toFixed(1)}px"`, kv: `font-size:${kv.toFixed(1)}px;` };
+}
+/* grids of metric cards: each card's text follows the card's share of the box (designed at about 120 × 72 per card) */
+function gridFit(w, h, n, cols, vals) {
+  const g0 = 10; cols = Math.max(1, Math.min(cols, n || 1));
+  while (cols > 1 && (w - g0 * (cols - 1)) / cols < 100) cols--;   // narrow box: fewer columns rather than squeezed cards
+  const rows = Math.max(1, Math.ceil((n || 1) / cols));
+  const cw = (w - g0 * (cols - 1)) / cols, chh = (h - g0 * (rows - 1)) / rows;
+  const s = Math.max(.6, Math.min(4, chh / 72, cw / 120)), gap = g0 * Math.min(Math.max(s, .6), 1.8);
+  const len = Math.max(2, ...(vals || []).map(v => String(v).replace(/<[^>]*>/g, "").replace(/&[a-z#0-9]+;/gi, "x").length));
+  const kb = Math.max(10, Math.min(21 * s, (cw - 28 * s) / (len * .64), chh * .42));
+  return `class="rbw-pgrid fit" style="--c:${cols};--ks:${s.toFixed(3)};--kb:${kb.toFixed(1)}px;gap:${gap.toFixed(1)}px;`;
+}
 function chgHTML(c) {
   if (!c || c.chg == null) return "";
   const up = c.chg >= 0, t = c.abs ? (up ? "+" : "") + (c.metric === "net_sentiment" ? Math.round(c.chg) + " pts" : (c.chg * 100).toFixed(1) + " pts") : (up ? "+" : "") + (c.chg * 100).toFixed(1) + "%";
@@ -612,7 +630,8 @@ function widgetBody(el, doc, c, w, h) {
   if (k === "kpi") {
     const cmp = c.override !== "" && c.override != null ? { cur: null, chg: c.overrideChg !== "" ? parseFloat(c.overrideChg) / 100 : null } : metricCompare(doc, c, c.metric);
     const val = c.override !== "" && c.override != null ? esc(c.override) : fmtMetric(c.metric, cmp.cur);
-    return `<div class="rbw-kpi"><div class="rbw-kl">${esc(c.label || (c.platform && c.platform !== "all" ? (MRP[c.platform] || { n: "" }).n + " " : "") + met.l)}</div><div class="rbw-kv" style="color:${doc.theme.ink}">${val}</div>${chgHTML(cmp)}${cmp.prev != null ? `<div class="rbw-kp">vs ${fmtMetric(c.metric, cmp.prev)} previous ${doc.compare === "year" ? "year" : "period"}</div>` : ""}</div>`;
+    const fit = kpiFit(w, h, val);
+    return `<div class="rbw-kpi fit" ${fit.box}><div class="rbw-kl">${esc(c.label || (c.platform && c.platform !== "all" ? (MRP[c.platform] || { n: "" }).n + " " : "") + met.l)}</div><div class="rbw-kv" style="${fit.kv}color:${doc.theme.ink}">${val}</div>${chgHTML(cmp)}${cmp.prev != null ? `<div class="rbw-kp">vs ${fmtMetric(c.metric, cmp.prev)} previous ${doc.compare === "year" ? "year" : "period"}</div>` : ""}</div>`;
   }
   if (k === "line" || k === "area" || (k === "bar" && c.mode === "daily")) {
     const d = dailySeries(doc, c, c.metric, !!c.split);
@@ -781,13 +800,15 @@ function xstatsBody(doc, c, b, P, w, h) {
     ["Posts", fmtInt(cc.posts), chg(cc.posts, pp.posts)], ["Views", compact(cc.views), chg(cc.views, pp.views)], ["Engagements", compact(cc.engagements), chg(cc.engagements, pp.engagements)],
     ["Engagement rate", X.er(cc) != null ? pctf(X.er(cc)) : "–", ""], ["Avg. views / post", cc.posts ? compact(cc.views / cc.posts) : "–", ""],
     ["Likes", compact(cc.likes), chg(cc.likes, pp.likes)], ["Reposts", compact(cc.reposts), chg(cc.reposts, pp.reposts)], ["Replies", compact(cc.replies), chg(cc.replies, pp.replies)], ["Bookmarks", compact(cc.bookmarks), chg(cc.bookmarks, pp.bookmarks)]];
-  const kpis = `<div class="rbw-pgrid" style="--c:5;height:auto;align-content:start">${K.map(([l, v, x]) => `<div class="rbw-pcard" style="--a:#111"><i>${l}</i><b>${v}</b>${x || ""}</div>`).join("")}</div>`;
+  const kpiH = show === "kpis" ? Math.max(60, h - 24) : 150;
+  const kpis = `<div ${gridFit(w, kpiH, K.length, 5, K.map(x => x[1]))}height:${kpiH}px;align-content:stretch">${K.map(([l, v, x]) => `<div class="rbw-pcard" style="--a:#111"><i>${l}</i><b>${v}</b>${x || ""}</div>`).join("")}</div>`;
   const top = X.top.slice(0, clamp(+c.limit || 5, 1, 15));
   const table = top.length ? `<table class="rbw-tbl rbw-ptbl"><thead><tr><th>Post</th><th>Date</th><th>Views</th><th>Eng.</th><th>Rate</th></tr></thead><tbody>${top.map(t => `<tr><td class="t">${esc((t.text || "").slice(0, 90))}</td><td>${fmtD(localDay(new Date(t.published)))}</td><td>${t.views == null ? "–" : compact(t.views)}</td><td>${compact(t.eng)}</td><td>${t.views ? pctf(t.eng / t.views) : "–"}</td></tr>`).join("")}</tbody></table>` : `<div class="rbc-empty">No X posts in this period</div>`;
   const chart = (hh, ww) => cc.views ? svgBars({ w: ww || w, h: hh, labels: days.map(x => fmtD(x)), series: [{ name: "Views (by post date)", values: days.map(k => (X.daily[k] || {}).views || 0), color: "#111111" }], legend: false }) : `<div class="rbc-empty" style="height:${hh}px">No views on posts from this period</div>`;
   const handle = `<div class="rbw-sub" style="display:block;margin-bottom:6px">X · @${esc(X.prof.handle || "")} · the brand's own posts (public data)</div>`;
   /* single sections, so each can be placed on its own */
-  const big = (label, v, sub2) => `<div class="rbw-kpi" style="height:auto;padding:4px 0"><div class="rbw-kl">${label}</div><div class="rbw-kv" style="color:${doc.theme.ink || "#17132B"}">${v}</div>${sub2 || ""}</div>`;
+  const big = (label, v, sub2) => { const fit = kpiFit(w, h > 170 ? 110 : h, v);
+    return `<div class="rbw-kpi fit" ${fit.box.replace('style="', 'style="height:auto;padding:4px 0;')}><div class="rbw-kl">${label}</div><div class="rbw-kv" style="${fit.kv}color:${doc.theme.ink || "#17132B"}">${v}</div>${sub2 || ""}</div>`; };
   const perDay = (f, hh, colr, name) => (cc[f] ? svgBars({ w, h: hh, labels: days.map(x => fmtD(x)), series: [{ name, values: days.map(k => (X.daily[k] || {})[f] || 0), color: colr }], legend: false }) : `<div class="rbc-empty" style="height:${hh}px">No ${name.toLowerCase()} in this period</div>`);
   const prevLine = (a, z, fmt) => X.hasPrev && z != null ? `<span class="rbw-sub" style="display:block">Previous period: ${fmt(z)}</span>` : "";
   const room = h > 170, ch = Math.max(70, h - 92);
@@ -1134,7 +1155,7 @@ function paidViewsBody(doc, c, w, h) {
   const card = (l, v, z, sub) => `<div class="rbw-pcard" style="--a:${col}"><i>${l}</i><b>${v == null ? "–" : compact(v)}</b>${chg(v, z)}${sub || ""}</div>`;
   const side = 150, kh = 86, ch = Math.max(80, h - kh - 10);
   return `<div style="display:flex;flex-direction:column;gap:10px;height:100%">
-    <div class="rbw-pgrid" style="--c:4;height:${kh}px">${card((plat === "facebook" ? "Facebook" : "Instagram") + " followers", V.followers, null)}${card("Views", c0.T, p0.T)}${card("Reach", c0.reach, p0.reach)}${card("Content interactions", c0.inter, p0.inter)}</div>
+    <div ${gridFit(w, kh, 4, 4, [V.followers, c0.T, c0.reach, c0.inter].map(v => v == null ? "–" : compact(v)))}height:${kh}px">${card((plat === "facebook" ? "Facebook" : "Instagram") + " followers", V.followers, null)}${card("Views", c0.T, p0.T)}${card("Reach", c0.reach, p0.reach)}${card("Content interactions", c0.inter, p0.inter)}</div>
     <div style="display:flex;gap:12px;min-height:0;flex:1">
       <div style="flex:1;min-width:0">${svgLine({ w: w - side - 12, h: ch, labels: V.days.map(x => fmtD(x)), series: [{ name: "Views", values: c0.tot, color: "#3F6E73" }, { name: "From organic", values: c0.org, color: "#7AA7D9" }, { name: "From ads", values: c0.ads, color: "#B9D3EC" }] })}</div>
       <div style="width:${side}px;flex:none;display:flex;flex-direction:column;justify-content:center;gap:10px;font-size:11px">
@@ -1149,12 +1170,13 @@ function paidBody(el, doc, c, w, h) {
   const { S, D, b, P } = st;
   if (k === "paidkpi") {
     const m = c.pmetric || "spend", Sp = paidPrevSum(doc, c, P), ch = paidChg(S, Sp, m);
-    return `<div class="rbw-kpi"><div class="rbw-kl">${esc(c.label || paidLabel(m))}</div><div class="rbw-kv" style="color:${doc.theme.ink}">${paidFmt(S, m, true)}</div>${paidChgHTML(ch)}${Sp && Sp[m] != null ? `<div class="rbw-kp">vs ${paidFmt(Sp, m, true)} previous ${doc.compare === "year" ? "year" : "period"}</div>` : ""}</div>`;
+    const fit = kpiFit(w, h, paidFmt(S, m, true));
+    return `<div class="rbw-kpi fit" ${fit.box}><div class="rbw-kl">${esc(c.label || paidLabel(m))}</div><div class="rbw-kv" style="${fit.kv}color:${doc.theme.ink}">${paidFmt(S, m, true)}</div>${paidChgHTML(ch)}${Sp && Sp[m] != null ? `<div class="rbw-kp">vs ${paidFmt(Sp, m, true)} previous ${doc.compare === "year" ? "year" : "period"}</div>` : ""}</div>`;
   }
   if (k === "paidsummary") {
     const ms = (c.pmetrics || []).filter(m => PAID_K.some(x => x[0] === m)), Sp = paidPrevSum(doc, c, P);
     if (!ms.length) return `<div class="rbc-empty">Tick at least one metric</div>`;
-    return `<div class="rbw-pgrid" style="--c:${clamp(+c.cols || 4, 1, 6)}">${ms.map(m => { const d = PAID_K.find(x => x[0] === m); return `<div class="rbw-pcard" style="--a:#${d[2]}"><i>${esc(d[1])}</i><b>${paidFmt(S, m, true)}</b>${paidChgHTML(paidChg(S, Sp, m))}</div>`; }).join("")}</div>`;
+    return `<div ${gridFit(w, h, ms.length, clamp(+c.cols || 4, 1, 6), ms.map(m => paidFmt(S, m, true)))}">${ms.map(m => { const d = PAID_K.find(x => x[0] === m); return `<div class="rbw-pcard" style="--a:#${d[2]}"><i>${esc(d[1])}</i><b>${paidFmt(S, m, true)}</b>${paidChgHTML(paidChg(S, Sp, m))}</div>`; }).join("")}</div>`;
   }
   if (k === "paidtrend") {
     const m = PAID_DAILY.some(x => x[0] === c.pmetric) ? c.pmetric : "spend";
@@ -1729,6 +1751,7 @@ function startResize(ev, h, px, py) {
     }
     Object.assign(e, { x: Math.round(nx), y: Math.round(ny), w: Math.round(nw), h: Math.round(nh) });
     if (node) { Object.assign(node.style, { left: e.x + "px", top: e.y + "px", width: e.w + "px", height: e.h + "px" }); }
+    if (node && e.type === "widget" && /^(kpi|paidkpi|paidsummary|paidviews|xstats)$/.test(e.props.kind)) node.innerHTML = elInner(e, ST.doc, fieldValues(ST.doc, ST.page, ST.doc.pages.length), "edit");   // metric text follows the box live
     drawOverlay(guides);
   };
   const up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); ST.drag = false; commit("resize"); renderStage(); renderNavSoon(); renderRight(); };

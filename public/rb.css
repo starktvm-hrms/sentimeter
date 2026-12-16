@@ -137,6 +137,7 @@
 .rbc-pie{display:flex;flex-direction:column;align-items:center;height:100%;justify-content:center}.rbc-pie.rbc-side{flex-direction:row;gap:14px}.rbc-pie.rbc-side .rbc-leg{flex-direction:column;gap:8px;font-size:12px}
 .rbw-kpi{display:flex;flex-direction:column;height:100%;justify-content:center;gap:3px}
 .rbw-kl{font-size:12px;color:#6b6585;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rbw-kv{font-size:30px;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+.rbw-kpi.fit .rbw-kl{font-size:calc(12px * var(--ks))}.rbw-kpi.fit .rbw-chg{font-size:calc(12.5px * var(--ks))}.rbw-kpi.fit .rbw-kp{font-size:calc(10.5px * var(--ks))}
 .rbw-chg{font-size:12.5px;font-weight:700}.rbw-chg.up{color:#16a34a}.rbw-chg.down{color:#dc2626}.rbw-kp{font-size:10.5px;color:#8a85a3}
 .rbw-tbl{width:100%;border-collapse:collapse;font-size:11.5px}.rbw-tbl th{background:#F4F2FB;color:#4b4766;font-weight:700;text-align:right;padding:7px 8px;font-size:10.5px;text-transform:uppercase;letter-spacing:.02em}
 .rbw-tbl th:first-child,.rbw-tbl td:first-child{text-align:left}.rbw-tbl td{padding:7px 8px;border-bottom:1px solid #eeecf5;text-align:right;white-space:nowrap}.rbw-tbl tfoot td{font-weight:700;border-bottom:0}
@@ -237,6 +238,9 @@
 .rbw-pcard i{display:block;font-style:normal;font-size:10.5px;font-weight:700;color:#6b6585;text-transform:uppercase;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rbw-pcard b{display:block;font-size:21px;font-weight:800;letter-spacing:-.02em;margin:3px 0 1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rbw-pcard .rbw-chg{font-size:11px}
+.rbw-pgrid.fit .rbw-pcard{padding:calc(10px * var(--ks)) calc(12px * var(--ks)) calc(10px * var(--ks)) calc(16px * var(--ks));border-radius:calc(10px * var(--ks));display:flex;flex-direction:column;justify-content:center}
+.rbw-pgrid.fit .rbw-pcard:before{width:calc(4px * var(--ks))}.rbw-pgrid.fit .rbw-pcard i{font-size:calc(10.5px * var(--ks))}.rbw-pgrid.fit .rbw-pcard b{font-size:var(--kb);margin:calc(3px * var(--ks)) 0 calc(1px * var(--ks))}
+.rbw-pgrid.fit .rbw-chg{font-size:calc(11px * var(--ks))}.rbw-pgrid.fit .rbw-sub,.rbw-kpi.fit .rbw-sub{font-size:calc(9.5px * var(--ks))}
 .rbw-sub{font-size:9.5px;color:#8a85a3;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rbw-ptbl td.t{text-align:left;max-width:220px;white-space:normal}.rbw-ptbl th:first-child{text-align:left}
 .rbw-adprev{display:grid;grid-template-columns:repeat(var(--n,1),minmax(0,1fr));gap:14px;height:100%}

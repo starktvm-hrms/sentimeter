@@ -358,6 +358,7 @@ function startResize(ev, h, px, py) {
     }
     Object.assign(e, { x: Math.round(nx), y: Math.round(ny), w: Math.round(nw), h: Math.round(nh) });
     if (node) { Object.assign(node.style, { left: e.x + "px", top: e.y + "px", width: e.w + "px", height: e.h + "px" }); }
+    if (node && e.type === "widget" && /^(kpi|paidkpi|paidsummary|paidviews|xstats)$/.test(e.props.kind)) node.innerHTML = elInner(e, ST.doc, fieldValues(ST.doc, ST.page, ST.doc.pages.length), "edit");   // metric text follows the box live
     drawOverlay(guides);
   };
   const up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); ST.drag = false; commit("resize"); renderStage(); renderNavSoon(); renderRight(); };
