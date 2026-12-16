@@ -410,6 +410,7 @@ function onField(ev, final) {
     if (act === "pcamp" && (e.props.cfg.adsets || []).length) e.props.cfg.adsets = [];
     commit("filter"); renderStage(); renderNavSoon(); renderRight(); return; }
   if (act === "pmetric" && final) { const e = selEls()[0]; e.props.cfg.pmetrics = $qa('[data-act="pmetric"]:checked', $q("#rb-right")).map(x => x.value); commit("metrics"); renderStage(); }
+  if (act === "tnet" && final) { const e = selEls()[0]; e.props.cfg.nets = $qa('[data-act="tnet"]:checked', $q("#rb-right")).map(x => x.value); commit("platforms"); renderStage(); renderNavSoon(); renderRight(); return; }
   if (act === "tmetric" && final) { const e = selEls()[0]; e.props.cfg.metrics = $qa('[data-act="tmetric"]:checked', $q("#rb-right")).map(x => x.value); commit("columns"); renderStage(); }
   if (act === "wperiod" && final) { const e = selEls()[0]; e.props.cfg.period = v === "report" ? null : v === "custom" ? { preset: "custom", from: rbPeriod(doc).from, to: rbPeriod(doc).to } : { preset: v }; commit("period"); renderStage(); renderRight(); }
   if ((act === "wfrom" || act === "wto") && final) { const e = selEls()[0], p = e.props.cfg.period; p[act === "wfrom" ? "from" : "to"] = v; commit("period"); renderStage(); }

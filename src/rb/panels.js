@@ -188,6 +188,16 @@ function widgetPanel(e) {
         ? `<div class="rb-note" style="margin:0">${Math.round(p.auto).toLocaleString("en-US")} <i>(automatic)</i></div>`
         : `<input type="text" inputmode="numeric" data-fman="${net}|${p.mk}" value="${p.manual ? Math.round(p.v) : ""}" placeholder="Followers on ${esc(ordDate(p.day))}">`}</div>`).join("")}
         <p class="rb-note" style="margin-top:4px">${miss.length ? "Only months without an automatic count can be typed. They're saved for the brand, so the report deck and the group report use them too; an automatic count always replaces them." : "All counts came automatically."}</p>`; })(),
+    tnets: `<div class="rb-f"><span>Platforms</span><div class="rb-chks">${FOLLOW_NETS.map(([k, nl]) => `<label class="rb-chk"><input type="checkbox" data-act="tnet" value="${k}" ${(c.nets || []).includes(k) ? "checked" : ""}> ${esc(nl)}</label>`).join("")}</div><em>None ticked = every platform with follower counts.</em></div>`,
+    tmonths: F("Months", inSel(ck("months"), [1, 2, 3, 4, 6, 12].map(m => [m, m === 1 ? "Reporting month only" : m === 2 ? "Reporting month and the month before" : m + " months"]), String(c.months || 2)), "Followers at the end of each month, up to the report's month (to date for the current month). % growth is on the month before."),
+    tnum: F("Numbers", inSel(ck("tnum"), [["intl", "2,143,080"], ["in", "21,43,080"], ["plain", "2143080"], ["compact", "2.1M"]], c.tnum || "intl")),
+    thc1: F("Platform header colour", inCol(ck("thc1"), c.thc1 || "#000000")),
+    thc2: F("Column header colour", inCol(ck("thc2"), c.thc2 || "#4285F4")),
+    tmanual: (() => { const b = brandOf(ST.doc, c); if (!b) return ""; const Pp = rbPeriod(ST.doc, c.period), end = Pp.allDays[Pp.allDays.length - 1] || localDay(new Date()), n = clamp(+c.months || 2, 1, 12);
+      const nets = followtblNets(b, c, end, n); if (!nets.length) return "";
+      const blocks = nets.map(([k, nl]) => { const Fm = followCmp(b, k, end, n + 1), miss = Fm.pts.filter(p => p.auto == null);
+        return miss.length ? `<div class="rb-subh">${esc(nl)}</div>${miss.map(p => `<div class="rb-f"><span>${esc(p.label)}${p.cur ? "" : " · end of month"}</span><input type="text" inputmode="numeric" data-fman="${k}|${p.mk}" value="${p.manual ? Math.round(p.v) : ""}" placeholder="${k === "youtube" ? "Subscribers" : "Followers"} on ${esc(ordDate(p.day))}"></div>`).join("")}` : ""; }).join("");
+      return `<div class="rb-subh">Missing counts</div>${blocks || `<p class="rb-note">All counts came automatically.</p>`}${blocks ? `<p class="rb-note" style="margin-top:4px">Only months without an automatic count can be typed (the first one is the month before the table, for its % growth). They're saved for the brand and used everywhere; an automatic count always replaces them.</p>` : ""}`; })(),
     flayout: F("Show", inSel(ck("flayout"), [["side", "Sentence and bars"], ["chart", "Bars only"], ["text", "Sentence only"]], c.flayout || "side")),
     fcolor: F("Bar colour", inCol(ck("fcolor"), c.fcolor), "Empty = the report's accent colour"),
     fzero: inChk(ck("fzero"), c.fzero, "Start bars at zero (otherwise small changes are made visible)"),

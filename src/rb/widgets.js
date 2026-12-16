@@ -41,10 +41,11 @@ const WIDGETS = {
   contentcmp: { label: "Content type comparison", ic: "bar", w: 460, h: 330, cfg: { cby: "format", platform: "all" } },
   audience: { label: "Audience & demographics", ic: "geo", w: 698, h: 460, cfg: { showTitle: false, net: "instagram", ashow: "all", limit: 8 } },
   followcmp: { label: "Monthly follower comparison", ic: "growth", w: 698, h: 360, cfg: { showTitle: false, net: "facebook", months: 2, flayout: "side", fzero: false, fcolor: "" } },
+  followtbl: { label: "Follower comparison table", ic: "table", w: 698, h: 220, cfg: { showTitle: false, nets: [], months: 2, thc1: "#000000", thc2: "#4285F4", tnum: "intl" } },
   pagecard: { label: "Brand page preview", ic: "posts", w: 698, h: 380, cfg: { showTitle: false, net: "facebook", pcover: true, pbio: true, pstats: true, pmeta: true, coverImg: "", picImg: "", bioText: "" } },
   compposts: { label: "Competitor posts", ic: "competitor", w: 698, h: 360, cfg: { net: "fb", cmetric: "eng", cstyle: "bars", group: "all", limit: 10 } }
 };
-const WIDGET_GROUPS = [["Metrics", ["kpi", "table", "platcompare", "growth", "followcmp", "audience"]], ["Charts", ["line", "bar", "area", "pie", "donut"]],
+const WIDGET_GROUPS = [["Metrics", ["kpi", "table", "platcompare", "growth", "followcmp", "followtbl", "audience"]], ["Charts", ["line", "bar", "area", "pie", "donut"]],
   ["Listening & competitors", ["sentiment", "topmentions", "hashtags", "geo", "competitor", "sov"]], ["Content", ["pagecard", "contentmix", "contentcmp", "postlist", "topposts"]], ["X (public data)", ["xstats"]]];
 
 function manualRows(txt) {
@@ -202,6 +203,7 @@ function widgetBody(el, doc, c, w, h) {
   if (k === "xstats") return xstatsBody(doc, c, b, P, w, h);
   if (k === "pagecard") return pagecardBody(doc, c, b, w, h);
   if (k === "followcmp") return followcmpBody(doc, c, b, P, w, h);
+  if (k === "followtbl") return followtblBody(doc, c, b, P, w, h);
   if (k === "contentmix" || k === "contentcmp") { const M = model(b, P), ps = postsOf(M, c.platform, c.campaign);
     if (ps.length < 1) return `<div class="rbc-empty">No posts in this period</div>`;
     const by = c.cby === "category" || (c.cby === "auto" && ((((b.extra || {}).config || {}).categories) || []).length) ? "category" : "format", rows = contentRows(ps, by, b);
@@ -239,6 +241,35 @@ function widgetBody(el, doc, c, w, h) {
 
 const net0 = c => AUD_NETS.some(x => x[0] === c.net) ? c.net : "instagram";
 /* Monthly follower comparison: the shared followCmp / followCmpHTML (app), at the element's size */
+/* Follower comparison table: months down the side, each platform's followers and % growth on the previous month */
+function followtblNets(b, c, end, n) {
+  const pick = (c.nets || []).filter(k => FOLLOW_NETS.some(x => x[0] === k));
+  const ord = ["facebook", "instagram", "x", "youtube", "linkedin", "tiktok", "pinterest", "reddit"], nets = FOLLOW_NETS.slice().sort((p, q) => ord.indexOf(p[0]) - ord.indexOf(q[0]));
+  return (pick.length ? nets.filter(x => pick.includes(x[0])) : nets.filter(([k]) => followCmp(b, k, end, n + 1).has));
+}
+function followtblBody(doc, c, b, P, w, h) {
+  const end = P.allDays[P.allDays.length - 1] || localDay(new Date()), n = clamp(+c.months || 2, 1, 12);
+  const nets = followtblNets(b, c, end, n);
+  if (!nets.length) return `<div class="rbc-empty">No follower counts for ${esc(b.name)} in these months yet. Tick the platforms in this element's Content tab and type the missing counts there.</div>`;
+  const nf = { in: v => Math.round(v).toLocaleString("en-IN"), intl: v => Math.round(v).toLocaleString("en-US"), plain: v => String(Math.round(v)), compact: v => compact(v) }[c.tnum] || (v => Math.round(v).toLocaleString("en-US"));
+  const data = nets.map(([k, nl]) => ({ k, nl, F: followCmp(b, k, end, n + 1) }));
+  const cols = 1 + nets.length * 2, fs = clamp(Math.min(w / (cols * 6.4), h / ((n + 2) * 2.5)), 7, 26), pad = Math.round(fs * .45);
+  const bd = "1px solid #3a3a3a", cell = (x, st) => `<td style="border:${bd};padding:${pad}px ${Math.round(pad * .7)}px;text-align:center;${st || ""}">${x}</td>`;
+  const h1 = c.thc1 || "#000000", h2 = c.thc2 || "#4285F4", tx = col => { const m = /^#([0-9a-f]{6})$/i.exec(col || ""); if (!m) return "#fff"; const v = parseInt(m[1], 16), L = .299 * (v >> 16) + .587 * (v >> 8 & 255) + .114 * (v & 255); return L > 160 ? "#111" : "#fff"; };
+  const rows = [];
+  for (let i = 1; i <= n; i++) {
+    const tds = data.map(({ F }) => { const p = F.pts[i], q = F.pts[i - 1];
+      const g = p && q && p.v != null && q.v != null && q.v ? (p.v - q.v) / q.v * 100 : null;
+      return cell(p && p.v != null ? nf(p.v) : "–") + cell(g == null ? "–" : (g < 0 ? "-" : "") + Math.abs(g).toFixed(2) + "%"); }).join("");
+    const p0 = data[0].F.pts[i];
+    rows.push(`<tr>${cell(esc(p0.label), "white-space:nowrap")}${tds}</tr>`);
+  }
+  return `<table class="rbw-ftbl" style="width:100%;height:100%;border-collapse:collapse;table-layout:fixed;font-size:${fs.toFixed(1)}px;color:${doc.theme.ink || "#17132B"};background:#fff">
+    <colgroup><col style="width:${(100 / (cols + .6) * 1.6).toFixed(2)}%">${data.map(() => "<col><col>").join("")}</colgroup>
+    <thead><tr><td rowspan="2" style="border:${bd};text-align:center;padding:${pad}px">Month</td>${data.map(d => `<td colspan="2" style="border:${bd};background:${h1};color:${tx(h1)};text-align:center;padding:${pad}px">${esc(d.nl)}</td>`).join("")}</tr>
+    <tr>${data.map(d => `<td style="border:${bd};background:${h2};color:${tx(h2)};text-align:center;padding:${pad}px ${Math.round(pad * .5)}px">${d.k === "youtube" ? "Subscribers" : "Followers"}</td><td style="border:${bd};background:${h2};color:${tx(h2)};text-align:center;padding:${pad}px ${Math.round(pad * .5)}px">% Growth</td>`).join("")}</tr></thead>
+    <tbody>${rows.join("")}</tbody></table>`;
+}
 function followcmpBody(doc, c, b, P, w, h) {
   const net = FOLLOW_NETS.some(x => x[0] === c.net) ? c.net : "facebook", nl = FOLLOW_NETS.find(x => x[0] === net)[1];
   const F = followCmp(b, net, P.allDays[P.allDays.length - 1] || localDay(new Date()), clamp(+c.months || 2, 2, 12));
@@ -308,6 +339,7 @@ function widgetFields(k) {
     xstats: [...brand, "xshow", "limit", ...per],
     pagecard: [...brand, "pnet", "pparts", "pimgs"],
     followcmp: [...brand, "fnet", "fmonths", "fmanual", "flayout", "fcolor", "fzero"],
+    followtbl: [...brand, "tnets", "tmonths", "tnum", "thc1", "thc2", "tmanual"],
     audience: [...brand, "anet", "ashow", "limit", "aman"],
     contentmix: [...brand, "platform", "cby", "campaign", ...per], contentcmp: [...brand, "platform", "cby", "campaign", ...per],
     compposts: [...brand, "net3", "cmetric", "cstyle", "group", "limit", ...per]
