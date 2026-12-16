@@ -4272,7 +4272,7 @@ function smaSettingsYT(b){
   return `<div class="card"><div class="card-head"><h2><span class="src" style="background:var(--neg);margin-right:8px">YT</span>YouTube API integration</h2><span class="pill ${ok?"pos":configured?"neu":"neg"}">${ok?((yt.channels||[]).length>1?yt.channels.length+" channels":"Connected"):configured?"Ready to connect":"Not set up"}</span></div><div class="card-body">
     ${appLine("youtube",yt.client_id,yt.has_client_secret,yt.app_mismatch,"Add another channel")}
     <ol class="steps">
-      <li>While the workspace Google app is in <b>Testing</b>, add this channel's Google account as a test user (Google Auth Platform > Audience).</li>
+      <li>Until Google verifies the workspace Google app, Google shows "Google hasn't verified this app" during sign-in: click <b>Go to Sentimeter (unsafe)</b> to continue (it's your own app). If the app is set to Testing instead, add the channel's Google account as a test user first (Google Auth Platform › Audience).</li>
       <li>Click <b>Connect YouTube</b> and, in Google's account chooser, pick the channel's account (or its Brand Account). Repeat to add more channels.</li>
     </ol>
     ${yt.last_error?`<p class="neg-c" style="margin:0">${esc(yt.last_error)}</p>`:""}
