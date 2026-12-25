@@ -23,12 +23,10 @@ are rate limited per visitor.
   GET  /api/sma/meta/start?brand=<id>  -> Facebook Login;  GET /api/sma/meta/callback
   GET  /api/sma/brands/<id>/youtube, POST /api/sma/brands/<id>/youtube/{sync,disconnect}
   GET  /api/sma/youtube/start?brand=<id>  -> Google sign-in;  GET /api/sma/youtube/callback
-  GET  /api/sma/x/start?brand=<id>  -> X sign-in (posting);  GET /api/sma/x/callback;  POST /api/sma/brands/<id>/x/disconnect
   GET /api/sma/rb/reports[/<id>], DELETE /api/sma/rb/reports/<id>, GET /api/sma/rb/assets/<file>   custom report builder
   POST /api/upload/rb/reports/<id|new> (JSON document), POST /api/upload/rb/assets (raw image/video)
   GET/PUT /api/sma/groups  named brand groups for multi-brand reports
   GET/PUT /api/sma/apps   shared LinkedIn / Meta / Google apps used by every brand (secrets write-only)
-  POST /api/upload/sma/<id>/video   (raw video body, streamed to disk; nginx allows large bodies only here)
   GET  /api/settings   settings, which keys are set (never their values), usage
   PUT  /api/settings   save accounts, actors, keyword search toggles, monthly limit
   POST /api/keys       set the Apify tokens (default, meta, x_linkedin, other) and YOUTUBE_API_KEY (write-only)
@@ -52,7 +50,6 @@ import sma_youtube  # noqa: E402  (Social Media Analytics: YouTube)
 import sma_pinterest  # noqa: E402
 import sma_reddit  # noqa: E402
 import sma_extra  # noqa: E402  (report settings, X and competitors via Apify)
-import sma_x  # noqa: E402  (publishing to X)
 import sma_rb  # noqa: E402  (custom report builder)
 import sma_ads  # noqa: E402  (paid ads: Meta Marketing API, read-only)
 
@@ -464,7 +461,7 @@ class H(BaseHTTPRequestHandler):
             if self.command in meths and re.fullmatch(rx, path):
                 self.send(403, {"error": "Only an admin can do this."})
                 return True
-        ids = re.findall(r"^/api/(?:sma/brands|upload/sma|sma/rb/brandstyle)/(b[0-9a-f]{8})", path) + re.findall(r"(?:^|&)brand=(b[0-9a-f]{8})", qs)
+        ids = re.findall(r"^/api/(?:sma/brands|sma/rb/brandstyle)/(b[0-9a-f]{8})", path) + re.findall(r"(?:^|&)brand=(b[0-9a-f]{8})", qs)
         write = self.command != "GET" or re.fullmatch(r"/api/sma/[a-z]+/start", path)
         if any(not (self.brand_ok(b) if write else self.brand_view(b)) for b in ids):   # group-report brands: reading only
             self.send(403, {"error": "You don't have access to this brand."})
@@ -623,7 +620,6 @@ class H(BaseHTTPRequestHandler):
         if counts and out["meta"]["page_connected"]:
             out["meta_summary"] = sma_meta.summary(sma_meta.data(b["id"]))
         out["youtube"] = sma_youtube.public(b)
-        out["xpub"] = sma_x.public(b)
         out["extra"] = sma_extra.public(b)
         if counts and out["youtube"].get("channel_id"):
             out["youtube_summary"] = sma_youtube.summary(sma_youtube.data(b["id"]))
@@ -773,7 +769,7 @@ class H(BaseHTTPRequestHandler):
                     if bid and not err:
                         mod.sync_async(bid, full=True)
                     return self.redirect(f"/#sma-{bid}-settings" if bid else "/#sma") or True
-            pr = re.fullmatch(r"/api/sma/brands/(b[0-9a-f]{8})/(pinterest|reddit)(?:/(sync|disconnect|settings))?", path)
+            pr = re.fullmatch(r"/api/sma/brands/(b[0-9a-f]{8})/(pinterest|reddit)(?:/(sync|disconnect))?", path)
             if pr:
                 bid, net, action = pr.group(1), pr.group(2), pr.group(3)
                 mod = sma_pinterest if net == "pinterest" else sma_reddit
@@ -789,32 +785,7 @@ class H(BaseHTTPRequestHandler):
                 if action == "disconnect" and m == "POST":
                     mod.disconnect(bid)
                     return self.send(200, {"brand": self.pub_brand(sma.get_brand(bid), False)}) or True
-                if action == "settings" and m == "POST":
-                    body = self.body()
-                    try:
-                        if net == "pinterest":
-                            mod.set_board(bid, str(body.get("board_id") or ""))
-                        else:
-                            mod.set_subreddit(bid, body.get("subreddit"))
-                    except ValueError as e:
-                        return self.send(400, {"error": str(e)}) or True
-                    return self.send(200, {"brand": self.pub_brand(sma.get_brand(bid), False)}) or True
                 return self.send(405, {"error": "Method not allowed"}) or True
-            if path == "/api/sma/x/start" and m == "GET":
-                try:
-                    return self.redirect(sma_x.start(q.get("brand", ""), email)) or True
-                except (ValueError, KeyError) as e:
-                    sma.update_brand_record(q.get("brand", ""), lambda r: r.setdefault("xpub", {}).update({"last_error": str(e)}))
-                    return self.redirect(f"/#sma-{q.get('brand', '')}-settings") or True
-            if path == "/api/sma/x/callback" and m == "GET":
-                bid, err = sma_x.callback(q, email)
-                return self.redirect(f"/#sma-{bid}-settings" if bid else "/#sma") or True
-            xd = re.fullmatch(r"/api/sma/brands/(b[0-9a-f]{8})/xpub/disconnect", path)
-            if xd and m == "POST":
-                if not sma.get_brand(xd.group(1)):
-                    return self.send(404, {"error": "Brand not found"}) or True
-                sma_x.disconnect(xd.group(1))
-                return self.send(200, {"brand": self.pub_brand(sma.get_brand(xd.group(1)), False)}) or True
             yt = re.fullmatch(r"/api/sma/brands/(b[0-9a-f]{8})/youtube(?:/(sync|disconnect|select|remove))?", path)
             if yt:
                 bid, action = yt.group(1), yt.group(2)
@@ -836,44 +807,6 @@ class H(BaseHTTPRequestHandler):
                 if action == "disconnect" and m == "POST":
                     sma_youtube.disconnect(bid)
                     return self.send(200, {"brand": self.pub_brand(sma.get_brand(bid), False)}) or True
-                return self.send(405, {"error": "Method not allowed"}) or True
-            if path == "/api/sma/publish/recent" and m == "GET":
-                since = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("since", [""])[0][:40]
-                return self.send(200, {"now": sma.iso(), "next_due": sma_extra.next_due(), "posts": [p for p in (sma_extra.recent_results(since) if since else []) if self.brand_ok(p["bid"])]}) or True   # no since: just the server's clock
-            if path == "/api/sma/publish/multi" and m == "POST":
-                try:
-                    body = self.body()
-                    if any(not self.brand_ok(str((t or {}).get("bid"))) for t in body.get("targets") or []):
-                        return self.send(403, {"error": "You don't have access to one of these brands."}) or True
-                    return self.send(200, sma_extra.save_multi(body, email)) or True
-                except ValueError as e:
-                    return self.send(400, {"error": str(e)}) or True
-            ps = re.fullmatch(r"/api/sma/brands/(b[0-9a-f]{8})/(posts|posts/(p[0-9a-f]{10})|posts/media|media/(m[0-9a-f]{12}))", path)
-            if ps:
-                bid = ps.group(1)
-                if not sma.get_brand(bid):
-                    return self.send(404, {"error": "Brand not found"}) or True
-                if ps.group(2) == "posts" and m == "GET":
-                    return self.send(200, {"posts": sma_extra.posts(bid)}) or True
-                if ps.group(2) == "posts" and m == "POST":
-                    return self.send(200, {"post": sma_extra.save_post(bid, self.body(), email)}) or True
-                if ps.group(3) and m == "DELETE":
-                    sma_extra.delete_post(bid, ps.group(3))
-                    return self.send(200, {"ok": True}) or True
-                if ps.group(2) == "posts/media" and m == "POST":
-                    return self.send(200, {"id": sma_extra.save_media(bid, self.body().get("data_url"))}) or True
-                if ps.group(4) and m == "GET":
-                    raw, ctype = sma_extra.media_bytes(bid, ps.group(4))
-                    if not raw:
-                        return self.send(404, {"error": "Not found"}) or True
-                    self.send_response(200)
-                    self.send_header("Content-Type", ctype)
-                    self.send_header("Cache-Control", "private, max-age=86400")
-                    self.send_header("X-Content-Type-Options", "nosniff")
-                    self.send_header("Content-Length", str(len(raw)))
-                    self.end_headers()
-                    self.wfile.write(raw)
-                    return True
                 return self.send(405, {"error": "Method not allowed"}) or True
             pr = re.fullmatch(r"/api/sma/brands/(b[0-9a-f]{8})/promoted", path)
             if pr and m == "POST":
@@ -1050,7 +983,6 @@ class H(BaseHTTPRequestHandler):
                     sma.update_brand(bid, body)
                     sma_meta.update(bid, body)
                     sma_youtube.update(bid, body)
-                    sma_x.update(bid, body)
                     sma_extra.update(bid, body)
                     return self.send(200, {"brand": self.pub_brand(sma.get_brand(bid))}) or True
                 if m == "DELETE":
@@ -1121,16 +1053,6 @@ class H(BaseHTTPRequestHandler):
                 self.wfile.write(chunk)
                 left -= len(chunk)
 
-    def do_HEAD(self):
-        pv = re.fullmatch(r"/api/public/media/(b[0-9a-f]{8})/(v[0-9a-f]{12})/([0-9a-f]{40})\.(mp4|mov|webm|m4v)", self.path.split("?")[0])
-        ok = pv and hmac.compare_digest(pv.group(3), sma_extra.media_sig(pv.group(1), pv.group(2)))
-        if not ok:
-            self.send_response(404)
-            self.send_header("Content-Length", "0")
-            self.end_headers()
-            return
-        self.send_file(sma_extra.video_path(pv.group(1), pv.group(2)))
-
     def body(self):
         n = int(self.headers.get("Content-Length") or 0)
         if n > 65536:
@@ -1155,26 +1077,8 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.auth_routes():
             return
-        if re.match(r"/api/sma/(linkedin|meta|youtube|x|pinterest|reddit)/callback", self.path) and not session_user(self.token()):
+        if re.match(r"/api/sma/(linkedin|meta|youtube|pinterest|reddit)/callback", self.path) and not session_user(self.token()):
             return self.redirect("/#login")
-        pv = re.fullmatch(r"/api/public/media/(b[0-9a-f]{8})/(v[0-9a-f]{12})/([0-9a-f]{40})\.(mp4|mov|webm|m4v)", self.path.split("?")[0])
-        if pv:  # post videos for Meta to fetch: same signed-link rule as images
-            ok = hmac.compare_digest(pv.group(3), sma_extra.media_sig(pv.group(1), pv.group(2)))
-            return self.send_file(sma_extra.video_path(pv.group(1), pv.group(2)) if ok else None)
-        pm = re.fullmatch(r"/api/public/media/(b[0-9a-f]{8})/(m[0-9a-f]{12})/([0-9a-f]{40})\.jpg", self.path.split("?")[0])
-        if pm:  # post images for Meta to fetch: unguessable signed link, no login
-            ok = hmac.compare_digest(pm.group(3), sma_extra.media_sig(pm.group(1), pm.group(2)))
-            raw, ctype = sma_extra.media_bytes(pm.group(1), pm.group(2)) if ok else (None, None)
-            if not raw:
-                return self.send(404, {"error": "Not found"})
-            self.send_response(200)
-            self.send_header("Content-Type", ctype)
-            self.send_header("Cache-Control", "public, max-age=86400")
-            self.send_header("X-Content-Type-Options", "nosniff")
-            self.send_header("Content-Length", str(len(raw)))
-            self.end_headers()
-            self.wfile.write(raw)
-            return
         if not self.authed() or self.user_routes() or self.sma_routes():
             return
         if self.path.split("?")[0] in ("/api/data/mentions.json", "/api/data/imported.json"):
@@ -1264,9 +1168,8 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, {"ok": True})
         self.send(404, {"error": "Not found"})
 
-    def upload_video(self):
-        """POST /api/upload/sma/<brand>/video with the raw file as the body. Returns True when handled."""
-        um = re.fullmatch(r"/api/upload/sma/(b[0-9a-f]{8})/video", self.path.split("?")[0])
+    def upload_raw(self):
+        """POST /api/upload/rb/... (report builder documents and assets, raw body). Returns True when handled."""
         rb = re.fullmatch(r"/api/upload/rb/(assets|reports/(new|r[0-9a-f]{10}))", self.path.split("?")[0])
         if rb:
             self.close_connection = True
@@ -1295,21 +1198,10 @@ class H(BaseHTTPRequestHandler):
                 return self.send(400, {"error": str(e)}) or True
             except KeyError as e:
                 return self.send(404, {"error": str(e).strip("'")}) or True
-        if not um:
-            return False
-        self.close_connection = True
-        if not self.authed() or self.limited(240):
-            return True
-        if not sma.get_brand(um.group(1)):
-            return self.send(404, {"error": "Brand not found"}) or True
-        try:
-            vid, size = sma_extra.save_video(um.group(1), self.rfile, int(self.headers.get("Content-Length") or 0), self.headers.get("Content-Type"))
-        except ValueError as e:
-            return self.send(400, {"error": str(e)}) or True
-        return self.send(200, {"id": vid, "size": size}) or True
+        return False
 
     def do_POST(self):
-        if self.upload_video():
+        if self.upload_raw():
             return
         if self.auth_routes() or not self.authed() or self.limited(240) or self.user_routes() or self.sma_routes():
             return
@@ -1441,10 +1333,6 @@ def scheduler():
                                      env={**os.environ, **read_env()})
         except Exception as e:
             sys.stderr.write(f"scheduler error: {e}\n")
-        try:
-            sma_extra.publish_due()
-        except Exception as e:
-            sys.stderr.write(f"publisher: {e}\n")
         time.sleep(30)
 
 

@@ -3,8 +3,8 @@
 Two uses of the one workspace Reddit app (a "web app" at reddit.com/prefs/apps):
   - Listening: an app-only token (client credentials) for Reddit search in the daily collection
     (fetch.src_reddit), more reliable than the unauthenticated JSON endpoints.
-  - A brand's own Reddit account: OAuth sign-in (identity, read, history, submit) -> profile, karma,
-    followers, the account's posts with score and comments, and posting text or link posts.
+  - A brand's own Reddit account: OAuth sign-in (identity, read, history) -> profile, karma,
+    followers, and the account's posts with score and comments.
 
 Reddit doesn't publish views or reach for posts. Data: /var/lib/sentimeter/sma/<brand>/reddit.json.
 Tokens and the app secret live in secrets.json (mode 600) and never leave the server.
@@ -19,7 +19,7 @@ TOKEN = os.environ.get("SENTIMETER_RD_TOKEN_URL", "https://www.reddit.com/api/v1
 API = os.environ.get("SENTIMETER_RD_API_BASE", "https://oauth.reddit.com").rstrip("/")
 UA = "web:sentimeter:1.0 (social media reporting by Stark Agency)"
 REDIRECT_PATH = "/api/sma/reddit/callback"
-SCOPES = "identity read history submit"
+SCOPES = "identity read history"   # read-only
 STATES = {}
 APP_TOKEN = {}
 
@@ -66,7 +66,6 @@ def public(b):
     r["has_client_secret"] = bool(sma.app_secret("reddit"))
     r["redirect_uri"] = redirect_uri()
     r["app_mismatch"] = sma.app_mismatch("reddit", r, r["connected"])
-    r["can_post"] = r["connected"] and "submit" in str(r.get("granted_scopes") or "").split()
     return r
 
 
@@ -86,10 +85,6 @@ def friendly(msg):
         return "Reddit did not recognise the Client ID or secret. Copy both again from reddit.com/prefs/apps and save."
     if "invalid_grant" in low:
         return "Reddit ended the connection. Click Connect Reddit again in Brand settings."
-    if "ratelimit" in low:
-        return "Reddit is limiting how often this account can post. Try again later. (" + str(msg)[:160] + ")"
-    if "subreddit_noexist" in low or "subreddit_notallowed" in low or "no_selfs" in low or "no_links" in low:
-        return "Reddit refused the post for this subreddit: " + str(msg)[:200]
     return "Reddit: " + str(msg)[:300]
 
 
@@ -208,13 +203,6 @@ def disconnect(bid):
     set_cfg(bid, username="", granted_scopes="", connected_at=None)
 
 
-def set_subreddit(bid, sr):
-    sr = re.sub(r"^(https?://(www\.)?reddit\.com)?/?r/", "", str(sr or "").strip()).strip("/")
-    if sr and not re.fullmatch(r"[A-Za-z0-9_]{2,21}", sr):
-        raise ValueError("Subreddit names are 2-21 letters, digits or underscores, e.g. kerala.")
-    set_cfg(bid, subreddit=sr)
-
-
 def _day(ts):
     return datetime.fromtimestamp(float(ts or 0), timezone.utc).strftime("%Y-%m-%d")
 
@@ -323,25 +311,3 @@ def daily_due(today):
                 and key(b["id"]) not in sma.SYNCING:
             set_cfg(b["id"], last_attempt_date=today)
             sync_async(b["id"])
-
-
-def publish(bid, title, text, link, sr=None):
-    """Submit a text post (or a link post when link is given) to a subreddit. Returns (id, url)."""
-    sr = (sr or cfg(sma.get_brand(bid)).get("subreddit") or "").strip()
-    if not sr:
-        raise RuntimeError("Choose the subreddit to post to (Brand settings › Reddit, or in the post).")
-    title = (title or "").strip() or (text or "").strip().split("\n")[0]
-    if not title:
-        raise RuntimeError("Reddit needs a title.")
-    form = {"sr": sr, "title": title[:300], "api_type": "json", "resubmit": "true", "sendreplies": "true"}
-    if link:
-        form.update(kind="link", url=link)
-    else:
-        form.update(kind="self", text=text or "")
-    j = (api(bid, "/api/submit", form=form).get("json") or {})
-    if j.get("errors"):
-        raise RuntimeError(friendly("; ".join(" ".join(str(x) for x in e) for e in j["errors"])))
-    dd = j.get("data") or {}
-    if not dd.get("url") and not dd.get("id"):
-        raise RuntimeError("Reddit did not confirm the post.")
-    return dd.get("id") or dd.get("name"), dd.get("url") or ""

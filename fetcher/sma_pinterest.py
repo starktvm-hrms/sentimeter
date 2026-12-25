@@ -3,7 +3,6 @@
 Flow: Pinterest OAuth (authorization code) with the workspace Pinterest app -> access token (30 days)
 + refresh token (1 year) -> user_account (profile, followers), account analytics (impressions, saves,
 pin clicks, outbound clicks, engagement; Pinterest keeps 90 days), boards, pins and per-pin analytics.
-Publishing creates image pins on a chosen board.
 
 Data: /var/lib/sentimeter/sma/<brand>/pinterest.json. Tokens and the app secret live in secrets.json
 (mode 600) and never leave the server.
@@ -16,7 +15,7 @@ import sma
 AUTH = os.environ.get("SENTIMETER_PIN_AUTH_URL", "https://www.pinterest.com/oauth/")
 API = os.environ.get("SENTIMETER_PIN_API_BASE", "https://api.pinterest.com/v5").rstrip("/")
 REDIRECT_PATH = "/api/sma/pinterest/callback"
-SCOPES = "user_accounts:read,boards:read,pins:read,boards:write,pins:write"
+SCOPES = "user_accounts:read,boards:read,pins:read"   # read-only
 METRICS = ["IMPRESSION", "SAVE", "PIN_CLICK", "OUTBOUND_CLICK", "ENGAGEMENT"]
 FIELD = {"IMPRESSION": "impressions", "SAVE": "saves", "PIN_CLICK": "pin_clicks", "OUTBOUND_CLICK": "outbound_clicks", "ENGAGEMENT": "engagement"}
 STATES = {}
@@ -64,8 +63,6 @@ def public(b):
     p["has_client_secret"] = bool(sma.app_secret("pinterest"))
     p["redirect_uri"] = redirect_uri()
     p["app_mismatch"] = sma.app_mismatch("pinterest", p, p["connected"])
-    p["can_post"] = p["connected"] and "pins:write" in str(p.get("granted_scopes") or "")
-    p["boards"] = [{"id": x.get("id"), "name": x.get("name")} for x in (data(b["id"]).get("boards") or [])][:200]
     return p
 
 
@@ -88,8 +85,6 @@ def friendly(msg):
         return "Pinterest did not recognise the App ID or App secret. Copy both again from developers.pinterest.com and save."
     if "invalid_grant" in low or "refresh" in low and "expired" in low:
         return "Pinterest ended the connection. Click Connect Pinterest again in Brand settings."
-    if "trial" in low or "sandbox" in low or "not have access" in low and "write" in low:
-        return ("Pinterest only allows test pins for apps with Trial access. Request Standard access for the app at developers.pinterest.com. (" + str(msg)[:160] + ")")
     if "business" in low and "account" in low:
         return "Analytics need a Pinterest business account. Convert the account in Pinterest (Settings > Account management), then sync again."
     return "Pinterest: " + str(msg)[:300]
@@ -187,12 +182,6 @@ def callback(params, email):
 def disconnect(bid):
     sma.set_secrets(bid, pin_access=None, pin_refresh=None, pin_expires=None)
     set_cfg(bid, username="", name="", granted_scopes="", connected_at=None)
-
-
-def set_board(bid, board_id):
-    if board_id and board_id not in [x.get("id") for x in data(bid).get("boards") or []]:
-        raise ValueError("That board isn't on the connected Pinterest account. Sync, then choose again.")
-    set_cfg(bid, board_id=board_id or "")
 
 
 def _n(v):
@@ -314,22 +303,3 @@ def daily_due(today):
                 and key(b["id"]) not in sma.SYNCING:
             set_cfg(b["id"], last_attempt_date=today)
             sync_async(b["id"])
-
-
-def publish(bid, title, text, link, image, ctype, board_id=None):
-    """Create an image pin on the brand's chosen board. Returns (pin_id, url)."""
-    board = board_id or cfg(sma.get_brand(bid)).get("board_id")
-    if not board:
-        raise RuntimeError("Choose the Pinterest board to post to in Brand settings › Pinterest.")
-    if not image:
-        raise RuntimeError("Pinterest needs an image.")
-    body = {"board_id": board, "title": (title or "")[:100], "description": (text or "")[:500],
-            "media_source": {"source_type": "image_base64", "content_type": ctype if ctype in ("image/jpeg", "image/png") else "image/jpeg",
-                             "data": base64.b64encode(image).decode()}}
-    if link:
-        body["link"] = link[:2000]
-    j = api(bid, "/pins", body=body)
-    pid = j.get("id")
-    if not pid:
-        raise RuntimeError("Pinterest did not confirm the pin.")
-    return pid, f"https://www.pinterest.com/pin/{pid}/"

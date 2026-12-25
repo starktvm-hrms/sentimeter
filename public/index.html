@@ -170,7 +170,7 @@ h2{font-family:var(--f-display);font-size:14.5px;font-weight:600;margin:0;letter
 .alert-row.sub .alert-link span:first-child{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:0}
 .sec-tag{font-style:normal;font-size:10.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
 .plat-head .src,.tbl .src,.brand-card .src{color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}
-/* ---- new dashboard / publish / calendar ---- */
+/* ---- dashboard / calendar ---- */
 .ph-row{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;position:relative}
 .ph-h{margin:0;font-size:30px;letter-spacing:-.02em;font-weight:800;display:flex;align-items:center;gap:12px}
 .ph-sub{margin:4px 0 0;color:var(--muted);font-size:15px}
@@ -215,11 +215,7 @@ h2{font-family:var(--f-display);font-size:14.5px;font-weight:600;margin:0;letter
 .dleg{display:flex;flex-direction:column;gap:12px;flex:1;min-width:150px}
 .dleg div{display:grid;grid-template-columns:14px 1fr auto;align-items:center;gap:8px}
 .dleg i{width:12px;height:12px;border-radius:50%}
-.pub-ic{display:inline-flex;color:var(--accent)}
-.pub-mini{margin:0 16px;border:0}
-.pub-mini button[aria-selected="true"]{background:var(--accent-soft);color:var(--accent);border-radius:10px 10px 0 0;box-shadow:inset 0 -2px 0 var(--accent)}
 .prow{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
-.prow.big{padding:14px 0}
 .pthumb{position:relative;width:60px;height:60px;border-radius:12px;overflow:hidden;background:var(--sunk);flex:none}
 .pthumb img{width:100%;height:100%;object-fit:cover}
 .pt-ph{display:flex;width:100%;height:100%;align-items:center;justify-content:center;font-weight:800;color:var(--muted);font-size:20px}
@@ -236,67 +232,13 @@ h2{font-family:var(--f-display);font-size:14.5px;font-weight:600;margin:0;letter
 .rm-t{color:var(--ink);overflow-wrap:anywhere}
 .spill{flex:none;font-size:12.5px;font-weight:600;border-radius:999px;padding:4px 10px;white-space:nowrap}
 .spill.pos{background:#e7f8ee;color:#15803d}.spill.neg{background:#fdecec;color:#b91c1c}.spill.neu{background:#fff6dc;color:#a16207}
-.pub-tabs{display:flex;gap:4px;border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:6px;overflow-x:auto}
-.pub-tabs button{display:inline-flex;align-items:center;gap:8px;border:0;background:none;padding:12px 18px;font-weight:600;font-size:15px;color:var(--muted);cursor:pointer;border-radius:10px;white-space:nowrap}
-.pub-tabs button[aria-selected="true"]{color:var(--accent);box-shadow:inset 0 -3px 0 var(--accent);border-radius:10px 10px 4px 4px}
-.pub-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.95fr);gap:18px;align-items:start}
-.pub-side{display:flex;flex-direction:column;gap:14px;min-width:0}
-.pub-form{display:flex;flex-direction:column;gap:14px}
 .f-l{font-weight:600;margin-bottom:6px}
-.chips-in{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border:1px solid var(--line);border-radius:14px;padding:8px}
-.pchip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:12px;padding:5px 8px 5px 6px;background:var(--surface)}
-.pchip svg{width:30px;height:30px}
-.pchip button{border:0;background:none;font-size:18px;color:var(--muted);cursor:pointer;padding:0 4px}
-.chips-in select{border:0;background:transparent;margin-left:auto;font-weight:600;color:var(--muted);cursor:pointer}
 #pub-text{font-family:var(--f-body);width:100%;border:1px solid var(--line);border-radius:14px;padding:14px;resize:vertical;background:var(--surface);color:var(--ink);font-size:15px;line-height:1.55}
-#pub-title{width:100%}
-.yt-row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
-.mthumb.vprog{display:flex;align-items:center;justify-content:center;background:var(--accent-soft,rgba(107,63,240,.12));font-weight:600;font-size:13px}
-.pub-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .tool{display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:40px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);cursor:pointer;color:var(--ink);text-decoration:none;font-weight:600}
 .tool.txt i{font-family:Georgia,serif;font-size:17px}
 .tool.ai{color:var(--accent);background:var(--accent-soft);border-color:transparent}
 .tool:disabled{opacity:.6;cursor:not-allowed}
 .media-row{display:flex;gap:12px;flex-wrap:wrap}
-.mthumb{position:relative;width:200px;height:130px;border-radius:12px;overflow:hidden;background:var(--sunk)}
-.mthumb img,.mthumb video{width:100%;height:100%;object-fit:cover}
-.mthumb button{position:absolute;top:6px;right:6px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;cursor:pointer}
-.madd{width:150px;height:130px;border:1.5px dashed var(--line);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;text-align:center;font-size:13px}
-.madd .plus{width:24px;height:24px;border:1.6px solid var(--accent);color:var(--accent);border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700}
-.pub-sched{border-top:1px solid var(--line);padding-top:14px;display:flex;flex-direction:column;gap:10px}
-.radios{display:flex;gap:22px;flex-wrap:wrap}.radios label{display:inline-flex;gap:8px;align-items:center;font-weight:500;cursor:pointer}
-.radios input{accent-color:var(--accent);width:18px;height:18px}
-.pub-sched input[type=date],.pub-sched input[type=time]{height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);color-scheme:light dark}
-.dev-tog{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.dev-tog button{border:0;background:none;padding:6px 12px;cursor:pointer;font-size:16px}
-.dev-tog button[aria-pressed="true"]{background:var(--accent);color:#fff}
-.pv-tabs{display:flex;gap:4px;padding:0 16px;border-bottom:1px solid var(--line);overflow-x:auto}
-.pv-tabs button{display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:10px 12px;font-weight:600;color:var(--muted);cursor:pointer;white-space:nowrap}
-.pv-tabs button svg{width:20px;height:20px}
-.pv-tabs button[aria-selected="true"]{color:var(--accent);box-shadow:inset 0 -2px 0 var(--accent)}
-.pv-wrap{margin:0 auto;transition:max-width .2s}.pv-wrap.mobile{max-width:360px}
-.pv-card{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fff;color:#17132b}
-.pv-head{display:flex;align-items:center;gap:10px;padding:12px 14px}
-.pv-head div{display:flex;flex-direction:column;line-height:1.25}.pv-head .hint{color:#6b6880;font-size:12.5px}
-.pv-more{margin-left:auto;color:#6b6880;font-size:20px}
-.pv-text{padding:0 14px 12px;font-size:14.5px;line-height:1.5;overflow-wrap:anywhere}
-.pv-text.clamp{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
-.pv-text .pv-hl{color:#1d4ed8}
-.pv-img{width:100%;display:block;max-height:420px;object-fit:cover}
-.pv-img.sq{aspect-ratio:1/1;max-height:none}.pv-img.wide{aspect-ratio:16/9;max-height:none}
-.pv-img.ph{aspect-ratio:16/10;background:#f1eff8;display:flex;align-items:center;justify-content:center;color:#8a86a0;font-size:13px}
-.pv-acts{padding:10px 14px;font-size:14px;color:#55536a;border-top:1px solid #eeecf5}
-.pv-acts.row3{display:flex;justify-content:space-around}
-.best{background:linear-gradient(90deg,var(--accent-soft),var(--surface))}
-.bt-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.bt-row>div{flex:1;min-width:180px}
-.bt-ic{font-size:22px}
-.pub-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.pub-actions .btn{height:46px;padding:0 22px;font-size:15px}
-.res-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
-.res{display:inline-flex;align-items:center;gap:5px;font-size:12px;border-radius:999px;padding:2px 9px 2px 3px;text-decoration:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.res svg{width:16px;height:16px;flex:none}.res.ok{background:#e7f8ee;color:#15803d}.res.bad{background:#fdecec;color:#b91c1c}.res.wait{background:var(--sunk);color:var(--muted)}
-.pchip{position:relative}.pchip .live-dot{position:absolute;left:28px;top:4px;width:9px;height:9px;border-radius:50%;background:#22c55e;border:2px solid var(--surface)}
-.pub-note{font-size:13px;color:var(--muted);padding:10px 14px;border:1px dashed var(--line);border-radius:12px}
 .cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--line)}
 .cal-dh{padding:8px;font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;border-bottom:1px solid var(--line)}
 .cal-c{min-height:110px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:6px;display:flex;flex-direction:column;gap:4px;min-width:0}
@@ -546,9 +488,6 @@ textarea{width:100%;min-height:110px;resize:vertical;font:14px/1.55 var(--f-mono
 .sl-geot th:nth-child(2),.sl-geot td:nth-child(2){text-align:right}
 .sl-pads{grid-template-rows:minmax(0,1fr)}.sl-pads .sl-apc img,.sl-pads .sl-apn{height:60%}
 .sl-pubk{display:grid;grid-template-columns:repeat(4,1fr);gap:2cqw;margin-top:.4cqw}.sl-pubk .sl-kc b{font-size:2.4cqw;margin:.5cqw 0 0}
-.sl-pubby{display:flex;flex-wrap:wrap;gap:.6cqw 2.2cqw;margin:1.6cqw 0 .3cqw;font-size:1cqw;color:var(--mut)}.sl-pubby span{display:inline-flex;align-items:center;gap:.4cqw}
-.sl-pubt{width:100%;border-collapse:collapse;font-size:1cqw;margin-top:.9cqw}.sl-pubt th{background:#141414;color:#fff;font-size:.85cqw;text-transform:uppercase;padding:.7cqw .6cqw;text-align:left}
-.sl-pubt{table-layout:fixed}.sl-pubt th:first-child{width:7cqw}.sl-pubt th:last-child{width:26cqw}.sl-pubt td{padding:.6cqw .6cqw;border-bottom:1px solid var(--ln);vertical-align:middle;overflow-wrap:anywhere}.sl-pubt td:first-child{white-space:nowrap;width:7cqw}.sl-pubt td:last-child{white-space:nowrap;width:26cqw}
 .sl-pp{display:inline-flex;align-items:center;gap:.25cqw;margin-right:.7cqw;font-weight:700}.sl-pp.ok{color:#2f8a2a}.sl-pp.bad{color:#d33}.sl-pp.pend{color:var(--bl)}
 .sl-cv-t .sl-cv-brands{font-size:1.25cqw;color:#bbb;margin-top:2.2cqw;line-height:1.5}
 .grp-brands{display:flex;flex-wrap:wrap;gap:8px 18px}.grp-brands label{display:inline-flex;align-items:center;gap:6px}.grp-brands i{font-style:normal;font-size:11px;font-weight:700;color:var(--accent);min-width:14px}
@@ -717,7 +656,6 @@ body.not-admin .admin-only{display:none!important}
     <div class="brand-switch"><label for="brand-switch" class="side-label">Brand</label><select class="select" id="brand-switch" aria-label="Brand"><option value="">Loading…</option></select></div>
     <nav class="nav" aria-label="Main">
       <a href="#overview" data-view="overview" data-key="overview"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5L10 3.5l7 6V16a1 1 0 0 1-1 1h-3.5v-4.5h-5V17H4a1 1 0 0 1-1-1z"/></svg>Dashboard</a>
-      <a href="#publish" data-view="publish" data-key="publish"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3L8.5 11.5"/><path d="M17 3l-5 14-3.5-5.5L3 8z"/></svg>Publish &amp; Schedule</a>
       <a href="#calendar" data-view="calendar" data-key="calendar"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="14" height="12.5" rx="2"/><path d="M3 8.5h14M7 2.5v4M13 2.5v4"/><path d="M6.5 11.5h1M9.5 11.5h1M12.5 11.5h1M6.5 14h1M9.5 14h1"/></svg>Content Calendar</a>
       <a href="#sma" data-view="sma" data-key="analytics" data-bhref="sma-{b}-platform"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16V11M8 16V7M12 16V9M16 16V4"/></svg>Analytics<svg class="chev" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 3l4 4-4 4"/></svg></a>
       <a href="#sma" data-view="sma" data-key="platreport" data-bhref="sma-{b}-report" class="nav-sub">Platform reports</a>
@@ -980,7 +918,6 @@ body.not-admin .admin-only{display:none!important}
     <section class="content" id="v-sma" hidden><div id="sma-root" style="display:flex;flex-direction:column;gap:18px"></div></section>
     <section class="content" id="v-overview" hidden><div id="ov-root" style="display:flex;flex-direction:column;gap:18px"></div></section>
     <section class="content" id="v-calendar" hidden><div id="cal-root" style="display:flex;flex-direction:column;gap:18px"></div></section>
-    <section class="content" id="v-publish" hidden><div id="pub-root" style="display:flex;flex-direction:column;gap:18px"></div></section>
     <section class="content" id="v-competitors" hidden><div id="cmp-root" style="display:flex;flex-direction:column;gap:18px"></div></section>
     <section class="content rb-host" id="v-builder" hidden><div id="rb-root"></div></section>
     <section class="content" id="v-groupreport" hidden><div id="grp-root" class="mr-mode" style="display:flex;flex-direction:column;gap:14px"></div></section>
@@ -2292,7 +2229,7 @@ const APPS_INFO={
   youtube:{name:"YouTube (Google)",badge:`<span class="src" style="background:var(--neg)">YT</span>`,idl:"Client ID",secl:"Client Secret",
     steps:`In one <a href="https://console.cloud.google.com/" target="_blank" rel="noopener noreferrer">Google Cloud</a> project, enable the <b>YouTube Data API v3</b> and <b>YouTube Analytics API</b>, set up the OAuth consent screen, and create an OAuth client of type <b>Web application</b> with the redirect URI below. While the app is in Testing, add each channel's Google account as a test user (connections then last 7 days); publish the app for lasting connections.`},
   pinterest:{name:"Pinterest",badge:`<span class="src" style="background:#e60023">P</span>`,idl:"App ID",secl:"App secret key",
-    steps:`At <a href="https://developers.pinterest.com/apps/" target="_blank" rel="noopener noreferrer">developers.pinterest.com/apps</a>, connect the agency's Pinterest business account, click <b>Connect app</b>, and add the redirect URL below under Redirect URIs. Pinterest gives new apps <b>Trial access</b> (analytics and test pins only); request <b>Standard access</b> for real pins. It asks for this site's privacy policy: <span class="code">${esc(location.origin)}/privacy.html</span>.`},
+    steps:`At <a href="https://developers.pinterest.com/apps/" target="_blank" rel="noopener noreferrer">developers.pinterest.com/apps</a>, connect the agency's Pinterest business account, click <b>Connect app</b>, and add the redirect URL below under Redirect URIs. Trial access is enough: Sentimeter only reads analytics. Pinterest asks for this site's privacy policy: <span class="code">${esc(location.origin)}/privacy.html</span>.`},
   reddit:{name:"Reddit",badge:`<span class="src" style="background:#ff4500">r/</span>`,idl:"Client ID",secl:"Secret",
     steps:`Signed in to Reddit, open <a href="https://www.reddit.com/prefs/apps" target="_blank" rel="noopener noreferrer">reddit.com/prefs/apps</a>, click <b>create another app</b>, choose <b>web app</b> and paste the redirect URL below as the redirect uri. The Client ID is the code under the app's name. Besides brand accounts, this app also makes Reddit listening (mentions) more reliable. Reddit's <a href="https://support.reddithelp.com/hc/en-us/articles/42728983564564-Responsible-Builder-Policy" target="_blank" rel="noopener noreferrer">Responsible Builder Policy</a> may require registering the app first.`}};
 function appsCardHTML(){const A=SMA.apps;if(!A)return `<div class="card"><div class="card-body"><p class="hint" style="margin:0">Loading…</p></div></div>`;
@@ -2917,16 +2854,6 @@ function slCompChart(rows,key,W,H){const rs=rows.filter(r=>r[key]!=null).sort((x
     s+=many?`<text transform="translate(${x+4},${H-B+16}) rotate(-45)" text-anchor="end" font-size="${fs}"${st}>${esc(r.name)}</text>`
       :lines(r.name).map((ln,k)=>`<text x="${x}" y="${H-B+24+k*20}" text-anchor="middle" font-size="${fs}"${st}>${esc(ln)}</text>`).join("");});
   return s+"</svg>";}
-function mrPubSlides(b,P){const posts=PUB.posts[b.id]||[];const day=t=>t?localDay(new Date(t)):"";const inP=d=>d&&d>=P.from&&d<=P.to;
-  const sent=posts.filter(p=>["published","partial","failed"].includes(p.status)&&inP(day(p.published_at||p.publishing_at||p.when||p.updated)));
-  const sched=posts.filter(p=>p.status==="scheduled"&&inP(day(p.when)));
-  const by={};sent.forEach(p=>Object.entries(p.results||{}).forEach(([k,r])=>{if(!MRP[k])return;const o=by[k]=by[k]||{ok:0,fail:0};r.ok?o.ok++:o.fail++;}));
-  const cnt=st=>sent.filter(p=>p.status===st).length;const at=p=>p.published_at||p.publishing_at||p.when||p.updated||"";
-  const rows=sent.concat(sched).sort((a,c)=>at(a)<at(c)?-1:1).map(p=>({when:at(p),text:String(p.title||p.text||"").split("\n")[0],
-    plats:(p.platforms||[]).filter(k=>MRP[k]).map(k=>({k,ok:!!((p.results||{})[k]||{}).ok,pending:p.status==="scheduled"}))}));
-  const per=9,pages=Math.max(1,Math.ceil(rows.length/per));
-  return Array.from({length:pages},(_,i)=>({type:"pubsum",stats:{published:cnt("published"),partial:cnt("partial"),failed:cnt("failed"),scheduled:sched.length},by,rows:rows.slice(i*per,i*per+per),page:i+1,pages}));}
-const PUBK=[["Published","published","5BB542"],["Partly published","partial","EEA143"],["Failed","failed","E5484D"],["Scheduled","scheduled","4889B1"]];
 const pubDay=t=>t?new Date(t).toLocaleDateString("en-IN",{day:"numeric",month:"short"}):"–";
 /* click a post on an All posts slide (on screen) to open its preview */
 const AP_REG=[];const apReg=p=>{AP_REG.push(p);return AP_REG.length-1;};
@@ -2942,11 +2869,6 @@ function slExtraHTML(b,M,s){
     return `<section class="sl">${slHead("05 / All posts","All posts - "+b.name,pg)}<div class="sl-body"><div class="sl-apg">${s.items.map(p=>`<div class="sl-apc" data-ap="${apReg(p)}" title="Click to preview">${p.img?`<img src="${esc(p.img)}" alt="" referrerpolicy="no-referrer" crossorigin="anonymous">`:`<div class="sl-apn">${esc((MRP[p.plats[0]]||{a:""}).a)}</div>`}
       <div class="sl-apb"><div class="sl-apm">${apChips(p)}<span class="d">${pubDay(p.published)}</span></div>${p.title?`<p class="sl-apt1">${esc(p.title.slice(0,80))}</p>`:""}<p class="sl-apx">${esc((p.text||(p.title?"":"(No caption)")).slice(0,140))}</p>
       <div class="sl-aps"><span><b>${p.reach==null?"–":compact(p.reach)}</b> reach</span><span><b>${compact(p.eng||0)}</b> eng.</span><span><b>${apRate(p)}</b></span></div></div></div>`).join("")}</div><div class="sl-aprng">${rng}</div></div></section>`;}
-  if(s.type==="pubsum")return `<section class="sl">${slHead("04 / Publishing","Publishing summary - "+b.name,s.pages>1?`${s.page} / ${s.pages}`:"")}<div class="sl-body">
-    <div class="sl-pubk">${PUBK.map(([l,k,c])=>`<div class="sl-kc" style="--a:#${c}"><i>${l}</i><b>${fmtInt(s.stats[k])}</b></div>`).join("")}</div>
-    ${Object.keys(s.by).length?`<div class="sl-pubby">${Object.entries(s.by).map(([k,o])=>`<span>${slChip(k)} ${MRP[k].n}: ${o.ok} posted${o.fail?`, ${o.fail} failed`:""}</span>`).join("")}</div>`:""}
-    ${s.rows.length?`<table class="sl-pubt"><thead><tr><th>Date</th><th>Post</th><th>Platforms</th></tr></thead><tbody>${s.rows.map(r=>`<tr><td>${pubDay(r.when)}</td><td>${esc(r.text.slice(0,110)||"(No caption)")}</td><td>${r.plats.map(p=>`<span class="sl-pp ${p.pending?"pend":p.ok?"ok":"bad"}">${slChip(p.k)}${p.pending?"⏱":p.ok?"✓":"✗"}</span>`).join("")}</td></tr>`).join("")}</tbody></table>`
-      :`<div class="sl-empty" style="height:auto;margin-top:8cqw">No posts were published or scheduled through Sentimeter in this ${M.P.word}.</div>`}</div></section>`;
   if(s.type==="content")return `<section class="sl">${slHead("03 / Channel analysis","Content type mix")}<div class="sl-body"><div style="display:grid;grid-template-columns:1fr 1fr;gap:3cqw;height:100%">
     <div style="border:1px solid var(--ln);border-radius:1.2cqw;padding:2cqw"><div style="font-size:1.6cqw;font-weight:700;margin-bottom:1cqw">${s.by==="category"?"Content categories":"Content formats"} <span style="font-weight:400;color:var(--mut);font-size:1.1cqw">${s.n} posts</span></div><div style="height:28cqw">${contentMixHTML(s.mix,{w:400,h:280,u:v=>(v/10).toFixed(2)+"cqw"})}</div></div>
     <div style="border:1px solid var(--ln);border-radius:1.2cqw;padding:2cqw"><div style="font-size:1.6cqw;font-weight:700;margin-bottom:1cqw">${s.cmp.map(r=>r[0]).slice(0,4).join(" vs ")} (avg)</div><div style="height:28cqw">${contentCmpHTML(s.cmp,{w:400,h:280,u:v=>(v/10).toFixed(2)+"cqw"})}</div></div></div></div></section>`;
@@ -3061,19 +2983,6 @@ async function mrPPTExtra(pptx,s,sd,M,head,chip,imgs){
         s.addText((p.title?p.title+"\n":"")+(p.text||(p.title?"":"(No caption)")).slice(0,140),{x:x+.07,y:y+1.04,w:cw-.14,h:.62,fontFace:F,fontSize:6.5,color:C.ink,margin:0,valign:"top",fit:"shrink"});
         s.addText(`${p.reach==null?"–":compact(p.reach)} reach   ${compact(p.eng||0)} eng.   ${apRate(p)}`,{x:x+.07,y:y+chh-.24,w:cw-.14,h:.18,fontFace:F,fontSize:6,color:C.mut,margin:0});}}
     note(rng+(M.P.noPaid?". Promoted posts left out.":""));return true;}
-  if(sd.type==="pubsum"){head(s,"04 / Publishing","Publishing summary - "+b.name,sd.pages>1?`${sd.page} / ${sd.pages}`:"");const cw=(9.14-3*.22)/4;
-    PUBK.forEach(([l,k,c],i)=>{const x=.43+i*(cw+.22),y=1.05;
-      s.addShape(pptx.shapes.ROUNDED_RECTANGLE,{x,y,w:cw,h:.72,rectRadius:.06,fill:{color:C.card},line:{color:C.card,width:0}});
-      s.addShape(pptx.shapes.RECTANGLE,{x,y:y+.03,w:.045,h:.66,fill:{color:c},line:{color:c,width:0}});
-      s.addText(l.toUpperCase(),{x:x+.17,y:y+.08,w:cw-.25,h:.18,fontFace:F,fontSize:6.5,bold:true,color:"5F6661",margin:0});
-      s.addText(fmtInt(sd.stats[k]),{x:x+.17,y:y+.3,w:cw-.25,h:.34,fontFace:F,fontSize:17,bold:true,color:C.ink,margin:0});});
-    const by=Object.entries(sd.by);if(by.length)s.addText(by.map(([k,o])=>`${MRP[k].n}: ${o.ok} posted${o.fail?`, ${o.fail} failed`:""}`).join("     "),{x:.43,y:1.88,w:9.14,h:.2,fontFace:F,fontSize:7.5,color:C.mut,margin:0});
-    if(sd.rows.length){const cell=(t,o={})=>({text:String(t),options:{fontSize:7.5,color:C.ink,valign:"middle",border:[{type:"none"},{type:"none"},{type:"solid",pt:.5,color:C.ln},{type:"none"}],...o}});
-      const rows=[["Date","Post","Platforms"].map(t=>cell(t.toUpperCase(),{bold:true,color:"FFFFFF",fill:{color:"141414"},fontSize:6.5})),
-        ...sd.rows.map(r=>[cell(pubDay(r.when)),cell(r.text.slice(0,110)||"(No caption)"),cell(r.plats.map(p=>`${MRP[p.k].n} ${p.pending?"(scheduled)":p.ok?"✓":"✗"}`).join("   "),{fontSize:7})])];
-      s.addTable(rows,{x:.43,y:2.18,w:9.14,colW:[.8,5.14,3.2],rowH:.3,fontFace:F,margin:.04});}
-    else s.addText(`No posts were published or scheduled through Sentimeter in this ${M.P.word}.`,{x:.43,y:2.8,w:9.14,h:.4,fontFace:F,fontSize:11,color:C.mut,align:"center"});
-    return true;}
   if(sd.type==="content"){head(s,"03 / Channel analysis","Content type mix");const hx=c=>c.replace("#","");
     s.addText((sd.by==="category"?"Content categories":"Content formats")+`  (${sd.n} posts)`,{x:.5,y:1.1,w:4.3,h:.3,fontFace:F,fontSize:12,bold:true,color:"1C1B1F",margin:0});
     s.addChart(pptx.charts.DOUGHNUT,[{name:"Posts",labels:sd.mix.map(r=>`${r[0]} ${r[1]}`),values:sd.mix.map(r=>r[1])}],{x:.4,y:1.45,w:4.4,h:3.6,holeSize:58,chartColors:sd.mix.map(r=>hx(r[4])),showLegend:true,legendPos:"t",legendFontSize:9,dataLabelColor:"FFFFFF",showPercent:false,showValue:false});
@@ -3350,7 +3259,7 @@ async function grpLoad(b,fresh){const j=[];
   if(!SMA.meta[b.id]||SMA.metaFor[b.id]!==(b.meta.last_sync||""))j.push(smaLoadMeta(b));
   if(SMA.ytAllFor[b.id]!==ytAllKey(b))j.push(smaLoadYTAll(b));
   if(SMA.extraFor[b.id]!==extraKey(b))j.push(smaLoadExtra(b));
-  j.push(loadPosts(b,fresh));await Promise.all(j);}
+  await Promise.all(j);}
 /* All posts in the period for one brand (cross-posts combined), as slides of cards or table rows */
 function mrAllPosts(b,M){const img=p=>p.thumb?thumbUrl(b.id,p.thumb):p.pic;
   return (M.R.groups||[]).map(g=>({b,plats:[...new Set(g.posts.map(p=>p.plat))],published:g.published,title:g.title,text:g.text,reach:g.hasReach?g.reach:null,eng:g.eng,
@@ -3362,7 +3271,7 @@ function mrAllSlides(b,M,mode){if(!mode||mode==="off")return [];const all=mrAllP
   return Array.from({length:pages},(_,i)=>({type:"allposts",mode,items:all.slice(i*per,i*per+per),from:i*per,total:all.length,page:i+1,pages}));}
 function grpModel(g,bs){const SOCIAL=["cover","handles","pages","dash","table","follow","audience","content","plat","xtab","xtop","posts"];const mode=SMA.grpAll||"cards";
   SMA.grpOnly=SMA.grpOnly===undefined?(()=>{try{return JSON.parse(localStorage.getItem("sentimeter-grp-plats")||"null");}catch(e){return null;}})():SMA.grpOnly;
-  const parts=bs.map(b=>{const M=mrModel(b,null,{only:SMA.grpOnly});return {b,M:{...M,slides:M.slides.filter(x=>SOCIAL.includes(x.type)).concat(mrAllSlides(b,M,mode),paidSlides(b,M.P,SMA.grpPaid!=="off"),mrPubSlides(b,M.P))}};});
+  const parts=bs.map(b=>{const M=mrModel(b,null,{only:SMA.grpOnly});return {b,M:{...M,slides:M.slides.filter(x=>SOCIAL.includes(x.type)).concat(mrAllSlides(b,M,mode),paidSlides(b,M.P,SMA.grpPaid!=="off"))}};});
   const P=parts[0].M.P,toDate=parts.some(x=>x.M.toDate);
   const file=`${g.name} - Social Media ${P.kind==="week"?"Weekly Report":P.kind==="quarter"?"Quarterly Report":"Report"} - ${P.label}`.replace(/[–—]/g,"-").replace(/[\\/:*?"<>|]+/g," ").replace(/\s+/g," ").trim();
   return {g,bs,parts,P,toDate,file,count:parts.reduce((a,x)=>a+x.M.slides.length,0)+2};}
@@ -3391,7 +3300,7 @@ function grpToolbar(){const k=SMA.pkind||"month";return `<div class="toolbar no-
   ${(GRP.model&&GRP.model.bs||SMA.brands||[]).some(b=>b.meta&&b.meta.can_read_ads)?`<select class="select" id="grp-paid" aria-label="Paid performance pages"><option value="on" ${SMA.grpPaid!=="off"?"selected":""}>Paid performance: on</option><option value="off" ${SMA.grpPaid==="off"?"selected":""}>No paid pages</option></select>`:""}
   <span class="spacer" style="flex:1"></span><button class="btn" type="button" id="grp-ppt">Download PPT</button><button class="btn primary" type="button" id="grp-pdf">Download PDF</button></div>`;}
 async function renderGroupReport(quick){const root=$("grp-root");const seq=++GRP.seq;
-  const head=`<div class="page-head"><div><h1>Group report</h1><p class="sub">One report for several brands: each brand's social media analytics and publishing summary, one after another.</p></div></div>`;
+  const head=`<div class="page-head"><div><h1>Group report</h1><p class="sub">One report for several brands: each brand's social media analytics, one after another.</p></div></div>`;
   if(AUTH_MODE!=="server"){root.innerHTML=head+`<p class="hint">This needs the Sentimeter server and a login.</p>`;return;}
   if(SMA.brands&&!SMA.viewBrands&&!isAdmin()){try{SMA.viewBrands=(await smaApi("/brands")).view_brands||[];}catch(e){SMA.viewBrands=[];}}
   if(!SMA.brands||!GRP.groups){root.innerHTML=head+`<p class="hint">Loading…</p>`;
@@ -3414,7 +3323,7 @@ async function renderGroupReport(quick){const root=$("grp-root");const seq=++GRP
   if(SMA.grpPaid!=="off"&&bs.some(b=>b.meta&&b.meta.can_read_ads)){const P=mrPeriod(bs[0]);const miss=bs.some(b=>b.meta&&b.meta.can_read_ads&&!ADS.data[paidKey(b.id,P.from,P.to,"campaign")]&&!ADS.err[paidKey(b.id,P.from,P.to,"campaign")]);
     if(miss){root.innerHTML=top+`<p class="hint">Loading paid results…</p>`;bindGroup();}await Promise.all(bs.map(b=>paidPrefetch(b,P,true)));if(seq!==GRP.seq||current()!=="groupreport")return;}
   AP_REG.length=0;const G=grpModel(g,bs);GRP.model=G;
-  root.innerHTML=top+grpToolbar()+`<p class="hint no-print" style="margin:0">${G.count} slides · ${bs.length} brand${bs.length>1?"s":""}: ${bs.map(b=>esc(b.name)).join(", ")} · ${esc(G.P.label)}${G.toDate?" (to date)":""}. Each brand: social media analytics, ${(SMA.grpAll||"cards")!=="off"?"all its posts, ":""}${SMA.grpPaid!=="off"&&bs.some(b=>b.meta&&b.meta.can_read_ads)?"paid performance (brands with ad accounts), ":""}then its publishing summary. Statistics are as of each brand's last sync.</p>
+  root.innerHTML=top+grpToolbar()+`<p class="hint no-print" style="margin:0">${G.count} slides · ${bs.length} brand${bs.length>1?"s":""}: ${bs.map(b=>esc(b.name)).join(", ")} · ${esc(G.P.label)}${G.toDate?" (to date)":""}. Each brand: social media analytics${(SMA.grpAll||"cards")!=="off"?", all its posts":""}${SMA.grpPaid!=="off"&&bs.some(b=>b.meta&&b.meta.can_read_ads)?", paid performance (brands with ad accounts)":""}. Statistics are as of each brand's last sync.</p>
     ${followMissingHTML(bs,G.P)}<div class="deck-wrap"><div class="deck" id="grp-deck">${grpCoverHTML(G)}${G.parts.map(({b,M})=>M.slides.map(x=>slHTML(b,M,x)).join("")).join("")}${slHTML({name:"",logo:null},G.parts[0].M,{type:"thanks"})}</div></div>`;
   bindGroup();}
 async function grpPPT(G,btn){await mrLoad("vendor/pptxgen.bundle.js");const pptx=new PptxGenJS();pptx.layout="LAYOUT_16x9";pptx.author="Stark";pptx.company="Stark";pptx.title=G.file;
@@ -4203,8 +4112,7 @@ function smaSettings(b){
     ${smaSettingsP2(b,"pinterest")}
     ${smaSettingsP2(b,"reddit")}
     ${smaSettingsApify(b)}
-    ${smaSettingsReport(b)}
-    ${smaSettingsX(b)}`;
+    ${smaSettingsReport(b)}`;
 }
 const SAMPLE_COMP={national:["Madhya Pradesh Tourism","Incredible India Tourism","Gujarat Tourism","Uttarakhand Tourism","Goa Tourism","Rajasthan Tourism","Uttar Pradesh Tourism"],
   international:["Australia","Dubai","Scotland","Indonesia","Spain","Abu Dhabi","Italy","Singapore","South Korea","USA","Thailand","Malaysia","Vietnam","Japan","South Africa"]};
@@ -4298,26 +4206,6 @@ function smaSettingsApify(b){const e=b.extra||{},c=e.config||{apify:{},handles:{
         ${k==="x"&&h&&c.apify[k]?`<div style="display:flex;gap:6px;justify-content:flex-end;margin-top:6px"><select class="select" data-apmonth="x" aria-label="Month to fetch" style="padding:4px 8px;font-size:12.5px">${Array.from({length:7},(_,i)=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);const m=d.toISOString().slice(0,7);return `<option value="${m}" ${i===1?"selected":""}>${d.toLocaleDateString("en-IN",{month:"long",year:"numeric"})}</option>`;}).join("")}</select><button class="btn" type="button" data-apback="x" ${s.syncing?"disabled":""} style="font-family:inherit;padding:4px 10px;font-size:12.5px" title="Fetch every post from that month (for its report)">Fetch month</button></div>`:""}</td></tr>`;}).join("")}</tbody></table></div>
     <div class="form-actions"><span class="hint">Type a handle, tick <b>Collect with Apify</b>, save, then <b>Sync now</b>. ${fmtInt(items)} Apify results for this brand this month. Each run collects up to 30 new posts per platform (60 on the first run).</span><span class="spacer"></span><button class="btn primary" type="button" id="ap-save">Save Apify settings</button></div>
   </div></div>`;}
-function smaSettingsX(b){
-  const x=b.xpub||{};const configured=x.client_id&&x.has_client_secret;
-  return `<div class="card"><div class="card-head"><h2><span class="src" style="background:#111;margin-right:8px">X</span>X (Twitter) posting</h2><span class="pill ${x.can_post?"pos":x.connected?"neu":configured?"neu":"neg"}">${x.can_post?"Connected":x.connected?"Reconnect":configured?"Ready to connect":"Not set up"}</span></div><div class="card-body">
-    <ol class="steps">
-      <li>Sign in at <a href="https://developer.x.com/en/portal/dashboard" target="_blank" rel="noopener noreferrer">developer.x.com</a> with the brand's X account (or an account that manages it) and create a Project and App. The Free plan allows a small number of posts per month; Basic or higher gives more.</li>
-      <li>In the app's <b>User authentication settings</b>: permissions <b>Read and write</b>, type of app <b>Web App, Automated App or Bot</b>, callback URI: <span class="code" id="x-redirect">${esc(x.redirect_uri||"")}</span> <button class="btn" type="button" id="x-copy-redirect" style="padding:3px 8px;font-size:12px">Copy</button>, and the website URL of your choice.</li>
-      <li>From <b>Keys and tokens</b>, copy the <b>OAuth 2.0 Client ID and Client Secret</b> below, save, then click <b>Connect X</b> and sign in as the brand's X account.</li>
-    </ol>
-    <div class="form">
-      <label class="f" for="x-cid">Client ID</label><input type="text" id="x-cid" value="${esc(x.client_id||"")}" autocomplete="off" spellcheck="false">
-      <label class="f" for="x-secret">Client Secret</label><div class="toolbar"><input type="password" id="x-secret" placeholder="${x.has_client_secret?"Saved. Paste a new one to replace it":"Paste the Client Secret"}" autocomplete="off" style="flex:1;min-width:200px"><span class="pill ${x.has_client_secret?"pos":"neu"}">${x.has_client_secret?"Saved":"Not set"}</span></div>
-    </div>
-    ${x.last_error?`<p class="neg-c" style="margin:0">${esc(x.last_error)}</p>`:""}
-    <p class="hint" style="margin:0">Posts text with up to 4 images (280 characters). X analytics still come from Apify scraping (Sources & keys); this connection is for posting only.</p>
-    <div class="form-actions"><span class="hint">${x.connected?`Connected${x.username?" as @"+esc(x.username):""}${x.connected_by?" by "+esc(x.connected_by):""}`:""}</span><span class="spacer"></span>
-      ${x.connected?`<button class="btn danger" type="button" id="x-disconnect">Disconnect</button>`:""}
-      <button class="btn" type="button" id="x-save">Save integration</button>
-      <a class="btn primary" href="api/sma/x/start?brand=${b.id}" ${configured?"":`aria-disabled="true" style="pointer-events:none;opacity:.5"`}>${x.connected?"Reconnect X":"Connect X"}</a></div>
-  </div></div>`;
-}
 function smaSettingsYT(b){
   const yt=b.youtube;const configured=yt.client_id&&yt.has_client_secret;const ok=yt.connected&&yt.channel_id;
   return `<div class="card"><div class="card-head"><h2><span class="src" style="background:var(--neg);margin-right:8px">YT</span>YouTube API integration</h2><span class="pill ${ok?"pos":configured?"neu":"neg"}">${ok?((yt.channels||[]).length>1?yt.channels.length+" channels":"Connected"):configured?"Ready to connect":"Not set up"}</span></div><div class="card-body">
@@ -4327,7 +4215,6 @@ function smaSettingsYT(b){
       <li>Click <b>Connect YouTube</b> and, in Google's account chooser, pick the channel's account (or its Brand Account). Repeat to add more channels.</li>
     </ol>
     ${yt.last_error?`<p class="neg-c" style="margin:0">${esc(yt.last_error)}</p>`:""}
-    ${yt.connected&&!yt.can_post?`<p class="hint" style="margin:0"><b>Posting:</b> this channel was connected before video uploads were added. Click <b>Add another channel</b> and pick the same channel to allow uploads.</p>`:yt.can_post?`<p class="hint" style="margin:0"><b>Posting:</b> uploads are on for the channel used in reports. Until Google approves the project in YouTube's API audit, YouTube keeps API uploads private; each upload also uses about 1,600 of the 10,000 daily quota units.</p>`:""}
     <div><div class="eyebrow" style="margin-bottom:8px">Channels</div>
     ${(yt.channels||[]).length?`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Channel</th><th>Connected by</th><th>Last sync</th><th>Status</th><th class="r">Actions</th></tr></thead><tbody>${yt.channels.map(c=>`<tr>
         <td><a class="name-link" href="https://www.youtube.com/channel/${esc(c.id)}" target="_blank" rel="noopener noreferrer">${esc(c.title||c.id)}</a>${c.handle?` <span class="hint">${esc(c.handle)}</span>`:""}${c.id===yt.channel_id?` <span class="pill pos">In reports</span>`:""}</td>
@@ -4354,21 +4241,16 @@ function p2Card(b,k){const c=b[k]||{},s=b[k+"_summary"]||null,ok=c.connected;
     ${kp?`<div class="hint">${esc(k==="pinterest"?(c.name||c.username||""):"u/"+(c.username||""))}${k==="pinterest"?" · last 30 days":""}</div><div class="mini-kpis">${kp.map(([l,v])=>`<div><span class="hint">${l}</span><b>${v}</b></div>`).join("")}</div>
       <div class="toolbar"><a class="btn primary" href="#sma-${b.id}-report" data-open-plat="${k}">Open report</a>${ok?`<button class="btn" type="button" data-sync-p2="${k}" ${c.syncing?"disabled":""}>${c.syncing?"Syncing…":"Sync now"}</button>`:""}</div>`
     :ok?`<p class="hint" style="margin:0">${c.syncing?"First sync running…":"No data yet. Click Sync now."}</p><div class="toolbar"><button class="btn" type="button" data-sync-p2="${k}" ${c.syncing?"disabled":""}>Sync now</button></div>`
-    :`<p class="hint" style="margin:0">${k==="pinterest"?"Connect the brand's Pinterest business account to report impressions, saves, clicks, followers and top pins, and to post pins.":"Connect the brand's Reddit account to report its posts, upvotes, comments and karma, and to post to subreddits."}</p><a class="btn primary" href="#sma-${b.id}-settings">Set up in Settings</a>`}
+    :`<p class="hint" style="margin:0">${k==="pinterest"?"Connect the brand's Pinterest business account to report impressions, saves, clicks, followers and top pins.":"Connect the brand's Reddit account to report its posts, upvotes, comments and karma."}</p><a class="btn primary" href="#sma-${b.id}-settings">Set up in Settings</a>`}
     ${c.last_error?`<p class="neg-c" style="margin:0;font-size:13px">${esc(c.last_error)}</p>`:""}</div>`;}
 function smaSettingsP2(b,k){const c=b[k]||{},configured=c.client_id&&c.has_client_secret,ok=c.connected,N=MRP[k].n;
   const steps=k==="pinterest"?`<li>The brand's Pinterest needs to be a <b>business account</b> (free; Pinterest › Settings › Account management) for analytics.</li>
-      <li>Click <b>Connect Pinterest</b>, sign in as the brand's Pinterest account and allow access.</li>
-      <li>Choose the board new pins go to. Until Pinterest gives the workspace app <b>Standard access</b>, it accepts only test pins.</li>`
-    :`<li>Click <b>Connect Reddit</b>, sign in as the brand's Reddit account and click <b>Allow</b>.</li>
-      <li>Set the subreddit posts go to by default (each post can name its own). Subreddits have their own rules for new accounts, links and flair, and may remove or block posts.</li>`;
-  const pick=k==="pinterest"?(ok?`<div class="form"><label class="f" for="p2-board">Board for new pins</label><div class="toolbar">${(c.boards||[]).length?`<select class="select" id="p2-board"><option value="">Choose a board</option>${c.boards.map(x=>`<option value="${esc(x.id)}" ${x.id===c.board_id?"selected":""}>${esc(x.name)}</option>`).join("")}</select><button class="btn" type="button" data-p2-save="pinterest">Save</button>`:`<span class="hint">No boards found yet. Sync, or create a board in Pinterest.</span>`}</div></div>`:"")
-    :(ok?`<div class="form"><label class="f" for="p2-sr">Default subreddit</label><div class="toolbar"><span class="hint">r/</span><input type="text" id="p2-sr" value="${esc(c.subreddit||"")}" placeholder="e.g. u_${esc(c.username||"brand")} or kerala" style="max-width:240px" spellcheck="false"><button class="btn" type="button" data-p2-save="reddit">Save</button></div></div>`:"");
+      <li>Click <b>Connect Pinterest</b>, sign in as the brand's Pinterest account and allow access.</li>`
+    :`<li>Click <b>Connect Reddit</b>, sign in as the brand's Reddit account and click <b>Allow</b>.</li>`;
   return `<div class="card"><div class="card-head"><h2>${p2Badge(k).replace('class="src"','class="src" style="margin-right:8px;background:'+MRP[k].c+'"')}${N} API integration</h2><span class="pill ${ok?"pos":configured?"neu":"neg"}">${ok?"Connected":configured?"Ready to connect":"Not set up"}</span></div><div class="card-body">
     ${appLine(k,c.client_id,c.has_client_secret,c.app_mismatch,"Reconnect "+N)}
     <ol class="steps">${steps}</ol>
     ${c.last_error?`<p class="neg-c" style="margin:0">${esc(c.last_error)}</p>`:""}
-    ${pick}
     <div class="form-actions"><span class="hint">${ok?`${k==="reddit"?"u/":""}${esc(c.username||"")} · connected by ${esc(c.connected_by||"")}${c.last_sync?" · synced "+relAgo(c.last_sync):""}`:""}</span><span class="spacer"></span>
       ${ok?`<button class="btn" type="button" data-sync-p2="${k}" ${c.syncing?"disabled":""}>${c.syncing?"Syncing…":"Sync now"}</button><button class="btn danger" type="button" data-p2-disc="${k}">Disconnect</button>`:""}
       <a class="btn primary" href="api/sma/${k}/start?brand=${b.id}" ${configured?"":`aria-disabled="true" style="pointer-events:none;opacity:.5"`}>${ok?"Reconnect "+N:"Connect "+N}</a></div>
@@ -4378,10 +4260,7 @@ function bindP2(b){
     try{await smaApi(`/brands/${b.id}/${btn.dataset.syncP2}/sync`,{method:"POST",body:"{}"});smaMsg("Sync started.");setTimeout(smaRefresh,1500);}catch(e){smaMsg(e.message,true);}});
   document.querySelectorAll("#sma-root [data-p2-disc]").forEach(btn=>btn.onclick=async()=>{const k=btn.dataset.p2Disc;
     if(SMA.arm!=="p2d:"+k){SMA.arm="p2d:"+k;btn.textContent="Click again to disconnect";return;}SMA.arm=null;
-    try{await smaApi(`/brands/${b.id}/${k}/disconnect`,{method:"POST",body:"{}"});await smaRefresh();smaMsg(MRP[k].n+" disconnected. Its sign-in tokens are deleted; reports keep the data already collected.");}catch(e){smaMsg(e.message,true);}});
-  document.querySelectorAll("#sma-root [data-p2-save]").forEach(btn=>btn.onclick=async()=>{const k=btn.dataset.p2Save;
-    const body=k==="pinterest"?{board_id:$("p2-board").value}:{subreddit:$("p2-sr").value.trim()};
-    try{await smaApi(`/brands/${b.id}/${k}/settings`,{method:"POST",body:JSON.stringify(body)});await smaRefresh();smaMsg("Saved.");}catch(e){smaMsg(e.message,true);}});}
+    try{await smaApi(`/brands/${b.id}/${k}/disconnect`,{method:"POST",body:"{}"});await smaRefresh();smaMsg(MRP[k].n+" disconnected. Its sign-in tokens are deleted; reports keep the data already collected.");}catch(e){smaMsg(e.message,true);}});}
 /* daily figures for a Pinterest or Reddit report: Pinterest's own account analytics; Reddit by the day posts were made */
 function p2Daily(b,k){return p2Data(b,k).daily||{};}
 function smaReportP2(b,k){
@@ -4466,13 +4345,6 @@ function bindBrand(b,tab){
     try{await smaApi(`/brands/${b.id}/youtube/sync`,{method:"POST",body:JSON.stringify({full:btn.hasAttribute("data-sync-yt-full"),channel_id:b.youtube.channel_id})});smaMsg("Sync started.");setTimeout(smaRefresh,1500);}catch(e){smaMsg(e.message,true);}});
   if(tab==="source"&&$("yt-disconnect")){$("yt-disconnect").onclick=async e=>{if(SMA.arm!=="ydisc"){SMA.arm="ydisc";e.currentTarget.textContent="Click again to remove this channel";return;}SMA.arm=null;
     try{await smaApi(`/brands/${b.id}/youtube/remove`,{method:"POST",body:JSON.stringify({channel_id:b.youtube.channel_id})});delete SMA.yt[b.id];await smaRefresh();smaMsg("Channel removed.");}catch(err){smaMsg(err.message,true);}};}
-  if(tab==="settings"){
-    $("x-copy-redirect").onclick=e=>copyOutTo(b.xpub.redirect_uri,e.currentTarget,"Copy",null);
-    $("x-save").onclick=async()=>{const body={xpub:{client_id:$("x-cid").value.trim()}};const s=$("x-secret").value.trim();if(s)body.xpub.client_secret=s;
-      try{await smaApi(`/brands/${b.id}`,{method:"PUT",body:JSON.stringify(body)});$("x-secret").value="";await smaRefresh();smaMsg("Saved. You can now connect X.");}catch(e){smaMsg(e.message,true);}};
-    if($("x-disconnect"))$("x-disconnect").onclick=async e=>{if(SMA.arm!=="xdisc"){SMA.arm="xdisc";e.currentTarget.textContent="Click again to disconnect";return;}SMA.arm=null;
-      try{await smaApi(`/brands/${b.id}/xpub/disconnect`,{method:"POST"});await smaRefresh();smaMsg("X disconnected.");}catch(err){smaMsg(err.message,true);}};
-  }
   if(tab==="monthly"){
     if($("mr-month"))$("mr-month").onchange=e=>{SMA.month=e.target.value;renderSMA();};
     if($("mr-week"))$("mr-week").onchange=e=>{SMA.week=e.target.value;renderSMA();};
@@ -4596,12 +4468,13 @@ function preview(){if(!draft)return;readDraft();const p=periods();const n=MENTIO
   $("set-preview").textContent=`These settings match ${n} mentions in the selected period${ex?`, ${ex} removed by exclusions`:""}.`;}
 
 /* ---------- Routing ---------- */
-const VIEWS=["overview","publish","calendar","dashboard","mentions","reports","sma","competitors","groupreport","builder","sources","analyze","alert-setup","users"];const PUBLIC_VIEWS=["home","login"];let AUTH=null,AUTH_MODE="local";
-function current(){const h=location.hash.slice(1);if(AUTH_MODE==="server"&&!AUTH)return h==="login"?"login":"home";if(PUBLIC_VIEWS.includes(h))return h;if(h.startsWith("m-"))return"mentions";if(h==="sma"||h.startsWith("sma-"))return"sma";if(h.startsWith("builder"))return"builder";return VIEWS.includes(h)?h:(AUTH_MODE==="server"?"overview":"dashboard");}
+const VIEWS=["overview","calendar","dashboard","mentions","reports","sma","competitors","groupreport","builder","sources","analyze","alert-setup","users"];const PUBLIC_VIEWS=["home","login"];let AUTH=null,AUTH_MODE="local";
+function current(){if(location.hash==="#publish")history.replaceState(null,"","#overview");   // publishing was removed: old links open the dashboard
+  const h=location.hash.slice(1);if(AUTH_MODE==="server"&&!AUTH)return h==="login"?"login":"home";if(PUBLIC_VIEWS.includes(h))return h;if(h.startsWith("m-"))return"mentions";if(h==="sma"||h.startsWith("sma-"))return"sma";if(h.startsWith("builder"))return"builder";return VIEWS.includes(h)?h:(AUTH_MODE==="server"?"overview":"dashboard");}
 function selId(){const h=location.hash.slice(1);return h.startsWith("m-")?h.slice(2):null;}
 function render(){
   const v=current();
-  const pub=PUBLIC_VIEWS.includes(v);document.querySelector(".app").classList.toggle("public",pub);document.querySelector(".app").classList.toggle("sma-view",v==="sma"||v==="competitors"||v==="groupreport"||v==="publish"||v==="overview"||v==="calendar");document.querySelector(".app").classList.toggle("new-view",["overview","publish","calendar","builder"].includes(v));document.querySelector(".app").classList.toggle("rb-view",v==="builder");document.querySelector(".app").classList.toggle("listen-view",["dashboard","mentions","reports","alert-setup","analyze"].includes(v));
+  const pub=PUBLIC_VIEWS.includes(v);document.querySelector(".app").classList.toggle("public",pub);document.querySelector(".app").classList.toggle("sma-view",v==="sma"||v==="competitors"||v==="groupreport"||v==="overview"||v==="calendar");document.querySelector(".app").classList.toggle("new-view",["overview","publish","calendar","builder"].includes(v));document.querySelector(".app").classList.toggle("rb-view",v==="builder");document.querySelector(".app").classList.toggle("listen-view",["dashboard","mentions","reports","alert-setup","analyze"].includes(v));
   VIEWS.concat(PUBLIC_VIEWS).forEach(x=>$("v-"+x).hidden=x!==v);
   if(pub){renderPublic(v);return;}
   $("user-chip").hidden=!AUTH;if(AUTH){$("user-email").textContent=AUTH.name||AUTH.email;$("user-email").title=AUTH.email+(AUTH.role==="user"?" · user":" · admin");}
@@ -4612,7 +4485,7 @@ function render(){
    const show=["dashboard","mentions","reports","alert-setup"].includes(v)&&cb&&ab.toLowerCase()!==cb.toLowerCase()&&!brandAlert(cb);
    ln.hidden=!show;if(show)ln.innerHTML=`${esc(cb)} has no listening alerts yet, so this shows ${ab?`<b>${esc(ab)}</b>'s alert`:"a stand-alone alert"} <b>${esc(a.name)}</b>. <button class="btn" type="button" data-addsec="${esc(cb)}">Add an alert for ${esc(cb)}</button>`;}
   renderChrome();
-  if(v==="dashboard")renderDashboard();else if(v==="mentions")renderMentions();else if(v==="reports")renderReports();else if(v==="sma")renderSMA();else if(v==="competitors")renderCompetitors();else if(v==="groupreport")renderGroupReport();else if(v==="builder")renderBuilder();else if(v==="users")renderUsers();else if(v==="publish")renderPublish();else if(v==="overview")renderOverview();else if(v==="calendar")renderCalendar();else if(v==="sources")renderSources();else if(v==="analyze")renderAnalyze();else renderSettings();
+  if(v==="dashboard")renderDashboard();else if(v==="mentions")renderMentions();else if(v==="reports")renderReports();else if(v==="sma")renderSMA();else if(v==="competitors")renderCompetitors();else if(v==="groupreport")renderGroupReport();else if(v==="builder")renderBuilder();else if(v==="users")renderUsers();else if(v==="overview")renderOverview();else if(v==="calendar")renderCalendar();else if(v==="sources")renderSources();else if(v==="analyze")renderAnalyze();else renderSettings();
 }
 function go(v){if(location.hash==="#"+v)render();else location.hash=v;}
 const isAdmin=()=>AUTH_MODE!=="server"||!AUTH||AUTH.role!=="user";
@@ -4628,7 +4501,7 @@ async function renderUsers(){const root=$("users-root");
       <label class="f" for="u-name">Name</label><input type="text" id="u-name" value="${esc(E.name||"")}" placeholder="Full name">
       <label class="f" for="u-role">Role</label><select class="select" id="u-role"><option value="user" ${E.role!=="admin"?"selected":""}>User: only the brands ticked below</option><option value="admin" ${E.role==="admin"?"selected":""}>Admin: every brand, users and settings</option></select>
       <span class="f">Brands</span><div><div class="usr-brands">${SMA.brands.map(b=>`<label><input type="checkbox" data-ub="${b.id}" ${(E.brands||[]).includes(b.id)?"checked":""}> ${esc(b.name)}</label>`).join("")}</div>
-        <div class="hint" style="margin-top:4px">${E.role==="admin"?"Admins see every brand; the ticks apply if the role is changed to User.":"The user sees only these brands: their analytics, reports, publishing, calendar and listening."} <button type="button" class="btn" id="u-allb" style="padding:3px 8px;font-size:12px">All / none</button></div></div>
+        <div class="hint" style="margin-top:4px">${E.role==="admin"?"Admins see every brand; the ticks apply if the role is changed to User.":"The user sees only these brands: their analytics, reports, calendar and listening."} <button type="button" class="btn" id="u-allb" style="padding:3px 8px;font-size:12px">All / none</button></div></div>
       <span class="f">Group reports</span><div>${(USERS.groups||[]).length?`<div class="usr-brands">${USERS.groups.map(g=>`<label><input type="checkbox" data-ug="${g.id}" ${(E.groups||[]).includes(g.id)?"checked":""}> ${esc(g.name)} <span class="hint">(${g.brands.length} brand${g.brands.length===1?"":"s"})</span></label>`).join("")}</div>`:`<span class="hint">No group reports yet (Reports › Group report).</span>`}
         <div class="hint" style="margin-top:4px">${E.role==="admin"?"Admins see every group report.":"The user can open these group reports, with their brands' figures, even for brands not ticked above. They can't post for or change those brands."}</div></div>
       <label class="f" for="u-pw">${E.isNew?"Password":"New password"}</label><div><input type="text" id="u-pw" placeholder="${E.isNew?"Leave empty to generate one":"Leave empty to keep the current one"}" autocomplete="new-password">${E.isNew?"":`<label class="rb-chk" style="display:inline-flex;gap:6px;margin-left:10px"><input type="checkbox" id="u-gen"> Generate a new password</label>`}</div>
@@ -4677,8 +4550,8 @@ function chpwOpen(){let el=$("chpw-pop");if(!el){el=document.createElement("div"
     try{const r=await fetch("api/auth/password",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({old:o,new:n})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||"Could not change the password.");
       el.querySelector("form").innerHTML=`<h2 style="margin:0">Password changed</h2><p class="hint">Other sign-ins of this account were ended.</p><div style="display:flex;justify-content:flex-end"><button class="btn primary" type="button" id="cp-ok">OK</button></div>`;$("cp-ok").onclick=close;}
     catch(err){$("cp-msg").textContent=err.message;}};}
-/* ================= Brand dashboard (home), Publish & Schedule, Content Calendar ================= */
-const PUB={tab:"create",draft:null,preview:"facebook",device:"desktop",posts:{},postsFor:{},range:7,busy:false};
+/* ================= Brand dashboard (home) and Content Calendar ================= */
+const PUB={range:7};   // dashboard and calendar view state
 const PICON={facebook:'<svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="12" fill="#1877f2"/><path d="M13.3 19v-6.1h2l.3-2.4h-2.3V9c0-.7.2-1.2 1.2-1.2h1.2V5.7c-.2 0-1-.1-1.8-.1-1.8 0-3 1.1-3 3.1v1.8H8.9v2.4h2V19z" fill="#fff"/></svg>',
   instagram:'<svg viewBox="0 0 24 24" width="22" height="22"><rect width="24" height="24" rx="6" fill="#dd2a7b"/><path d="M0 24V14c4 6 14 9 24 4v6z" fill="#f58529" opacity=".55"/><rect x="6" y="6" width="12" height="12" rx="3.6" fill="none" stroke="#fff" stroke-width="1.6"/><circle cx="12" cy="12" r="2.9" fill="none" stroke="#fff" stroke-width="1.6"/><circle cx="15.6" cy="8.4" r=".9" fill="#fff"/></svg>',
   youtube:'<svg viewBox="0 0 24 24" width="22" height="22"><rect width="24" height="24" rx="6" fill="#ff0000"/><path d="M10 8.5v7l6-3.5z" fill="#fff"/></svg>',
@@ -4686,23 +4559,20 @@ const PICON={facebook:'<svg viewBox="0 0 24 24" width="22" height="22"><circle c
   pinterest:'<svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="12" fill="#e60023"/><path d="M12.3 4.8c-4 0-6.1 2.7-6.1 5.3 0 1.4.6 2.8 1.8 3.2.2.1.4 0 .4-.2l.2-.7c0-.2 0-.3-.1-.4-.4-.4-.6-1-.6-1.8 0-2.3 1.7-4.4 4.5-4.4 2.5 0 3.8 1.5 3.8 3.5 0 2.6-1.2 4.8-2.9 4.8-.9 0-1.6-.8-1.4-1.7.3-1.1.8-2.4.8-3.2 0-.7-.4-1.4-1.2-1.4-1 0-1.7 1-1.7 2.3 0 .8.3 1.4.3 1.4l-1.1 4.6c-.3 1.4 0 3.1 0 3.3 0 .1.2.1.2 0 .1-.1 1.2-1.5 1.6-2.9l.6-2.4c.3.6 1.2 1.1 2.2 1.1 2.9 0 4.8-2.6 4.8-6.1 0-2.6-2.3-5.1-5.7-5.1z" fill="#fff"/></svg>',
   reddit:'<svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="12" fill="#ff4500"/><ellipse cx="12" cy="13.6" rx="5.6" ry="3.9" fill="#fff"/><circle cx="17.2" cy="11" r="1.3" fill="#fff"/><circle cx="6.8" cy="11" r="1.3" fill="#fff"/><circle cx="15.6" cy="6.4" r="1.1" fill="#fff"/><path d="M12 9.7l1-3.6 2.6.4" fill="none" stroke="#fff" stroke-width=".9"/><circle cx="9.9" cy="13.2" r=".9" fill="#ff4500"/><circle cx="14.1" cy="13.2" r=".9" fill="#ff4500"/><path d="M10 15.4c1.2.8 2.8.8 4 0" fill="none" stroke="#ff4500" stroke-width=".8" stroke-linecap="round"/></svg>',
   linkedin:'<svg viewBox="0 0 24 24" width="22" height="22"><rect width="24" height="24" rx="5" fill="#0a66c2"/><path d="M7.3 9.8h2.2V17H7.3zM8.4 6.3a1.3 1.3 0 1 1 0 2.6 1.3 1.3 0 0 1 0-2.6zM11 9.8h2.1v1c.3-.6 1.1-1.2 2.2-1.2 2.3 0 2.7 1.5 2.7 3.5V17h-2.2v-3.4c0-.8 0-1.9-1.2-1.9s-1.3.9-1.3 1.8V17H11z" fill="#fff"/></svg>'};
+const PLAT_ORDER=["facebook","instagram","youtube","x","linkedin","pinterest","reddit"];
 const PNAME={facebook:"Facebook",instagram:"Instagram",youtube:"YouTube",x:"X",linkedin:"LinkedIn",pinterest:"Pinterest",reddit:"Reddit"};
-const PUB_PLATS=["facebook","instagram","youtube","x","linkedin","pinterest","reddit"];
-const canPost=(b,k)=>k==="linkedin"?!!b.linkedin.can_post:k==="facebook"?!!b.meta.can_post_fb:k==="instagram"?!!b.meta.can_post_ig:k==="youtube"?!!(b.youtube||{}).can_post:k==="x"?!!(b.xpub||{}).can_post:P2K.includes(k)?!!(b[k]||{}).can_post:false;
-const PLIMIT={facebook:63206,instagram:2200,youtube:5000,x:280,linkedin:3000,pinterest:500,reddit:40000};
 const firstName=()=>{const e=(AUTH&&(AUTH.name||AUTH.email))||"";const n=String(e).split("@")[0].split(/[._\-\s]+/)[0]||"";return n?n.charAt(0).toUpperCase()+n.slice(1):"";};
 const initials=()=>{const e=(AUTH&&(AUTH.name||AUTH.email))||"";const p=String(e).split("@")[0].split(/[._\-\s]+/).filter(Boolean);return ((p[0]||"?")[0]+(p[1]?p[1][0]:"")).toUpperCase();};
 const greeting=()=>{const h=new Date().getHours();return h<12?"Good Morning":h<17?"Good Afternoon":"Good Evening";};
 const brandLogo=(b,s=34)=>b&&b.logo?`<img src="${logoUrl(b)}" alt="" style="width:${s}px;height:${s}px;border-radius:50%;object-fit:contain;background:#fff;border:1px solid var(--line)">`:`<span class="b-ini" style="width:${s}px;height:${s}px">${esc((b?b.name:"?").split(/\s+/).map(w=>w[0]).slice(0,2).join("").toUpperCase())}</span>`;
 function brandPlatforms(b){const off=k=>k==="facebook"?b.meta.page_connected:k==="instagram"?b.meta.page_connected&&!!b.meta.ig_id:k==="linkedin"?b.linkedin.connected&&!!b.linkedin.org_urn:k==="youtube"?(b.youtube.channels||[]).some(c=>c.connected):P2K.includes(k)?!!(b[k]||{}).connected:false;
-  return PUB_PLATS.filter(k=>off(k)||apOn(b,k));}
-async function loadPosts(b,force){if(!force&&PUB.posts[b.id])return;try{PUB.posts[b.id]=(await smaApi(`/brands/${b.id}/posts`)).posts||[];}catch(e){PUB.posts[b.id]=PUB.posts[b.id]||[];}}
+  return PLAT_ORDER.filter(k=>off(k)||apOn(b,k));}
 async function ensureBrandData(b){const need=[];
   if(!SMA.data[b.id]||SMA.dataFor[b.id]!==(b.linkedin.last_sync||""))need.push(smaLoadData(b));
   if(!SMA.meta[b.id]||SMA.metaFor[b.id]!==(b.meta.last_sync||""))need.push(smaLoadMeta(b));
   if(!SMA.ytAll[b.id]||SMA.ytAllFor[b.id]!==ytAllKey(b))need.push(smaLoadYTAll(b));
   if(!SMA.extra[b.id]||SMA.extraFor[b.id]!==extraKey(b))need.push(smaLoadExtra(b));
-  need.push(loadPosts(b));await Promise.all(need);}
+  await Promise.all(need);}
 function pageHeader(title,sub,right){return `<div class="ph-row"><div><h1 class="ph-h">${title}</h1><p class="ph-sub">${sub}</p></div><div class="ph-right">${right||""}<button class="icon-round" type="button" id="ph-theme" aria-label="Switch light / dark mode" title="Switch light / dark mode">${isDark()?'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>':'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>'}</button><button class="icon-round" type="button" id="bell" aria-label="Notifications" title="Notifications">${bellSvg()}${attnCount()?`<span class="dot"></span>`:""}</button><span class="avatar" title="${esc((AUTH&&AUTH.email)||"")}">${esc(initials())}</span></div></div><div class="bell-pop" id="bell-pop" hidden></div>`;}
 const bellSvg=()=>'<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5 8a5 5 0 0 1 10 0v3.5l1.5 2.5h-13L5 11.5z"/><path d="M8 16.5a2 2 0 0 0 4 0"/></svg>';
 function attnItems(){const out=[];(SMA.brands||[]).forEach(b=>{if(b.meta.last_error)out.push([b.name,"Facebook/Instagram: "+b.meta.last_error]);if(b.linkedin.last_error)out.push([b.name,"LinkedIn: "+b.linkedin.last_error]);if(b.youtube.last_error)out.push([b.name,"YouTube: "+b.youtube.last_error]);
@@ -4739,8 +4609,7 @@ async function renderOverview(){const root=$("ov-root");
     ["eng","Engagements",fmtR(A.te),deltaHTML(A.te,P.te),'<circle cx="8" cy="8" r="3"/><circle cx="15" cy="9" r="2.5"/><path d="M3 18c.5-3 2.5-4.5 5-4.5s4.5 1.5 5 4.5M13 13.5c2.3 0 3.8 1.3 4.2 4"/>'],
     ["men","Mentions",al?compact(cur.length):"–",al?deltaHTML(cur.length,pm.length||null):`<span class="kd flat">no alert yet</span>`,'<path d="M4 5h14v9H9l-4 3.5V14H4z"/>'],
     ["pos","Positive Sentiment",al&&cur.length?Math.round(sp.p*100)+"%":"–",al&&cur.length&&pm.length?deltaHTML(sp.p*100,pp.p*100,true):`<span class="kd flat">${al?"no earlier data":"no alert yet"}</span>`,'<circle cx="11" cy="11" r="8"/><path d="M7.5 12.5c.9 1.4 2.1 2 3.5 2s2.6-.6 3.5-2M8.5 9h.01M13.5 9h.01"/>']];
-  const posts=(PUB.posts[b.id]||[]);const up=posts.filter(p=>p.status==="scheduled").sort((x,y)=>x.when<y.when?-1:1);
-  const ptab=PUB.dtab||"upcoming";const plist=ptab==="upcoming"?up:ptab==="published"?posts.filter(p=>p.status==="published"):posts.filter(p=>p.status==="draft");
+  let live=[];try{live=mrCollect(b,{from:days[0],to:days[days.length-1],allDays:days,prevDays:prev}).posts.slice().sort((x,y)=>x.published<y.published?1:-1);}catch(e){}
   const C=mrCompetitors?(()=>{const months=(((SMA.extra[b.id]||{}).competitors||{}).months)||{};const mk=Object.keys(months).sort().pop();if(!mk)return null;const pk=cmpPrevKey(months,mk);
     const rows=cmpRows(b).map(r=>{let t=0,pt=0,any=false,pok=true;["facebook","instagram","x","linkedin","youtube"].forEach((f,i)=>{const k=["fb","ig","x","li","yt"][i];const v=cmpVal(months[mk],k,r[f]),pv=pk?cmpVal(months[pk],k,r[f]):null;if(v!=null){t+=v;any=true;if(pv!=null)pt+=pv;else pok=false;}});return {name:r.name,self:r.self,t:any?t:null,g:any&&pk&&pok&&pt?(t-pt)/pt:null};}).filter(r=>r.t!=null).sort((x,y)=>(y.self?1:0)-(x.self?1:0)||y.t-x.t);
     const top=rows.slice(0,5),tot=top.reduce((a,r)=>a+r.t,0);return {mk,rows:top,tot,count:rows.length};})():null;
@@ -4756,14 +4625,13 @@ async function renderOverview(){const root=$("ov-root");
   <div class="ov-grid">
     <div class="ov-main">
       <div class="card ov-top"><div class="ov-brandrow"><label class="ov-bsel">${brandLogo(b)}<select id="ov-brand" aria-label="Brand">${SMA.brands.map(x=>`<option value="${x.id}" ${x.id===b.id?"selected":""}>${esc(x.name)}</option>`).join("")}</select></label>
-        <div class="ov-plats">${PUB_PLATS.map(k=>`<a class="pico${plats.includes(k)?"":" off"}" href="#sma-${b.id}-${plats.includes(k)?"report":"settings"}" title="${PNAME[k]}${plats.includes(k)?"":" (not connected)"}">${PICON[k]}</a>`).join("")}<a class="pico add" href="#sma-${b.id}-settings" title="Connect a platform">+</a></div></div>
+        <div class="ov-plats">${PLAT_ORDER.map(k=>`<a class="pico${plats.includes(k)?"":" off"}" href="#sma-${b.id}-${plats.includes(k)?"report":"settings"}" title="${PNAME[k]}${plats.includes(k)?"":" (not connected)"}">${PICON[k]}</a>`).join("")}<a class="pico add" href="#sma-${b.id}-settings" title="Connect a platform">+</a></div></div>
         <div class="kpis4">${cards.map(([k,l,v,d,ic])=>`<div class="kcard k-${k}"><div class="kh"><svg width="24" height="24" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${ic}</svg>${l}</div><b>${v}</b>${d}</div>`).join("")}</div></div>
       <div class="ov-two"><div class="card"><div class="card-head"><h2>Performance Overview</h2><span class="legend-inline"><span><i class="ldot" style="background:#7c4dff"></i>Reach</span><span><i class="ldot" style="background:#3b82f6"></i>Engagements</span></span></div><div class="card-body"><div class="chart">${chart}</div></div></div>
         <div class="card"><div class="card-head"><h2>Sentiment Analysis</h2><a class="hint" href="#dashboard">Details</a></div><div class="card-body">${donut}</div></div></div>
     </div>
-    <div class="card ov-pub"><div class="card-head"><h2 style="display:flex;align-items:center;gap:8px"><span class="pub-ic">${PICON_SEND}</span>Publish &amp; Schedule</h2><a class="btn primary" href="#publish" id="ov-create">Create Post</a></div>
-      <div class="tabs pub-mini" role="tablist">${[["upcoming",`Upcoming (${up.length})`],["published","Published"],["drafts","Drafts"]].map(([k,l])=>`<button role="tab" type="button" data-dtab="${k}" aria-selected="${ptab===k}">${l}</button>`).join("")}</div>
-      <div class="card-body">${plist.length?plist.slice(0,4).map(p=>postRowHTML(b,p)).join(""):`<p class="hint" style="margin:6px 0">${ptab==="upcoming"?"No scheduled posts.":ptab==="published"?"Nothing published through Sentimeter yet.":"No drafts."} <a href="#publish">Create a post</a></p>`}
+    <div class="card ov-pub"><div class="card-head"><h2>Recent Posts</h2><span class="hint">${live.length?fmtInt(live.length)+" in this period":""}</span></div>
+      <div class="card-body">${live.length?live.slice(0,5).map(p=>{const im=p.thumb?thumbUrl(b.id,p.thumb):p.pic||"";return `<div class="prow"><div class="pthumb">${im?`<img src="${esc(im)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:`<span class="pt-ph">${esc((MRP[p.plat]||{a:""}).a)}</span>`}<span class="pbadge">${PICON[p.plat]||""}</span></div><div class="pinfo"><b>${esc(((p.title||p.text||"Post").split("\n")[0]).slice(0,90))}</b><span class="hint">${esc(relAgo(p.published))}${p.reach!=null?" · "+compact(p.reach)+(p.plat==="youtube"||p.plat==="x"?" views":p.plat==="pinterest"?" impressions":" reach"):""}${p.eng!=null?" · "+compact(p.eng)+" engagements":""}</span></div>${p.url?`<a class="btn" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer" style="padding:4px 10px;font-size:12.5px">Open ↗</a>`:""}</div>`;}).join(""):`<p class="hint" style="margin:6px 0">No posts in this period from the connected accounts.</p>`}
       <a class="ov-link" href="#calendar">View Content Calendar →</a></div></div>
     <div class="card ov-comp"><div class="card-head"><h2>Competitor Analysis</h2><a class="hint" href="#competitors">${C?`${C.count-1} competitors · ${cmpMonthName(C.mk)}`:"Set up"}</a></div><div class="card-body">
       ${C&&C.rows.length?`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Brand</th><th class="r">Total followers</th><th class="r">Growth</th><th>Share of followers</th></tr></thead><tbody>${C.rows.map(r=>`<tr${r.self?` class="cmp-self"`:""}><td><b>${esc(r.name)}</b></td><td class="r">${compact(r.t)}</td><td class="r">${r.g==null?`<span class="hint">–</span>`:`<span class="${r.g>=0?"pos-c":"neg-c"}">${r.g>=0?"↑ +":"↓ −"}${Math.abs(r.g*100).toFixed(1)}%</span>`}</td><td><div class="sharebar"><i style="width:${(r.t/C.tot*100).toFixed(1)}%"></i></div><span class="hint">${(r.t/C.tot*100).toFixed(0)}%</span></td></tr>`).join("")}</tbody></table></div>`
@@ -4777,234 +4645,8 @@ async function renderOverview(){const root=$("ov-root");
   if($("ov-rapply"))$("ov-rapply").onclick=()=>{const f=$("ov-rfrom").value,t=$("ov-rto").value;if(!f||!t||f>t){alert("Choose a start date on or before the end date.");return;}
     if((new Date(t)-new Date(f))/864e5>730){alert("Choose a range of up to 2 years.");return;}PUB.rfrom=f;PUB.rto=t;renderOverview();};
   $("ov-brand").onchange=e=>{setCurBrand(e.target.value);save();render();};
-  document.querySelectorAll("#ov-root [data-dtab]").forEach(x=>x.onclick=()=>{PUB.dtab=x.dataset.dtab;renderOverview();});
   if($("ov-addal"))$("ov-addal").onclick=e=>$("alert-list").onclick(e);
-  document.querySelectorAll("#ov-root [data-edit-post]").forEach(x=>x.onclick=()=>{const p=(PUB.posts[b.id]||[]).find(q=>q.id===x.dataset.editPost);if(p){PUB.draft=draftFrom(p);PUB.tab="create";go("publish");}});
 }
-const PICON_SEND='<svg width="22" height="22" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3L8.5 11.5"/><path d="M17 3l-5 14-3.5-5.5L3 8z"/></svg>';
-function postThumb(b,p){const mid=(p.media||[])[0];return mid?`<img src="api/sma/brands/${b.id}/media/${mid}" alt="">`:p.video?`<span class="pt-ph">▶</span>`:`<span class="pt-ph">${esc((p.text||"·").trim().slice(0,1)||"·")}</span>`;}
-function whenLabel(p){if(["published","partial"].includes(p.status)&&p.published_at)return "Posted "+relAgo(p.published_at);if(["scheduled","publishing","failed"].includes(p.status)&&p.when){const d=new Date(p.when);return d.toLocaleDateString("en-IN",{day:"numeric",month:"short"})+", "+d.toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"});}return p.status==="queued"?"In queue":"Edited "+relAgo(p.updated);}
-function resultsHTML(p){const st={publishing:`<span class="hint" style="font-size:12.5px">Publishing…</span>`,failed:`<span class="neg-c" style="font-size:12.5px">Not posted${p.note?": "+esc(p.note):""}</span>`}[p.status]||"";
-  const r=Object.entries(p.results||{}).map(([k,x])=>x.ok?`<a class="res ok" href="${esc(x.url||"#")}" target="_blank" rel="noopener noreferrer">${PICON[k]}Posted ↗</a>`:`<span class="res ${x.pending?"wait":"bad"}" title="${esc(x.error||"")}">${PICON[k]}${x.pending?"Waiting for permission":"Failed: "+esc((x.error||"").slice(0,90))}</span>`).join("");
-  return st+(r?`<div class="res-row">${r}</div>`:"");}
-function postRowHTML(b,p){return `<div class="prow"><div class="pthumb">${postThumb(b,p)}${p.platforms[0]?`<span class="pbadge">${PICON[p.platforms[0]]}</span>`:""}</div><div class="pinfo"><b>${esc((p.title||p.text||"Untitled post").split("\n")[0].slice(0,60))}</b><span class="hint">📅 ${esc(whenLabel(p))}${p.platforms.length>1?` · ${p.platforms.length} platforms`:""}</span></div><button class="icon-round sm" type="button" data-edit-post="${p.id}" title="Open" aria-label="Open post">⋯</button></div>`;}
-/* ---- Publish & Schedule ---- */
-function draftFrom(p){return {id:p.id,platforms:[...p.platforms],text:p.text||"",title:p.title||"",media:[...(p.media||[])],video:p.video||"",vname:p.video?"Uploaded video":"",yt_privacy:p.yt_privacy||"public",link:p.link||"",rd_sr:p.rd_sr||"",mode:p.status==="queued"?"queue":"schedule",date:p.when?localDay(new Date(p.when)):"",time:p.when?new Date(p.when).toTimeString().slice(0,5):"10:00",tz:p.tz||"Asia/Kolkata"};}
-function newDraft(b){const t=new Date();t.setDate(t.getDate()+1);return {id:null,platforms:brandPlatforms(b).filter(k=>k!=="x"||canPost(b,"x")),text:"",title:"",media:[],video:"",vname:"",yt_privacy:"public",link:"",rd_sr:"",mode:"schedule",date:localDay(t),time:"10:00",tz:"Asia/Kolkata"};}
-function bestTime(b){const hrs=Array(24).fill(0),cnt=Array(24).fill(0);const add=(d,e)=>{const h=new Date(d).getHours();hrs[h]+=e;cnt[h]++;};const md=SMA.meta[b.id]||{};
-  (md.fb_posts||[]).forEach(p=>add(p.published,(p.reactions||0)+(p.comments||0)+(p.shares||0)));(md.ig_media||[]).forEach(p=>add(p.published,p.total_interactions!=null?p.total_interactions:(p.likes||0)+(p.comments||0)));
-  APK.forEach(k=>(apData(b,k).posts||[]).forEach(p=>add(p.published,apEng(p))));const n=cnt.reduce((a,x)=>a+x,0);if(n<8)return null;
-  let best=-1,bh=10;for(let h=0;h<23;h++){const c=cnt[h]+cnt[h+1];if(c<2)continue;const avg=(hrs[h]+hrs[h+1])/c;if(avg>best){best=avg;bh=h;}}
-  const f=h=>new Date(2026,0,1,h).toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"});return {label:`${f(bh)} – ${f(bh+2)}`,n};}
-function previewHTML(b,D){const k=PUB.preview,txt=esc(D.text||"Your caption appears here.").replace(/(#[\p{L}\p{N}_]+)/gu,'<span class="pv-hl">$1</span>').replace(/\n/g,"<br>");
-  const vsrc=D.video&&VIDEO_LOCAL[D.video];
-  if(k==="youtube"&&D.video)return `<div class="pv-card">${vsrc?`<video class="pv-img wide" src="${vsrc}" muted controls></video>`:`<div class="pv-img ph wide">▶ ${esc(D.vname||"Video")}</div>`}<div class="pv-text"><b style="font-size:15px">${esc(D.title||(D.text||"Video title").split("\n")[0].slice(0,100))}</b><div class="hint">${esc(b.name)} · ${esc({public:"Public",unlisted:"Unlisted",private:"Private"}[D.yt_privacy||"public"])} · Just now</div></div></div>`;
-  const img=D.video?(vsrc?`<video class="pv-img${k==="instagram"?" sq":""}" src="${vsrc}" muted playsinline></video>`:`<div class="pv-img ph${k==="instagram"?" sq":""}">▶ ${esc(D.vname||"Video")}</div>`):D.media[0]?`<img class="pv-img${k==="instagram"?" sq":""}${k==="youtube"?" wide":""}" src="${mediaSrc(b,D.media[0])}" alt="">`:`<div class="pv-img ph${k==="instagram"?" sq":""}">${k==="youtube"?"▶ Video thumbnail":"Image or video"}</div>`;
-  const head=`<div class="pv-head">${brandLogo(b,40)}<div><b>${esc(b.name)}</b><span class="hint">${k==="x"?"@"+esc(((b.extra||{}).config||{}).handles?.x||"brand"):k==="linkedin"?"Company page · Just now":"Just now · 🌐"}</span></div><span class="pv-more">⋯</span></div>`;
-  if(k==="instagram")return `<div class="pv-card">${head}${img}<div class="pv-acts">♡ &nbsp; 💬 &nbsp; ➤</div><div class="pv-text"><b>${esc((((b.extra||{}).config||{}).handles||{}).instagram||b.name)}</b> ${txt}</div></div>`;
-  if(k==="youtube")return `<div class="pv-card">${img}<div class="pv-text"><b style="font-size:15px">${esc(D.title||(D.text||"Video title").split("\n")[0].slice(0,100))}</b><div class="hint">${esc(b.name)} · 0 views · Just now</div></div></div>`;
-  if(k==="pinterest")return `<div class="pv-card">${D.media[0]?`<img class="pv-img" src="${mediaSrc(b,D.media[0])}" alt="" style="border-radius:16px">`:`<div class="pv-img ph" style="border-radius:16px">Pin image</div>`}<div class="pv-text"><b style="font-size:15px">${esc(D.title||(D.text||"Pin title").split("\n")[0].slice(0,100))}</b><div class="clamp">${txt}</div>${D.link?`<div class="hint">↗ ${esc(D.link.replace(/^https?:\/\//,"").slice(0,60))}</div>`:""}<div class="hint">${esc(b.name)} · <span style="background:#e60023;color:#fff;border-radius:999px;padding:2px 10px">Save</span></div></div></div>`;
-  if(k==="reddit")return `<div class="pv-card"><div class="pv-head">${PICON.reddit}<div><b>r/${esc(D.rd_sr||(b.reddit||{}).subreddit||"subreddit")}</b><span class="hint">u/${esc((b.reddit||{}).username||"brand")} · Just now</span></div></div><div class="pv-text"><b style="font-size:16px">${esc(D.title||(D.text||"Post title").split("\n")[0].slice(0,300))}</b>${D.link?`<div class="hint">↗ ${esc(D.link.slice(0,80))}</div>`:`<div class="clamp">${txt}</div>`}</div><div class="pv-acts">⬆ Vote ⬇ &nbsp; 💬 Comments &nbsp; ↗ Share</div></div>`;
-  if(k==="x")return `<div class="pv-card">${head}<div class="pv-text">${txt}</div>${D.media[0]||D.video?img:""}<div class="pv-acts">💬 &nbsp; 🔁 &nbsp; ♡ &nbsp; 📊</div></div>`;
-  return `<div class="pv-card">${head}<div class="pv-text clamp">${txt}</div>${img}<div class="pv-acts row3"><span>👍 Like</span><span>💬 Comment</span><span>↗ ${k==="linkedin"?"Repost":"Share"}</span></div></div>`;}
-const MEDIA_LOCAL={},VIDEO_LOCAL={};
-function pubVideo(b,f,onp){return new Promise((res,rej)=>{if(!/^video\/(mp4|quicktime|webm|x-m4v)$/.test(f.type))return rej(new Error("Use an MP4, MOV or WebM video."));
-  if(f.size>1024*1048576)return rej(new Error("The video is larger than 1 GB."));
-  const x=new XMLHttpRequest();x.open("POST",`api/upload/sma/${b.id}/video`);x.setRequestHeader("Content-Type",f.type);x.withCredentials=true;
-  x.upload.onprogress=e=>{if(e.lengthComputable&&onp)onp(e.loaded/e.total);};
-  x.onload=()=>{let j={};try{j=JSON.parse(x.responseText);}catch(e){}
-    if(x.status===413)return rej(new Error("The server doesn't accept large uploads yet. It updates itself within about 10 minutes of the latest release; try again then."));
-    if(x.status!==200||!j.id)return rej(new Error(j.error||("Upload failed ("+x.status+")")));VIDEO_LOCAL[j.id]=URL.createObjectURL(f);res(j.id);};
-  x.onerror=()=>rej(new Error("The upload was interrupted. Check the connection and try again."));x.send(f);});}
-const mediaSrc=(b,id)=>MEDIA_LOCAL[id]||`api/sma/brands/${b.id}/media/${id}`;
-async function renderPublish(){const root=$("pub-root");
-  if(AUTH_MODE!=="server"){root.innerHTML=pageHeader("Publish &amp; Schedule","This section needs the Sentimeter server and a login.");return;}
-  ensureBrands();const b=curBrand();if(!SMA.brands){root.innerHTML=pageHeader("Publish &amp; Schedule","Loading…");return;}
-  if(!b){root.innerHTML=pageHeader("Publish &amp; Schedule","Add a brand first.")+`<a class="btn primary" href="#sma">Add a brand</a>`;return;}
-  if(!PUB.posts[b.id]){root.innerHTML=pageHeader("Publish &amp; Schedule",`Loading ${esc(b.name)}…`);await ensureBrandData(b);if(current()!=="publish")return;}
-  if(!PUB.draft||PUB.draft.brand!==b.id){PUB.draft=Object.assign(newDraft(b),{brand:b.id});}
-  const D=PUB.draft,posts=PUB.posts[b.id]||[],cnt=s=>posts.filter(p=>(s==="scheduled"?["scheduled","publishing","failed"]:s==="published"?["published","partial"]:[s]).includes(p.status)).length;const conn=brandPlatforms(b);
-  if(!D.platforms.includes(PUB.preview))PUB.preview=D.platforms[0]||"facebook";
-  const lim=Math.min(...(D.platforms.length?D.platforms:["instagram"]).map(k=>PLIMIT[k]));const len=[...D.text].length;const bt=bestTime(b);
-  const tabs=[["create","Create Post",'<path d="M5 2.5h7l3.5 3.5v11H5z"/><path d="M8 10h5M8 13h5"/>'],["scheduled",`Scheduled (${cnt("scheduled")})`,'<rect x="3" y="4.5" width="14" height="12.5" rx="2"/><path d="M3 8.5h14M7 2.5v4M13 2.5v4"/>'],["published",`Published (${cnt("published")})`,'<circle cx="10" cy="10" r="7"/><path d="M7 10l2 2 4-4"/>'],["drafts",`Drafts (${cnt("draft")})`,'<path d="M5 2.5h7l3.5 3.5v11H5z"/>'],["queue",`Queue (${cnt("queued")})`,'<path d="M10 3l7 3.5-7 3.5-7-3.5z"/><path d="M3 10l7 3.5 7-3.5M3 13.5L10 17l7-3.5"/>'],["multi","Multi-brand post",'<rect x="2.5" y="3" width="7" height="6" rx="1.5"/><rect x="10.5" y="3" width="7" height="6" rx="1.5"/><rect x="2.5" y="11" width="7" height="6" rx="1.5"/><rect x="10.5" y="11" width="7" height="6" rx="1.5"/>']];
-  const tabsHTML=`<div class="pub-tabs" role="tablist">${tabs.map(([k,l,ic])=>`<button role="tab" type="button" data-ptab="${k}" aria-selected="${PUB.tab===k}"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${ic}</svg>${l}</button>`).join("")}</div>`;
-  const head=pageHeader(`<span class="ph-ic">${PICON_SEND}</span>Publish &amp; Schedule`,"Create, schedule and publish content across your social media channels.",`<label class="ov-bsel">${brandLogo(b)}<select id="pub-brand" aria-label="Brand">${SMA.brands.map(x=>`<option value="${x.id}" ${x.id===b.id?"selected":""}>${esc(x.name)}</option>`).join("")}</select></label>`);
-  const ready=PUB_PLATS.filter(k=>canPost(b,k));
-  const note=`<div class="pub-note">${ready.length?`<b>Posting live for ${ready.map(k=>PNAME[k]).join(", ")}.</b> `:""}${b.linkedin.connected&&!b.linkedin.can_post?`LinkedIn: reconnect in <a href="#sma-${b.id}-settings">Brand settings</a> to allow posting. `:""}${b.meta.page_connected&&(!b.meta.can_post_fb||(b.meta.ig_id&&!b.meta.can_post_ig))?`Facebook &amp; Instagram: reconnect in <a href="#sma-${b.id}-settings">Brand settings</a> and allow posting. `:""}${(b.youtube||{}).connected&&!(b.youtube||{}).can_post?`YouTube: click <b>Add or reconnect channel</b> in <a href="#sma-${b.id}-settings">Brand settings</a> to allow uploads. `:""}${(b.xpub||{}).connected&&!(b.xpub||{}).can_post?`X: reconnect in <a href="#sma-${b.id}-settings">Brand settings</a>. `:""}${ready.length<5?"Platforms without posting permission are saved and scheduled here and post once connected.":""}</div>`;
-  if(PUB.tab==="multi"){root.innerHTML=head+tabsHTML+multiHTML();bindPublish(b);bindMulti();return;}
-  if(PUB.tab!=="create"){const st={scheduled:"scheduled",published:"published",drafts:"draft",queue:"queued"}[PUB.tab];const grp={scheduled:["scheduled","publishing","failed"],published:["published","partial"],draft:["draft"],queued:["queued"]}[st];const list=posts.filter(p=>grp.includes(p.status)).sort((x,y)=>(st==="scheduled"?(x.when<y.when?-1:1):(x.updated<y.updated?1:-1)));
-    root.innerHTML=head+tabsHTML+`<div class="card"><div class="card-body">${list.length?list.map(p=>`<div class="prow big">${`<div class="pthumb">${postThumb(b,p)}</div>`}<div class="pinfo"><b>${esc((p.title||p.text||"Untitled post").split("\n")[0].slice(0,90))}</b>${p.group?` <span class="pill neu" title="Created with a multi-brand post" style="font-size:11px;padding:1px 7px">Multi-brand</span>`:""}<span class="hint">${esc(whenLabel(p))} · ${p.platforms.map(k=>PNAME[k]).join(", ")||"no platform"} · by ${esc(p.updated_by||p.created_by||"")}</span>${resultsHTML(p)}</div><div class="toolbar">${["published","partial","publishing"].includes(p.status)?"":`<button class="btn" type="button" data-open-post="${p.id}">Edit</button>`}<button class="btn danger" type="button" data-del-post="${p.id}">Delete</button></div></div>`).join("")
-      :`<p class="empty">Nothing here yet. <a href="#publish" data-ptab-go="create">Create a post</a></p>`}</div></div>`+note;
-    bindPublish(b);return;}
-  root.innerHTML=head+tabsHTML+`<div class="pub-grid">
-    <div class="card"><div class="card-head"><h2>${D.id?"Edit Post":"Create Post"}</h2>${D.id?`<button class="btn" type="button" id="pub-new">New post</button>`:""}</div><div class="card-body pub-form">
-      <div><div class="f-l">Post to</div><div class="chips-in">${D.platforms.map(k=>`<span class="pchip${canPost(b,k)?" live":""}" title="${PNAME[k]}: ${canPost(b,k)?"posts for real":"saved, waits for posting permission"}">${PICON[k]}${canPost(b,k)?`<i class="live-dot"></i>`:""}<button type="button" data-rm-plat="${k}" aria-label="Remove ${PNAME[k]}">×</button></span>`).join("")}
-        <select id="pub-add-plat" aria-label="Add platform"><option value="">${D.platforms.length?"Add":"Choose platforms"}</option>${PUB_PLATS.filter(k=>!D.platforms.includes(k)).map(k=>`<option value="${k}">${PNAME[k]}${conn.includes(k)?"":" (not connected)"}</option>`).join("")}</select></div></div>
-      ${!D.platforms.includes("youtube")&&D.platforms.some(k=>P2K.includes(k))?`<div class="yt-row"><div style="flex:1;min-width:200px"><div class="f-l">${D.platforms.filter(k=>P2K.includes(k)).map(k=>PNAME[k]).join(" & ")} title</div><input type="text" id="pub-title" maxlength="100" value="${esc(D.title)}" placeholder="Title (defaults to the caption's first line)"></div></div>`:""}
-      ${D.platforms.some(k=>P2K.includes(k))?`<div class="yt-row"><div style="flex:1;min-width:200px"><div class="f-l">Link <span class="hint">(optional${D.platforms.includes("reddit")?"; makes it a Reddit link post":""})</span></div><input type="text" inputmode="url" id="pub-link" value="${esc(D.link||"")}" placeholder="https://…" style="width:100%" spellcheck="false"></div>
-        ${D.platforms.includes("reddit")?`<div><div class="f-l">Subreddit</div><input type="text" id="pub-sr" value="${esc(D.rd_sr||"")}" placeholder="${esc(((b.reddit||{}).subreddit)||"e.g. kerala")}" style="width:170px" spellcheck="false"></div>`:""}</div>`:""}
-      ${D.platforms.includes("youtube")?`<div class="yt-row"><div style="flex:1;min-width:200px"><div class="f-l">${D.platforms.some(k=>P2K.includes(k))?"Title (YouTube, Pinterest, Reddit)":"YouTube title"}</div><input type="text" id="pub-title" maxlength="100" value="${esc(D.title)}" placeholder="Video title (defaults to the caption's first line)"></div>
-        <div><div class="f-l">Visibility</div><select class="select" id="pub-ytp">${[["public","Public"],["unlisted","Unlisted"],["private","Private"]].map(([v,l])=>`<option value="${v}" ${D.yt_privacy===v?"selected":""}>${l}</option>`).join("")}</select></div></div>`:""}
-      <textarea id="pub-text" rows="7" placeholder="Write your caption… #hashtags">${esc(D.text)}</textarea>
-      <div class="pub-tools"><label class="tool" title="Add image"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="14" height="12" rx="2"/><circle cx="7.5" cy="8.5" r="1.5"/><path d="M3 14l4-4 3 3 3-2 4 3"/></svg><input type="file" id="pub-img" accept="image/jpeg,image/png,image/webp" hidden multiple></label>
-        <label class="tool" title="Add video"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.5" y="5" width="11" height="10" rx="2"/><path d="M13.5 9l4-2.5v7l-4-2.5"/></svg><input type="file" id="pub-vid" accept="video/mp4,video/quicktime,video/webm,video/x-m4v" hidden></label>
-        <a class="tool txt" href="https://www.canva.com/" target="_blank" rel="noopener noreferrer" title="Design in Canva, then add the image here"><i>Canva</i></a>
-        <button class="tool txt ai" type="button" disabled title="AI caption help is coming with the publishing setup">✦ AI Assist</button>
-        <span class="spacer" style="flex:1"></span><span class="${len>lim?"neg-c":"hint"}" title="Limit for the selected platforms">${fmtInt(len)} / ${fmtInt(lim)}</span></div>
-      ${D.platforms.includes("instagram")&&!D.media.length&&!D.video?`<div class="neg-c" style="font-size:12.5px">Instagram needs an image or a video.</div>`:""}
-      ${D.platforms.includes("youtube")&&!D.video?`<div class="neg-c" style="font-size:12.5px">YouTube needs a video.</div>`:""}
-      ${D.platforms.includes("pinterest")&&!D.media.length?`<div class="neg-c" style="font-size:12.5px">Pinterest needs an image (the first image becomes the pin).</div>`:""}
-      ${D.platforms.includes("reddit")&&(D.media.length||D.video)?`<div class="hint" style="font-size:12.5px">Reddit gets the title and caption${D.link?" as a link post":" as a text post"}; images and videos aren't posted to Reddit.</div>`:""}
-      ${D.platforms.includes("reddit")&&!D.rd_sr&&!(b.reddit||{}).subreddit?`<div class="neg-c" style="font-size:12.5px">Reddit needs a subreddit: type one above, or set a default in Brand settings.</div>`:""}
-      ${D.platforms.includes("x")&&!D.video&&D.media.length>4?`<div class="neg-c" style="font-size:12.5px">X takes the first 4 images.</div>`:""}
-      ${len>lim?`<div class="neg-c" style="font-size:12.5px">Too long for ${D.platforms.filter(k=>PLIMIT[k]<len).map(k=>PNAME[k]).join(", ")}.</div>`:""}
-      <div class="media-row">${D.media.map(id=>`<div class="mthumb"><img src="${mediaSrc(b,id)}" alt=""><button type="button" data-rm-media="${id}" aria-label="Remove image">×</button></div>`).join("")}${D.video?`<div class="mthumb">${VIDEO_LOCAL[D.video]?`<video src="${VIDEO_LOCAL[D.video]}" muted></video>`:`<span class="pt-ph">▶</span>`}<button type="button" id="rm-vid" aria-label="Remove video">×</button></div>`:""}${PUB.vprog!=null?`<div class="mthumb vprog"><span>${Math.round(PUB.vprog*100)}%</span></div>`:""}
-        <label class="madd"><span class="plus">+</span><b>Add Media</b><span class="hint">(Image / Video)</span><input type="file" id="pub-img2" accept="image/jpeg,image/png,image/webp,video/*" hidden multiple></label></div>
-      ${D.video?`<div class="hint" style="font-size:12.5px">🎬 ${esc(D.vname||"Video")}: posted as a video on ${["youtube","facebook","instagram","x","linkedin"].filter(k=>D.platforms.includes(k)).map(k=>k==="instagram"?"Instagram (Reel)":PNAME[k]).join(", ")||"the selected platforms"}.${D.media.length?" Images are left out when a post has a video.":""}</div>`:""}
-      <div class="pub-sched"><div class="f-l" style="font-size:16px">Schedule</div>
-        <div class="radios">${[["now","Publish Now"],["schedule","Schedule"],["queue","Add to Queue"]].map(([k,l])=>`<label><input type="radio" name="pmode" value="${k}" ${D.mode===k?"checked":""}> ${l}</label>`).join("")}</div>
-        ${D.mode==="schedule"?`<div class="toolbar"><input type="date" id="pub-date" value="${D.date}" min="${localDay(new Date())}"><input type="time" id="pub-time" value="${D.time}"><select class="select" id="pub-tz"><option value="Asia/Kolkata">(GMT+05:30) Chennai, Kolkata, Mumbai</option></select></div>`:D.mode==="now"?`<div class="hint">${D.platforms.some(k=>canPost(b,k))?`Posts immediately to ${D.platforms.filter(k=>canPost(b,k)).map(k=>PNAME[k]).join(", ")}.`:"None of the selected platforms can post yet."}${D.platforms.some(k=>!canPost(b,k))?` ${D.platforms.filter(k=>!canPost(b,k)).map(k=>PNAME[k]).join(", ")} will show as waiting for permission.`:""}</div>`:`<div class="hint">Queued posts go out in the next free slot once publishing is connected.</div>`}</div>
-    </div></div>
-    <div class="pub-side"><div class="card"><div class="card-head"><h2>Post Preview</h2><div class="dev-tog"><button type="button" data-dev="desktop" aria-pressed="${PUB.device==="desktop"}" title="Desktop">🖥</button><button type="button" data-dev="mobile" aria-pressed="${PUB.device==="mobile"}" title="Mobile">📱</button></div></div>
-      <div class="pv-tabs">${(D.platforms.length?D.platforms:["facebook"]).map(k=>`<button type="button" data-pv="${k}" aria-selected="${PUB.preview===k}">${PICON[k]}${PNAME[k]}</button>`).join("")}</div>
-      <div class="card-body"><div class="pv-wrap ${PUB.device}">${previewHTML(b,D)}</div></div></div>
-      <div class="card best"><div class="card-body"><div class="bt-row"><span class="bt-ic">📅</span><div><b>Best Time to Publish</b><div>${bt?`${bt.label}`:"Not enough post history yet"}</div><div class="hint" style="font-size:12px">${bt?`Highest average engagement across ${bt.n} past posts`:"Shown once the brand has some synced posts"}</div></div>${bt?`<span class="spill pos">↗ High Engagement</span>`:""}</div></div></div>
-      <div class="card"><div class="card-body pub-actions"><span id="pub-msg" class="hint"></span><span class="spacer" style="flex:1"></span><button class="btn" type="button" id="pub-draft">Save as Draft</button>
-        <button class="btn primary" type="button" id="pub-go" ${D.mode==="now"&&!D.platforms.some(k=>canPost(b,k))?"disabled title='None of the selected platforms can post yet'":""}>${D.mode==="queue"?"Add to Queue":D.mode==="now"?"Publish Now":"📅 Schedule Post"}</button></div></div></div>
-  </div>`+note;
-  bindPublish(b);}
-/* ===== "Published" pop-up: the server publishes in the background; the page asks what finished since it last looked ===== */
-const PUBPOP={since:null,t:null,fastUntil:0,shown:new Set((()=>{try{return JSON.parse(localStorage.getItem("sentimeter-pub-shown")||"[]");}catch(e){return [];}})())};
-/* before Publish now: make sure the starting point is set (server clock), so this post can't finish "before" it */
-async function pubPopArm(){if(PUBPOP.since||AUTH_MODE!=="server")return;try{const j=await smaApi("/publish/recent");PUBPOP.since=PUBPOP.since||j.now;}catch(e){}}
-function pubPopSoon(){PUBPOP.fastUntil=Date.now()+3*60e3;clearTimeout(PUBPOP.t);PUBPOP.t=setTimeout(pubPopCheck,4000);}
-async function pubPopCheck(){clearTimeout(PUBPOP.t);
-  if(AUTH_MODE!=="server"||!AUTH){PUBPOP.t=setTimeout(pubPopCheck,PUBPOP.since?30000:1500);return;}   // not signed in yet: look again soon
-  if(document.hidden&&PUBPOP.since&&Date.now()>PUBPOP.fastUntil){PUBPOP.t=setTimeout(pubPopCheck,30000);return;}
-  if(!PUBPOP.since){let st="";try{st=localStorage.getItem("sentimeter-pub-seen")||"";}catch(e){}
-    try{const j0=await smaApi("/publish/recent");const now=j0.now;   // the server's clock: the browser's may be off
-      PUBPOP.since=st&&st<now&&(new Date(now)-new Date(st))<6*36e5?st:now;}catch(e){PUBPOP.t=setTimeout(pubPopCheck,30000);return;}}
-  try{const j=await smaApi("/publish/recent?since="+encodeURIComponent(PUBPOP.since));PUBPOP.nextDue=j.next_due||"";const fresh=(j.posts||[]).filter(p=>!PUBPOP.shown.has(p.bid+p.id));
-    if(fresh.length){fresh.forEach(p=>PUBPOP.shown.add(p.bid+p.id));PUBPOP.since=fresh[fresh.length-1].finished_at;try{localStorage.setItem("sentimeter-pub-seen",PUBPOP.since);localStorage.setItem("sentimeter-pub-shown",JSON.stringify([...PUBPOP.shown].slice(-60)));}catch(e){}
-      fresh.forEach(p=>delete PUB.posts[p.bid]);pubPopShow(fresh);if(current()==="publish"||current()==="calendar"||current()==="overview")render();}}catch(e){}
-  PUBPOP.t=setTimeout(pubPopCheck,Date.now()<PUBPOP.fastUntil||pubDueSoon()?5000:30000);}
-/* a scheduled post (any loaded brand) due from 1 minute ago to 3 minutes ahead: look every 5 s, so its pop-up comes right away (Publish, Calendar, Dashboard…) */
-function pubDueSoon(){const now=Date.now();if(PUBPOP.nextDue&&Math.abs(new Date(PUBPOP.nextDue)-now-6e4)<=12e4)return true;   // any brand (from the server), any page
-  return Object.values(PUB.posts||{}).some(ps=>(ps||[]).some(p=>(p.status==="scheduled"||p.status==="publishing")&&p.when&&Math.abs(new Date(p.when)-now-6e4)<=12e4));}
-function pubPopShow(list){let el=$("pub-pop");if(!el){el=document.createElement("div");el.id="pub-pop";document.body.appendChild(el);}
-  const all=list.flatMap(p=>Object.entries(p.results).map(([k,r])=>({p,k,r}))),ok=all.filter(x=>x.r.ok).length,bad=all.length-ok;
-  const icon=bad&&!ok?"⚠️":bad?"✅":"🎉",title=bad&&!ok?"Publishing failed":bad?`Published to ${ok} of ${all.length} pages`:`Published to ${ok} page${ok>1?"s":""}`;
-  el.innerHTML=`<div role="dialog" aria-modal="true" aria-labelledby="pub-pop-t" style="position:fixed;inset:0;z-index:100001;background:rgba(15,12,35,.45);display:flex;align-items:center;justify-content:center;padding:16px">
-    <div class="card" style="width:min(520px,100%);max-height:80vh;overflow:auto;padding:22px 24px;text-align:left">
-      <div style="display:flex;align-items:center;gap:12px;margin-bottom:6px"><span style="font-size:34px;line-height:1">${icon}</span><div><h2 id="pub-pop-t" style="margin:0;font-size:20px">${title}</h2><div class="hint">${list.length>1?list.length+" posts":esc(list[0].brand)} · just now</div></div></div>
-      ${list.map(p=>`<div style="border-top:1px solid var(--line);padding:10px 0"><b>${esc(p.brand)}</b>${p.group?` <span class="pill neu" style="font-size:11px;padding:1px 7px">Multi-brand</span>`:""}<div class="hint" style="margin:2px 0 6px">${esc(p.text||"(no caption)")}</div>
-        ${Object.entries(p.results).map(([k,r])=>`<div style="display:flex;gap:8px;align-items:center;font-size:14px;margin:3px 0">${PICON[k]||""}<span>${PNAME[k]||k}</span>${r.ok?`<span class="pos-c">✓ Posted</span>${r.url?` · <a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">View post</a>`:""}`:`<span class="neg-c" title="${esc(r.error)}">✗ ${esc(r.error||"Failed")}</span>`}</div>`).join("")}</div>`).join("")}
-      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px"><a class="btn" href="#publish" id="pub-pop-view">See published posts</a><button class="btn primary" type="button" id="pub-pop-ok">OK</button></div></div></div>`;
-  const close=()=>{el.innerHTML="";};$("pub-pop-ok").onclick=close;$("pub-pop-view").onclick=()=>{close();PUB.tab="published";if(list[0])setCurBrand(list[0].bid);save();};
-  el.firstElementChild.onclick=e=>{if(e.target===el.firstElementChild)close();};document.addEventListener("keydown",function k(e){if(e.key==="Escape"){close();document.removeEventListener("keydown",k);}});$("pub-pop-ok").focus();}
-pubPopCheck();   // takes the starting point right away, so a post published in the first seconds isn't missed
-/* ===== Multi-brand post: one image and caption, several brands' pages, one time ===== */
-const MB_PLATS=["facebook","instagram","x","linkedin","pinterest","reddit"];
-function mbState(){if(!PUB.multi){const t=new Date(Date.now()+36e5);PUB.multi={sel:{},text:"",custom:false,texts:{},media:[],mode:"schedule",date:localDay(t),time:String(t.getHours()).padStart(2,"0")+":00",results:null,busy:false};}return PUB.multi;}
-const mbCount=M=>Object.values(M.sel).reduce((a,o)=>a+Object.values(o).filter(Boolean).length,0);
-const mbBrands=M=>(SMA.brands||[]).filter(b=>MB_PLATS.some(k=>M.sel[b.id]&&M.sel[b.id][k]));
-function multiHTML(){const M=mbState(),bs=SMA.brands||[],n=mbCount(M),nb=mbBrands(M).length,len=[...M.text].length;
-  const lim=Math.min(...MB_PLATS.filter(k=>bs.some(b=>M.sel[b.id]&&M.sel[b.id][k])).map(k=>PLIMIT[k]).concat([63206]));
-  const cell=(b,k)=>{const conn=brandPlatforms(b).includes(k),live=canPost(b,k),on=!!(M.sel[b.id]&&M.sel[b.id][k]);
-    return `<td style="text-align:center"><label title="${esc(b.name)} · ${PNAME[k]}: ${!conn?"not connected":live?"posts for real":"saved, waits for posting permission"}" style="display:inline-flex;align-items:center;gap:4px;${conn?"":"opacity:.35"}"><input type="checkbox" data-mb="${b.id}|${k}" ${on?"checked":""} ${conn?"":"disabled"}>${live?`<i class="live-dot" style="position:static"></i>`:""}</label></td>`;};
-  const res=M.results?`<div class="card"><div class="card-head"><h2>Created</h2><span class="hint">${esc(M.results.when)}</span></div><div class="card-body"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Brand</th><th>Platforms</th><th>Result</th></tr></thead><tbody>
-      ${M.results.rows.map(r=>`<tr><td>${esc(r.brand)}</td><td>${r.platforms.map(k=>PNAME[k]).join(", ")}</td><td>${r.error?`<span class="neg-c">${esc(r.error)}</span>`:`<span class="pos-c">${r.status==="draft"?"Saved as draft":r.status==="scheduled"?"Scheduled":"Publishing"}</span> · <a href="#publish" data-mb-open="${r.bid}">open in ${esc(r.brand)}'s posts</a>`}</td></tr>`).join("")}</tbody></table></div></div></div>`:"";
-  return `<div class="pub-grid"><div class="card"><div class="card-head"><h2>Multi-brand post</h2><span class="hint">One image and caption for several brands' pages, at the same time</span></div><div class="card-body pub-form">
-    <div><div class="f-l">Post to</div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Brand</th>${MB_PLATS.map(k=>`<th style="text-align:center"><button type="button" class="btn" data-mb-col="${k}" title="Tick ${PNAME[k]} for every connected brand" style="padding:4px 8px;display:inline-flex;gap:4px;align-items:center">${PICON[k]}<span style="font-size:12px">${PNAME[k]}</span></button></th>`).join("")}<th></th></tr></thead>
-      <tbody>${bs.map(b=>`<tr><td style="white-space:nowrap"><span style="display:inline-flex;align-items:center;gap:8px">${brandLogo(b)}${esc(b.name)}</span></td>${MB_PLATS.map(k=>cell(b,k)).join("")}<td><button type="button" class="btn" data-mb-row="${b.id}" style="padding:4px 10px;font-size:12px">All</button></td></tr>`).join("")}</tbody></table></div>
-      <div class="hint" style="margin-top:4px">${n?`${n} page${n>1?"s":""} across ${nb} brand${nb>1?"s":""}.`:"Tick the pages to post to."} A green dot = posts for real; others are saved and wait for posting permission. YouTube isn't offered (it needs a video). Pinterest and Reddit take the caption's first line as the title; Reddit posts go to each brand's default subreddit (Brand settings).</div></div>
-    <div><div class="f-l">Caption</div><textarea id="mb-text" rows="7" placeholder="Write the caption once… #hashtags">${esc(M.text)}</textarea>
-      <div class="pub-tools"><label class="rb-chk" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="mb-custom" ${M.custom?"checked":""}> Adjust the caption per brand</label><span class="spacer" style="flex:1"></span><span class="${len>lim?"neg-c":"hint"}">${fmtInt(len)} / ${fmtInt(lim)}</span></div></div>
-    ${M.custom?mbBrands(M).map(b=>`<div><div class="f-l">${esc(b.name)}</div><textarea data-mbt="${b.id}" rows="3" placeholder="Empty = the shared caption">${esc(M.texts[b.id]??"")}</textarea></div>`).join("")||`<p class="hint">Tick some brands first.</p>`:""}
-    <div><div class="f-l">Image</div><div class="media-row">${M.media.map((m,i)=>`<div class="mthumb"><img src="${m.src}" alt=""><button type="button" data-mb-rm="${i}" aria-label="Remove image">×</button></div>`).join("")}
-      <label class="madd"><span class="plus">+</span><b>Add image</b><span class="hint">(JPG / PNG / WebP)</span><input type="file" id="mb-img" accept="image/jpeg,image/png,image/webp" hidden multiple></label></div>
-      ${MB_PLATS.some(k=>k==="instagram"&&bs.some(b=>M.sel[b.id]&&M.sel[b.id].instagram))&&!M.media.length?`<div class="neg-c" style="font-size:12.5px">Instagram needs an image.</div>`:""}</div>
-    <div class="pub-sched"><div class="f-l" style="font-size:16px">When</div>
-      <div class="radios">${[["now","Publish now"],["schedule","Schedule"],["draft","Save as drafts"]].map(([k,l])=>`<label><input type="radio" name="mbmode" value="${k}" ${M.mode===k?"checked":""}> ${l}</label>`).join("")}</div>
-      ${M.mode==="schedule"?`<div class="toolbar"><input type="date" id="mb-date" value="${M.date}" min="${localDay(new Date())}"><input type="time" id="mb-time" value="${M.time}"><span class="hint">India time (GMT+05:30)</span></div>`:""}</div>
-    <div class="pub-actions"><span id="mb-msg" class="hint"></span><span class="spacer" style="flex:1"></span><button class="btn primary" type="button" id="mb-go" ${!n||M.busy?"disabled":""}>${M.busy?"Creating…":M.mode==="now"?`Publish to ${n} page${n>1?"s":""}`:M.mode==="draft"?`Save ${nb} draft${nb>1?"s":""}`:`📅 Schedule for ${n} page${n>1?"s":""}`}</button></div>
-  </div></div>
-  <div class="pub-side"><div class="card"><div class="card-head"><h2>Preview</h2></div><div class="card-body"><div style="border:1px solid var(--line);border-radius:12px;overflow:hidden">
-    ${M.media[0]?`<img src="${M.media[0].src}" alt="" style="width:100%;display:block;max-height:360px;object-fit:cover">`:`<div class="hint" style="padding:40px;text-align:center">No image yet</div>`}
-    <div style="padding:12px 14px;white-space:pre-wrap;font-size:14px">${esc(M.text)||`<span class="hint">Your caption</span>`}</div></div>
-    <p class="hint" style="margin:8px 0 0">Each brand gets its own post (with its own copy of the image), shown in that brand's Scheduled / Published lists and Content Calendar, marked "Multi-brand".</p></div></div>${res}</div></div>`;}
-async function mbCompress(file){const url=URL.createObjectURL(file);try{const img=new Image();await new Promise((ok,bad)=>{img.onload=ok;img.onerror=()=>bad(new Error("Could not read that image."));img.src=url;});
-    for(const [max,q] of [[1080,.82],[900,.75],[720,.7],[560,.65]]){const s=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));const c=document.createElement("canvas");c.width=Math.round(img.naturalWidth*s);c.height=Math.round(img.naturalHeight*s);c.getContext("2d").drawImage(img,0,0,c.width,c.height);
-      const d=c.toDataURL("image/jpeg",q);if(d.length<63000)return d;}
-    throw new Error("That image is too detailed to store; try a smaller one.");}finally{URL.revokeObjectURL(url);}}
-function bindMulti(){const M=mbState(),rr=()=>renderPublish(),msg=t=>{const m=$("mb-msg");if(m){m.textContent=t||"";m.className="hint"+(t&&/fail|choose|needs|write|add/i.test(t)?" neg-c":"");}};
-  document.querySelectorAll("#pub-root [data-mb]").forEach(x=>x.onchange=()=>{const [bid,k]=x.dataset.mb.split("|");(M.sel[bid]=M.sel[bid]||{})[k]=x.checked;rr();});
-  document.querySelectorAll("#pub-root [data-mb-col]").forEach(x=>x.onclick=()=>{const k=x.dataset.mbCol,bs=(SMA.brands||[]).filter(b=>brandPlatforms(b).includes(k));const all=bs.every(b=>M.sel[b.id]&&M.sel[b.id][k]);bs.forEach(b=>(M.sel[b.id]=M.sel[b.id]||{})[k]=!all);rr();});
-  document.querySelectorAll("#pub-root [data-mb-row]").forEach(x=>x.onclick=()=>{const b=SMA.brands.find(y=>y.id===x.dataset.mbRow),ks=MB_PLATS.filter(k=>brandPlatforms(b).includes(k));const all=ks.every(k=>M.sel[b.id]&&M.sel[b.id][k]);M.sel[b.id]=M.sel[b.id]||{};ks.forEach(k=>M.sel[b.id][k]=!all);rr();});
-  $("mb-text").oninput=e=>{M.text=e.target.value;};$("mb-text").onchange=()=>rr();
-  $("mb-custom").onchange=e=>{M.custom=e.target.checked;rr();};
-  document.querySelectorAll("#pub-root [data-mbt]").forEach(x=>x.oninput=()=>{M.texts[x.dataset.mbt]=x.value;});
-  document.querySelectorAll("#pub-root input[name=mbmode]").forEach(x=>x.onchange=()=>{M.mode=x.value;rr();});
-  if($("mb-date"))$("mb-date").onchange=e=>{M.date=e.target.value;};if($("mb-time"))$("mb-time").onchange=e=>{M.time=e.target.value;};
-  document.querySelectorAll("#pub-root [data-mb-rm]").forEach(x=>x.onclick=()=>{M.media.splice(+x.dataset.mbRm,1);rr();});
-  document.querySelectorAll("#pub-root [data-mb-open]").forEach(x=>x.onclick=e=>{e.preventDefault();setCurBrand(x.dataset.mbOpen);PUB.tab=M.mode==="draft"?"drafts":M.mode==="now"?"published":"scheduled";PUB.draft=null;delete PUB.posts[x.dataset.mbOpen];save();render();});
-  $("mb-img").onchange=async e=>{const fs=[...e.target.files];if(!fs.length)return;const host=(SMA.brands||[]).find(b=>mbBrands(M).includes(b))||curBrand();msg("Adding image…");
-    try{for(const f of fs.slice(0,10-M.media.length)){const d=await mbCompress(f);const j=await smaApi(`/brands/${host.id}/posts/media`,{method:"POST",body:JSON.stringify({data_url:d})});M.media.push({bid:host.id,id:j.id,src:d});}msg("");rr();}catch(err){msg(err.message);}};
-  $("mb-go").onclick=async()=>{const bs=mbBrands(M);if(!bs.length)return msg("Choose at least one page.");
-    if(!M.text.trim()&&!M.media.length)return msg("Write a caption or add an image first.");
-    if(bs.some(b=>M.sel[b.id].instagram)&&!M.media.length)return msg("Instagram needs an image: add one, or untick Instagram.");
-    let when="";if(M.mode==="schedule"){if(!M.date||!M.time)return msg("Choose a date and time.");when=`${M.date}T${M.time}:00+05:30`;if(new Date(when)<new Date())return msg("Choose a time in the future.");}
-    const targets=bs.map(b=>({bid:b.id,platforms:MB_PLATS.filter(k=>M.sel[b.id][k]),text:M.custom?(M.texts[b.id]||""):""}));
-    M.busy=true;rr();if(M.mode==="now")await pubPopArm();
-    try{const r=await smaApi("/publish/multi",{method:"POST",body:JSON.stringify({targets,text:M.text,images:M.media.map(m=>({bid:m.bid,id:m.id})),status:M.mode==="schedule"?"scheduled":M.mode,when,tz:"Asia/Kolkata"})});
-      M.results={rows:r.results||[],when:M.mode==="schedule"?new Date(when).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}):M.mode==="now"?"Publishing now":"Drafts"};bs.forEach(b=>delete PUB.posts[b.id]);
-      const ok=(r.results||[]).filter(x=>!x.error).length;M.busy=false;rr();if(M.mode==="now")pubPopSoon();msg(`${ok} of ${(r.results||[]).length} brand post${(r.results||[]).length>1?"s":""} created.`);}
-    catch(err){M.busy=false;rr();msg(err.message);}};}
-async function pubImage(b,file){const url=URL.createObjectURL(file);try{const img=new Image();await new Promise((ok,bad)=>{img.onload=ok;img.onerror=()=>bad(new Error("Could not read that image."));img.src=url;});
-    for(const [max,q] of [[1080,.82],[900,.75],[720,.7],[560,.65]]){const s=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));const c=document.createElement("canvas");c.width=Math.round(img.naturalWidth*s);c.height=Math.round(img.naturalHeight*s);c.getContext("2d").drawImage(img,0,0,c.width,c.height);
-      const d=c.toDataURL("image/jpeg",q);if(d.length<63000){const j=await smaApi(`/brands/${b.id}/posts/media`,{method:"POST",body:JSON.stringify({data_url:d})});MEDIA_LOCAL[j.id]=d;return j.id;}}
-    throw new Error("That image is too detailed to store; try a smaller one.");}finally{URL.revokeObjectURL(url);}}
-function bindPublish(b){const D=PUB.draft;const rr=()=>renderPublish();bindHeader();
-  $("pub-brand").onchange=e=>{setCurBrand(e.target.value);PUB.draft=null;save();render();};
-  document.querySelectorAll("#pub-root [data-ptab]").forEach(x=>x.onclick=()=>{PUB.tab=x.dataset.ptab;rr();});
-  document.querySelectorAll("#pub-root [data-ptab-go]").forEach(x=>x.onclick=e=>{e.preventDefault();PUB.tab="create";rr();});
-  document.querySelectorAll("#pub-root [data-open-post]").forEach(x=>x.onclick=()=>{const p=(PUB.posts[b.id]||[]).find(q=>q.id===x.dataset.openPost);PUB.draft=Object.assign(draftFrom(p),{brand:b.id});PUB.tab="create";rr();});
-  document.querySelectorAll("#pub-root [data-del-post]").forEach(x=>x.onclick=async()=>{if(x.dataset.arm!=="1"){x.dataset.arm="1";x.textContent="Click again to delete";return;}
-    try{await smaApi(`/brands/${b.id}/posts/${x.dataset.delPost}`,{method:"DELETE"});await loadPosts(b,true);rr();}catch(e){alert(e.message);}});
-  if(PUB.tab!=="create")return;
-  const keep=()=>{const t=$("pub-text");if(t)D.text=t.value;if($("pub-title"))D.title=$("pub-title").value;if($("pub-link"))D.link=$("pub-link").value.trim();if($("pub-sr"))D.rd_sr=$("pub-sr").value.trim().replace(/^\/?r\//,"");if($("pub-date"))D.date=$("pub-date").value;if($("pub-time"))D.time=$("pub-time").value;};
-  $("pub-text").oninput=e=>{D.text=e.target.value;const pv=document.querySelector("#pub-root .pv-wrap");if(pv)pv.innerHTML=previewHTML(b,D);const lim=Math.min(...(D.platforms.length?D.platforms:["instagram"]).map(k=>PLIMIT[k]));const c=document.querySelector("#pub-root .pub-tools span:last-child");if(c){c.textContent=`${fmtInt([...D.text].length)} / ${fmtInt(lim)}`;c.className=[...D.text].length>lim?"neg-c":"hint";}};
-  ["pub-link","pub-sr"].forEach(id=>{if($(id))$(id).oninput=e=>{if(id==="pub-link")D.link=e.target.value.trim();else D.rd_sr=e.target.value.trim().replace(/^\/?r\//,"");const pv=document.querySelector("#pub-root .pv-wrap");if(pv)pv.innerHTML=previewHTML(b,D);};});
-  if($("pub-title"))$("pub-title").oninput=e=>{D.title=e.target.value;const pv=document.querySelector("#pub-root .pv-wrap");if(pv)pv.innerHTML=previewHTML(b,D);};
-  $("pub-add-plat").onchange=e=>{keep();if(e.target.value){D.platforms.push(e.target.value);PUB.preview=e.target.value;}rr();};
-  document.querySelectorAll("#pub-root [data-rm-plat]").forEach(x=>x.onclick=()=>{keep();D.platforms=D.platforms.filter(k=>k!==x.dataset.rmPlat);rr();});
-  document.querySelectorAll("#pub-root [data-pv]").forEach(x=>x.onclick=()=>{keep();PUB.preview=x.dataset.pv;rr();});
-  document.querySelectorAll("#pub-root [data-dev]").forEach(x=>x.onclick=()=>{keep();PUB.device=x.dataset.dev;rr();});
-  document.querySelectorAll("#pub-root [name=pmode]").forEach(x=>x.onchange=()=>{keep();D.mode=x.value;rr();});
-  document.querySelectorAll("#pub-root [data-rm-media]").forEach(x=>x.onclick=()=>{keep();D.media=D.media.filter(m=>m!==x.dataset.rmMedia);rr();});
-  if($("rm-vid"))$("rm-vid").onclick=()=>{keep();D.video="";D.vname="";rr();};
-  if($("pub-ytp"))$("pub-ytp").onchange=e=>{D.yt_privacy=e.target.value;const pv=document.querySelector("#pub-root .pv-wrap");if(pv)pv.innerHTML=previewHTML(b,D);};
-  if($("pub-new"))$("pub-new").onclick=()=>{PUB.draft=Object.assign(newDraft(b),{brand:b.id});rr();};
-  const addFiles=async files=>{keep();const msg=$("pub-msg");for(const f of files){if(f.type.startsWith("video/")){if(PUB.vprog!=null){msg.textContent="A video is already uploading.";continue;}
-        PUB.vprog=0;rr();let last=0;try{const id=await pubVideo(b,f,p=>{PUB.vprog=p;const el=document.querySelector("#pub-root .vprog span");if(el&&p-last>.01){last=p;el.textContent=Math.round(p*100)+"%";}});
-          D.video=id;D.vname=f.name;if(!D.platforms.includes("youtube")&&canPost(b,"youtube"))D.platforms.push("youtube");}catch(e){alert(e.message);}PUB.vprog=null;continue;}
-      if(D.media.length>=10){msg.textContent="Up to 10 images.";break;}msg.textContent="Uploading image…";try{D.media.push(await pubImage(b,f));}catch(e){alert(e.message);}}rr();};
-  [$("pub-img"),$("pub-img2"),$("pub-vid")].forEach(i=>{if(i)i.onchange=e=>{addFiles([...e.target.files]);e.target.value="";};});
-  const saveAs=async status=>{keep();const msg=$("pub-msg");let when="";if(PUB.vprog!=null){msg.textContent="Wait for the video to finish uploading.";msg.className="neg-c";return;}
-    if(status==="scheduled"){if(!D.date||!D.time){msg.textContent="Choose a date and time.";msg.className="neg-c";return;}when=new Date(`${D.date}T${D.time}:00+05:30`).toISOString().replace(/\.\d+Z$/,"Z");
-      if(when<new Date().toISOString()){msg.textContent="Choose a time in the future.";msg.className="neg-c";return;}}
-    try{const j=await smaApi(`/brands/${b.id}/posts`,{method:"POST",body:JSON.stringify({id:D.id,platforms:D.platforms,text:D.text,title:D.title,media:D.media,video:D.video||"",yt_privacy:D.yt_privacy||"public",link:D.link||"",rd_sr:D.rd_sr||"",status,when,tz:D.tz})});
-      await loadPosts(b,true);PUB.draft=Object.assign(newDraft(b),{brand:b.id});PUB.tab=status==="draft"?"drafts":status==="queued"?"queue":"scheduled";rr();}
-    catch(e){msg.textContent=e.message;msg.className="neg-c";}};
-  $("pub-draft").onclick=()=>saveAs("draft");
-  $("pub-go").onclick=()=>D.mode==="now"?publishNow():saveAs(D.mode==="queue"?"queued":"scheduled");
-  const publishNow=async()=>{keep();const msg=$("pub-msg");if(PUB.vprog!=null){msg.textContent="Wait for the video to finish uploading.";msg.className="neg-c";return;}
-    if(!D.text.trim()&&!D.media.length&&!D.video){msg.textContent="Write a caption or add an image first.";msg.className="neg-c";return;}
-    $("pub-go").disabled=true;msg.textContent=D.video&&D.platforms.includes("youtube")?"Publishing… (uploading the video to YouTube can take a few minutes)":"Publishing…";msg.className="hint";
-    try{await pubPopArm();await smaApi(`/brands/${b.id}/posts`,{method:"POST",body:JSON.stringify({id:D.id,platforms:D.platforms,text:D.text,title:D.title,media:D.media,video:D.video||"",yt_privacy:D.yt_privacy||"public",link:D.link||"",rd_sr:D.rd_sr||"",status:"now",tz:D.tz})});pubPopSoon();
-      for(let i=0;i<(D.video?160:20);i++){await new Promise(r=>setTimeout(r,1500));await loadPosts(b,true);const last=(PUB.posts[b.id]||[]).slice().sort((x,y)=>x.updated<y.updated?1:-1)[0];if(last&&last.status!=="scheduled"&&last.status!=="publishing")break;}
-      PUB.draft=Object.assign(newDraft(b),{brand:b.id});PUB.tab="published";rr();pubPopCheck();}
-    catch(e){msg.textContent=e.message;msg.className="neg-c";$("pub-go").disabled=false;}};}
 /* ---- Content calendar ---- */
 async function renderCalendar(){const root=$("cal-root");
   if(AUTH_MODE!=="server"){root.innerHTML=pageHeader("Content Calendar","This section needs the Sentimeter server and a login.");return;}
@@ -5016,38 +4658,34 @@ async function renderCalendar(){const root=$("cal-root");
   const cells=[];for(let i=0;i<42;i++){const d=new Date(start);d.setDate(start.getDate()+i);cells.push(d);}const today=localDay(new Date());
   const days=cells.map(localDay);let R={posts:[]};try{R=mrCollect(b,{from:days[0],to:days[41],allDays:days,prevDays:days});}catch(e){console.warn(e);}
   const tags=((SMA.extra[b.id]||{}).promoted)||{};
-  const posts=PUB.posts[b.id]||[],sent=new Set(),byDay={};
+  const byDay={};
   const push=(d,x)=>{(byDay[d]=byDay[d]||[]).push(x);};
-  posts.forEach(p=>{const live=["published","partial"].includes(p.status);const d=p.status==="scheduled"&&p.when?localDay(new Date(p.when)):live&&(p.published_at||p.when)?localDay(new Date(p.published_at||p.when)):null;if(!d)return;
-    const keys=Object.entries(p.results||{}).filter(([,r])=>r.ok&&r.id).map(([k,r])=>{sent.add(k+":"+r.id);return {k,key:k+":"+r.id,url:r.url,paid:isPromoted(b,k,{id:r.id})};});
-    push(d,{k:p.platforms[0],plats:p.platforms,t:(p.title||p.text||"Untitled").split("\n")[0],full:p.text||"",title:p.title||"",img:(p.media||[])[0]?`api/sma/brands/${b.id}/media/${p.media[0]}`:"",st:p.status,id:p.id,keys,paid:keys.some(x=>x.paid),url:(keys[0]||{}).url,day:d,when:p.published_at||p.when});});
-  R.posts.forEach(p=>{const key=promoKey(p.plat,p);if(sent.has(key))return;const d=localDay(new Date(p.published));
+  R.posts.forEach(p=>{const key=promoKey(p.plat,p);const d=localDay(new Date(p.published));
     push(d,{k:p.plat,t:(p.title||p.text||"").split("\n")[0]||"Post",full:p.text||"",title:p.title||"",img:p.thumb?thumbUrl(b.id,p.thumb):(p.pic||""),st:"live",url:p.url,key,paid:p.paid,auto:!!p.promoted,tag:tags[key],account:p.account,reach:p.reach,eng:p.eng,day:d,when:p.published});});
-  const F=PUB.calF||"all",keep=x=>F==="all"||(F==="paid"?x.paid:!x.paid&&x.st!=="scheduled"&&x.st!=="draft");
+  const F=PUB.calF||"all",keep=x=>F==="all"||(F==="paid"?x.paid:!x.paid);
   Object.keys(byDay).forEach(d=>byDay[d]=byDay[d].filter(keep).sort((a,c)=>(a.when||"")<(c.when||"")?-1:1));
   const inMonth=x=>x.day&&x.day.slice(0,7)===PUB.calM,all=Object.values(byDay).flat().filter(inMonth),nPaid=all.filter(x=>x.paid).length;
   const mName=first.toLocaleDateString("en-IN",{month:"long",year:"numeric"});
-  const item=x=>`<button type="button" class="cal-i ${x.st}${x.paid?" paid":""}" data-cal-day="${x.day}" ${x.id&&x.st==="scheduled"?`data-cal-post="${x.id}"`:""} title="${esc(x.t)}${x.paid?" · promoted":""}">${x.k?`<span class="ci">${PICON[x.k]||`<span class="cal-ab" style="background:${(MRP[x.k]||{}).c||"#475569"}">${esc((MRP[x.k]||{a:x.k.slice(0,2)}).a)}</span>`}</span>`:""}${x.paid?`<span class="paid-tag">Paid</span>`:""}<span class="ct">${esc(x.t.slice(0,40))}</span></button>`;
+  const item=x=>`<button type="button" class="cal-i ${x.st}${x.paid?" paid":""}" data-cal-day="${x.day}" title="${esc(x.t)}${x.paid?" · promoted":""}">${x.k?`<span class="ci">${PICON[x.k]||`<span class="cal-ab" style="background:${(MRP[x.k]||{}).c||"#475569"}">${esc((MRP[x.k]||{a:x.k.slice(0,2)}).a)}</span>`}</span>`:""}${x.paid?`<span class="paid-tag">Paid</span>`:""}<span class="ct">${esc(x.t.slice(0,40))}</span></button>`;
   const dayPanel=()=>{const d=PUB.calDay,it=(byDay[d]||[]);if(!d)return "";
     return `<div class="card" id="cal-day"><div class="card-head"><h2>${new Date(d+"T00:00:00").toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</h2><button class="btn" type="button" id="cal-day-close">Close</button></div><div class="card-body">
       ${it.length?`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Post</th><th>Platform</th><th class="r">Reach</th><th class="r">Engagements</th><th>Promoted</th><th></th></tr></thead><tbody>${it.map(x=>{
         const ks=x.keys||(x.key?[{k:x.k,key:x.key,paid:x.paid}]:[]);
         return `<tr><td style="max-width:480px"><div class="cal-prow"><button type="button" class="cal-th" data-prev="${it.indexOf(x)}" title="Preview">${x.img?`<img src="${esc(x.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:'${esc((MRP[x.k]||{a:""}).a)}'}))">`:`<span>${esc((MRP[x.k]||{a:""}).a)}</span>`}</button>
-          <div><button type="button" class="cal-ptxt" data-prev="${it.indexOf(x)}">${x.paid?`<span class="paid-tag">Paid</span>`:""}${esc(x.t.slice(0,140))}</button>${x.st==="scheduled"?` <span class="pill neu">Scheduled</span>`:x.id?` <span class="hint">· published with Sentimeter</span>`:""}</div></div></td>
+          <div><button type="button" class="cal-ptxt" data-prev="${it.indexOf(x)}">${x.paid?`<span class="paid-tag">Paid</span>`:""}${esc(x.t.slice(0,140))}</button></div></div></td>
           <td style="white-space:nowrap">${PICON[x.k]||`<span class="cal-ab" style="background:${(MRP[x.k]||{}).c||"#475569"}">${esc((MRP[x.k]||{a:x.k.slice(0,2)}).a)}</span>`} ${esc((MRP[x.k]||{n:x.k}).n)}${x.account?`<div class="hint">${esc(x.account)}</div>`:""}</td><td class="r">${x.reach==null?"–":fmtInt(x.reach)}</td><td class="r">${x.eng==null?"–":fmtInt(x.eng)}</td>
           <td>${ks.length?ks.map(k=>{const t=tags[k.key];return `<label class="promo-chk"><input type="checkbox" data-promo="${esc(k.key)}" ${k.paid?"checked":""}> ${ks.length>1?esc((MRP[k.k]||{n:k.k}).n):"Promoted"}</label>${t?` <button type="button" class="linkish" data-promo-reset="${esc(k.key)}" title="Tagged by ${esc(t.by||"")}">use platform signal</button>`:(x.auto&&k.paid?` <span class="hint">detected</span>`:"")}`;}).join("<br>"):`<span class="hint">after it goes live</span>`}</td>
-          <td class="r">${x.url?`<a class="btn" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" style="padding:4px 10px;font-size:12.5px">Open ↗</a>`:x.id?`<button class="btn" type="button" data-cal-post="${x.id}" style="padding:4px 10px;font-size:12.5px">Edit</button>`:""}</td></tr>`;}).join("")}</tbody></table></div>`:`<p class="empty">Nothing on this day${F!=="all"?" for this filter":""}.</p>`}
+          <td class="r">${x.url?`<a class="btn" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" style="padding:4px 10px;font-size:12.5px">Open ↗</a>`:""}</td></tr>`;}).join("")}</tbody></table></div>`:`<p class="empty">Nothing on this day${F!=="all"?" for this filter":""}.</p>`}
       <p class="hint" style="margin:8px 0 0">Promoted posts are found automatically: Facebook and Instagram posts promoted by an ad or boost in the brand's Meta ad account${b.meta&&b.meta.page_connected&&!b.meta.can_read_ads?` (<b>reconnect Facebook &amp; Instagram in <a href="#sma-${b.id}-settings">Brand settings</a> to allow reading the ad account</b>)`:""}, Facebook posts with paid impressions, YouTube videos with views from YouTube advertising, and LinkedIn ad-only posts. Tick or untick to set it yourself. Reports can leave promoted posts out ("Leave out promoted posts").</p></div></div>`;};
-  root.innerHTML=pageHeader("Content Calendar",`Scheduled posts and everything that went live for ${esc(b.name)}.`,`<a class="btn primary" href="#publish">Create Post</a>`)+`
+  root.innerHTML=pageHeader("Content Calendar",`Everything that went live on ${esc(b.name)}'s connected accounts.`)+`
   <div class="card"><div class="card-head"><div class="toolbar"><button class="btn" type="button" id="cal-prev" aria-label="Previous month">‹</button><h2 style="min-width:170px;text-align:center">${mName}</h2><button class="btn" type="button" id="cal-next" aria-label="Next month">›</button><button class="btn" type="button" id="cal-today">Today</button></div>
     <div class="toolbar"><div class="seg-sm">${[["all","All"],["organic","Organic"],["paid",`Promoted${nPaid?" ("+nPaid+")":""}`]].map(([k,l])=>`<button type="button" data-calf="${k}" class="${F===k?"on":""}">${l}</button>`).join("")}</div>
-    <span class="legend-inline"><span><i class="ldot" style="background:var(--accent)"></i>Scheduled</span><span><i class="ldot" style="background:#22c55e"></i>Published</span><span><i class="ldot" style="background:#f59e0b"></i>Promoted</span></span></div></div>
+    <span class="legend-inline"><span><i class="ldot" style="background:#22c55e"></i>Published</span><span><i class="ldot" style="background:#f59e0b"></i>Promoted</span></span></div></div>
     <div class="cal-grid">${["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d=>`<div class="cal-dh">${d}</div>`).join("")}${cells.map(d=>{const k=localDay(d),it=byDay[k]||[];return `<div class="cal-c${d.getMonth()!==M-1?" out":""}${k===today?" today":""}${k===PUB.calDay?" sel":""}"><span class="cal-n">${d.getDate()}</span>${it.slice(0,3).map(item).join("")}${it.length>3?`<button type="button" class="cal-more" data-cal-day="${k}">+${it.length-3} more</button>`:""}</div>`;}).join("")}</div></div>${dayPanel()}`;
   bindHeader();const mv=n=>{const d=new Date(Y,M-1+n,1);PUB.calM=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");PUB.calDay=null;renderCalendar();};
   $("cal-prev").onclick=()=>mv(-1);$("cal-next").onclick=()=>mv(1);$("cal-today").onclick=()=>{PUB.calM=null;PUB.calDay=null;renderCalendar();};
   root.querySelectorAll("[data-calf]").forEach(x=>x.onclick=()=>{PUB.calF=x.dataset.calf;renderCalendar();});
   root.querySelectorAll("[data-cal-day]").forEach(x=>x.onclick=()=>{if(x.dataset.calPost)return;PUB.calDay=x.dataset.calDay;renderCalendar();setTimeout(()=>{const p=$("cal-day");if(p)p.scrollIntoView({behavior:"smooth",block:"nearest"});},30);});
-  root.querySelectorAll("[data-cal-post]").forEach(x=>x.onclick=()=>{const p=posts.find(q=>q.id===x.dataset.calPost);if(p){PUB.draft=Object.assign(draftFrom(p),{brand:b.id});PUB.tab="create";go("publish");}});
   if($("cal-day-close"))$("cal-day-close").onclick=()=>{PUB.calDay=null;renderCalendar();};
   const setTag=async(key,val)=>{try{const j=await smaApi(`/brands/${b.id}/promoted`,{method:"POST",body:JSON.stringify({key,promoted:val})});(SMA.extra[b.id]=SMA.extra[b.id]||{}).promoted=j.promoted;renderCalendar();}catch(e){alert(e.message);}};
   root.querySelectorAll("[data-promo]").forEach(x=>x.onchange=()=>setTag(x.dataset.promo,x.checked));
@@ -5063,10 +4701,10 @@ function calPreview(b,x){if(!x)return;const old=$("cal-prev-modal");if(old)old.r
       <div class="hint">${x.account?esc(x.account)+" · ":""}${when?when.toLocaleString("en-IN",{weekday:"short",day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit"}):""}</div>
       ${x.title?`<h3 class="cal-mt">${esc(x.title)}</h3>`:""}<div class="cal-mtext">${esc(x.full||x.t||"(No caption)")}</div>
       ${x.reach!=null||x.eng!=null?`<div class="cal-mstats"><span><b>${x.reach==null?"–":fmtInt(x.reach)}</b> ${x.k==="youtube"||x.k==="x"?"views":"reach"}</span><span><b>${fmtInt(x.eng||0)}</b> engagements</span>${rate?`<span><b>${rate}</b> engagement rate</span>`:""}</div>`:""}
-      <div class="cal-mact">${x.url?`<a class="btn primary" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">Open the post ↗</a>`:""}${x.id&&x.st==="scheduled"?`<button type="button" class="btn" data-medit="${x.id}">Edit</button>`:""}</div></div></div>`;
+      <div class="cal-mact">${x.url?`<a class="btn primary" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">Open the post ↗</a>`:""}</div></div></div>`;
   document.body.appendChild(m);
   const close=()=>{m.remove();document.removeEventListener("keydown",onk);};const onk=e=>{if(e.key==="Escape")close();};
-  m.addEventListener("click",e=>{if(e.target===m||e.target.closest(".cal-mx"))close();const ed=e.target.closest("[data-medit]");if(ed){close();const p=(PUB.posts[b.id]||[]).find(q=>q.id===ed.dataset.medit);if(p){PUB.draft=Object.assign(draftFrom(p),{brand:b.id});PUB.tab="create";go("publish");}}});
+  m.addEventListener("click",e=>{if(e.target===m||e.target.closest(".cal-mx"))close();});
   document.addEventListener("keydown",onk);m.querySelector(".cal-mx").focus();}
 
 /* ---------- Brand workspace: one brand selected in the sidebar drives every section ---------- */

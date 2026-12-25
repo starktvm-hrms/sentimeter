@@ -21,10 +21,10 @@ GRAPH = os.environ.get("SENTIMETER_FB_GRAPH_BASE", "https://graph.facebook.com")
 REDIRECT_PATH = "/api/sma/meta/callback"
 DEFAULT_VERSION = "v23.0"
 DEFAULT_SCOPES = ("pages_show_list pages_read_engagement read_insights business_management "
-                  "instagram_basic instagram_manage_insights pages_manage_posts instagram_content_publish ads_read")
-PRE_ADS_SCOPES = ("pages_show_list pages_read_engagement read_insights business_management "
-                  "instagram_basic instagram_manage_insights pages_manage_posts instagram_content_publish")
-OLD_DEFAULT_SCOPES = ("pages_show_list pages_read_engagement read_insights business_management instagram_basic instagram_manage_insights", PRE_ADS_SCOPES)
+                  "instagram_basic instagram_manage_insights ads_read")   # read-only: Sentimeter doesn't post
+OLD_DEFAULT_SCOPES = ("pages_show_list pages_read_engagement read_insights business_management instagram_basic instagram_manage_insights",
+                      "pages_show_list pages_read_engagement read_insights business_management instagram_basic instagram_manage_insights pages_manage_posts instagram_content_publish",
+                      "pages_show_list pages_read_engagement read_insights business_management instagram_basic instagram_manage_insights pages_manage_posts instagram_content_publish ads_read")
 STATES = {}
 
 
@@ -68,8 +68,6 @@ def public(b):
     if " ".join(m["scopes"].split()) in OLD_DEFAULT_SCOPES:
         m["scopes"] = DEFAULT_SCOPES
     granted = set(str(m.get("granted_scopes") or "").replace(",", " ").split())
-    m["can_post_fb"] = m["page_connected"] and "pages_manage_posts" in granted
-    m["can_post_ig"] = m["page_connected"] and bool(m.get("ig_id")) and "instagram_content_publish" in granted
     m["can_read_ads"] = m["page_connected"] and "ads_read" in granted
     m.setdefault("version", "")
     m["default_version"] = DEFAULT_VERSION
@@ -760,124 +758,3 @@ def daily_due(today):
                 and m.get("last_attempt_date") != today and key(b["id"]) not in sma.SYNCING:
             sma.update_brand_record(b["id"], lambda r: r["meta"].update({"last_attempt_date": today}))
             sync_async(b["id"])
-
-
-# ---------------- publishing (Page posts and Instagram) ----------------
-
-POLL_SECS = float(os.environ.get("SENTIMETER_POLL_SECS", "8"))
-
-
-def graph_post(bid, path, data):
-    b = sma.get_brand(bid)
-    tok = sma.secret(bid, "fb_page_token")
-    if not tok:
-        raise RuntimeError("The Facebook Page is not connected for this brand.")
-    form = dict(data, access_token=tok, appsecret_proof=_proof(bid, tok))
-    req = urllib.request.Request(f"{GRAPH}/{version(b)}/{path.lstrip('/')}", data=urllib.parse.urlencode(form).encode(), method="POST",
-                                 headers={"Accept": "application/json", "Content-Type": "application/x-www-form-urlencoded"})
-    try:
-        with urllib.request.urlopen(req, timeout=300) as r:
-            return json.loads(r.read() or b"{}")
-    except urllib.error.HTTPError as e:
-        body = e.read().decode(errors="replace")[:500]
-        try:
-            err = json.loads(body).get("error") or {}
-            body = err.get("error_user_msg") or err.get("message") or body
-        except Exception:
-            pass
-        low = body.lower()
-        if "permission" in low or "(#200)" in low or "(#10)" in low:
-            body += " Reconnect Facebook & Instagram in Brand settings and allow posting (pages_manage_posts / instagram_content_publish)."
-        raise RuntimeError(friendly(body))
-
-
-def fb_publish(bid, text, image_urls):
-    page = cfg(sma.get_brand(bid)).get("page_id")
-    if not page:
-        raise RuntimeError("Choose the brand's Facebook Page in Brand settings first.")
-    if not image_urls:
-        j = graph_post(bid, f"{page}/feed", {"message": text})
-        pid = j.get("id", "")
-    elif len(image_urls) == 1:
-        j = graph_post(bid, f"{page}/photos", {"url": image_urls[0], "caption": text})
-        pid = j.get("post_id") or j.get("id", "")
-    else:
-        ids = [graph_post(bid, f"{page}/photos", {"url": u, "published": "false"}).get("id") for u in image_urls[:10]]
-        data = {"message": text}
-        for i, fid in enumerate(ids):
-            data[f"attached_media[{i}]"] = json.dumps({"media_fbid": fid})
-        pid = graph_post(bid, f"{page}/feed", data).get("id", "")
-    return pid, (f"https://www.facebook.com/{pid}" if pid else "")
-
-
-def ig_publish(bid, text, image_urls):
-    ig = cfg(sma.get_brand(bid)).get("ig_id")
-    if not ig:
-        raise RuntimeError("No Instagram professional account is linked to the brand's Facebook Page.")
-    if not image_urls:
-        raise RuntimeError("Instagram posts need at least one image.")
-    if len(image_urls) == 1:
-        cid = graph_post(bid, f"{ig}/media", {"image_url": image_urls[0], "caption": text}).get("id")
-    else:
-        kids = [graph_post(bid, f"{ig}/media", {"image_url": u, "is_carousel_item": "true"}).get("id") for u in image_urls[:10]]
-        cid = graph_post(bid, f"{ig}/media", {"media_type": "CAROUSEL", "children": ",".join(kids), "caption": text}).get("id")
-    if not cid:
-        raise RuntimeError("Instagram did not accept the image.")
-    for _ in range(20):  # Instagram processes the upload before it can be published
-        st = graph(bid, cid, {"fields": "status_code"}).get("status_code")
-        if st in (None, "FINISHED"):
-            break
-        if st in ("ERROR", "EXPIRED"):
-            raise RuntimeError("Instagram could not process the image. Use a JPG between 4:5 and 1.91:1.")
-        time.sleep(3)
-    mid = graph_post(bid, f"{ig}/media_publish", {"creation_id": cid}).get("id", "")
-    url = ""
-    try:
-        url = graph(bid, mid, {"fields": "permalink"}).get("permalink", "") if mid else ""
-    except Exception:
-        pass
-    return mid, url
-
-
-
-def fb_publish_video(bid, text, video_url, title=""):
-    """Facebook Page video: Meta downloads it from the signed link and processes it in the background."""
-    page = cfg(sma.get_brand(bid)).get("page_id")
-    if not page:
-        raise RuntimeError("Choose the brand's Facebook Page in Brand settings first.")
-    data = {"file_url": video_url, "description": text}
-    if title:
-        data["title"] = title[:250]
-    vid = graph_post(bid, f"{page}/videos", data).get("id", "")
-    if not vid:
-        raise RuntimeError("Facebook did not accept the video.")
-    return vid, f"https://www.facebook.com/{page}/videos/{vid}/"
-
-
-def ig_publish_video(bid, text, video_url, wait=600):
-    """Instagram Reel: create the container, wait for Instagram to process the video, then publish."""
-    ig = cfg(sma.get_brand(bid)).get("ig_id")
-    if not ig:
-        raise RuntimeError("No Instagram professional account is linked to the brand's Facebook Page.")
-    cid = graph_post(bid, f"{ig}/media", {"media_type": "REELS", "video_url": video_url, "caption": text, "share_to_feed": "true"}).get("id")
-    if not cid:
-        raise RuntimeError("Instagram did not accept the video.")
-    end = time.time() + wait
-    while True:
-        st = graph(bid, cid, {"fields": "status_code,status"})
-        code = st.get("status_code")
-        if code in (None, "FINISHED", "PUBLISHED"):
-            break
-        if code in ("ERROR", "EXPIRED"):
-            raise RuntimeError("Instagram could not process the video (" + str(st.get("status") or code)[:120] + "). Reels need an MP4/MOV "
-                               "(H.264, AAC audio) between 3 seconds and 15 minutes; 9:16 vertical works best.")
-        if time.time() > end:
-            raise RuntimeError("Instagram took too long to process the video. Try a shorter or smaller file.")
-        time.sleep(POLL_SECS)
-    mid = graph_post(bid, f"{ig}/media_publish", {"creation_id": cid}).get("id", "")
-    url = ""
-    try:
-        url = graph(bid, mid, {"fields": "permalink"}).get("permalink", "") if mid else ""
-    except Exception:
-        pass
-    return mid, url
