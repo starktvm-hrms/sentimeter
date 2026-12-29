@@ -170,6 +170,30 @@ h2{font-family:var(--f-display);font-size:14.5px;font-weight:600;margin:0;letter
 .alert-row.sub .alert-link span:first-child{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:0}
 .sec-tag{font-style:normal;font-size:10.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
 .plat-head .src,.tbl .src,.brand-card .src{color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}
+/* ---- Listening report (printable) ---- */
+.lr-bar-top{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.lr-doc{--ink:#17132b;--muted:#6b6880;--line:#e6e4ef;--surface:#fff;--sunk:#f4f3f8;color:#17132b;background:#fff;max-width:880px;margin:0 auto;border:1px solid #e6e4ef;border-radius:14px;padding:8px 44px 28px;font-size:14px}
+.lr-cover{min-height:560px;display:flex;flex-direction:column;justify-content:space-between;padding:40px 0 30px;border-bottom:1px solid #e6e4ef;background:linear-gradient(165deg,#fff 55%,#f4f3f8 55.2%);margin:0 -44px;padding-left:44px;padding-right:44px}
+.lr-logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:22px;letter-spacing:-.02em}.lr-logo svg{width:34px;height:34px}
+.lr-ct h1{font-size:30px;margin:0 0 10px;letter-spacing:-.02em}.lr-ct p{margin:4px 0}.lr-per{color:#8a86a0;font-style:italic;margin-top:40px!important}
+.lr-sec{padding:26px 0 8px;border-bottom:1px solid #f0eef6;break-inside:avoid}.lr-sec h2{font-size:22px;margin:0 0 14px;letter-spacing:-.01em}
+.lr-big{font-size:20px;margin-bottom:10px}.lr-up{color:#16a34a;font-size:13px;font-weight:600}.lr-down{color:#dc2626;font-size:13px;font-weight:600}
+.lr-mut{color:#8a86a0}.lr-note{color:#8a86a0;font-size:12px;margin:8px 0 0}.lr-none{color:#9a97ad;font-size:13px;margin:0}
+.lr-sent{display:flex;gap:40px;flex-wrap:wrap;margin-bottom:12px}.lr-sk{display:flex;align-items:center;gap:8px;font-weight:700}.lr-sk i{width:12px;height:12px;border-radius:2px}.lr-sv{margin-top:4px}.lr-sv b{font-weight:500;font-size:16px}
+.lr-two{display:flex;gap:24px;align-items:center;flex-wrap:wrap}
+.lr-tbl{width:100%;border-collapse:collapse}.lr-tbl th{font-size:11.5px;font-weight:500;color:#8a86a0;padding:0 10px 8px;text-align:left}.lr-tbl th.r,.lr-tbl td.r{text-align:right}
+.lr-tbl td{padding:9px 10px;border-bottom:1px solid #f4f3f8;vertical-align:middle}.lr-l{font-weight:600;width:34%}.lr-v{background:#f6f5fa;width:90px}.lr-p{width:70px}.lr-hl{background:#f6f5fa}
+.lr-bar{width:32%}.lr-bar i{display:block;height:7px;border-radius:4px;background:#29b6f6;min-width:2px;box-shadow:inset 0 0 0 0 #000}.lr-bar{background-image:linear-gradient(#e6e4ef,#e6e4ef);background-size:calc(100% - 20px) 7px;background-repeat:no-repeat;background-position:10px center}
+.lr-who{display:inline-flex;align-items:center;gap:10px}.lr-who>span:last-child{display:flex;flex-direction:column;line-height:1.25}.lr-h{color:#8a86a0;font-size:11.5px;font-weight:400}
+.lr-ppl .lr-l{width:auto}.lr-ppl td.r{width:110px}
+.lr-cloud{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 14px;line-height:1.15;padding:8px 20px;max-width:620px;margin:0 auto}
+.lr-mgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.lr-mc{border:1px solid #ecebf3;border-radius:12px;padding:12px;break-inside:avoid;display:flex;flex-direction:column;gap:8px}
+.lr-mh{display:flex;align-items:center;gap:10px}.lr-mw{display:flex;flex-direction:column;min-width:0;flex:1}.lr-mw b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lr-open{color:#8a86a0;text-decoration:none;font-size:16px}
+.lr-mt{background:#f4f3f8;border-radius:8px;padding:10px 12px;font-size:12.5px;line-height:1.5;overflow-wrap:anywhere}.lr-mt mark{background:#bfe6fb;color:inherit;border-radius:2px;padding:0 1px}
+.lr-mf{display:flex;justify-content:space-between;font-size:12px;color:#8a86a0}.lr-pill{border-radius:999px;padding:1px 8px;font-weight:600}.lr-pill.pos{background:#e7f8ee;color:#15803d}.lr-pill.neg{background:#fdecec;color:#b91c1c}.lr-pill.neu{background:#f1f0f6;color:#6b6880}
+.lr-end{padding:40px 0 10px;display:flex;flex-direction:column;gap:10px}
+@media (max-width:760px){.lr-doc{padding:8px 16px 20px}.lr-cover{margin:0 -16px;padding-left:16px;padding-right:16px;min-height:380px}.lr-mgrid{grid-template-columns:1fr}.lr-l{width:auto}.lr-bar{display:none}}
+@media print{@page{size:A4;margin:14mm}body.print-lr .lr-doc{border:0;border-radius:0;max-width:none;padding:0}body.print-lr .lr-cover{min-height:250mm;break-after:page;margin:0;padding:20mm 0}body.print-lr .lr-sec h2{break-after:avoid}body.print-lr .lr-mc,body.print-lr .lr-tbl tr{break-inside:avoid}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 /* ---- dashboard / calendar ---- */
 .ph-row{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;position:relative}
 .ph-h{margin:0;font-size:30px;letter-spacing:-.02em;font-weight:800;display:flex;align-items:center;gap:12px}
@@ -668,6 +692,7 @@ body.not-admin .admin-only{display:none!important}
       <a href="#builder-paid" data-view="builder" data-key="paidbuilder" class="nav-sub">Paid ads report</a>
       <a href="#groupreport" data-view="groupreport" data-key="groupreport" class="nav-sub">Group report</a>
       <a href="#reports" data-view="reports" data-key="reports" class="nav-sub">Sentiment report</a>
+      <a href="#listenreport" data-view="listenreport" data-key="listenreport" class="nav-sub">Listening report</a>
       <a href="#sma" data-view="sma" data-key="allbrands"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="7" r="2.8"/><path d="M2.5 16.5c.6-2.6 2.6-4 5-4s4.4 1.4 5 4"/><path d="M13 4.6a2.6 2.6 0 0 1 0 5M14.5 12.7c1.5.5 2.6 1.8 3 3.8"/></svg>Workspace<svg class="chev" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 3l4 4-4 4"/></svg></a>
       <a href="#sma" data-view="sma" data-key="brandset" data-bhref="sma-{b}-settings" class="nav-sub">Brand settings</a>
       <a href="#sources" data-view="sources" data-key="sources" class="nav-sub admin-only">Sources &amp; keys</a>
@@ -869,6 +894,7 @@ body.not-admin .admin-only{display:none!important}
     </section>
 
     <!-- REPORTS -->
+    <section class="content" id="v-listenreport" hidden><div id="lr-root"></div></section>
     <section class="content" id="v-reports" hidden>
       <div class="page-head">
         <div><div class="eyebrow">Mention statistics</div><h1 id="r-title"></h1><p class="sub" id="r-sub"></p></div>
@@ -1486,8 +1512,8 @@ function tipShow(e,svg){let d;try{d=svg._tip||(svg._tip=JSON.parse(svg.getAttrib
 document.addEventListener("pointermove",e=>{const svg=e.target&&e.target.closest&&e.target.closest("svg[data-tip]");if(svg)tipShow(e,svg);else if(TIP.svg)tipHide();},{passive:true});
 document.addEventListener("pointerdown",e=>{const svg=e.target&&e.target.closest&&e.target.closest("svg[data-tip]");if(svg)tipShow(e,svg);else if(TIP.svg)tipHide();},{passive:true});
 window.addEventListener("scroll",()=>{if(TIP.svg)tipHide();},{passive:true,capture:true});
-function lineChart(days,series,{area=false,H=150}={}){
-  const W=380,L=34,R=10,T=8,B=22;
+function lineChart(days,series,{area=false,H=150,W=380,L=34}={}){
+  const R=10,T=8,B=22;
   const max=Math.max(1,...series.flatMap(s=>s.values));const{step,top}=niceTicks(max);
   const x=i=>L+(days.length<=1?(W-L-R)/2:i*(W-L-R)/(days.length-1));
   const y=v=>T+(H-T-B)*(1-v/top);
@@ -1727,6 +1753,90 @@ function barChart(labels,values,{stacks=null,H=200,every=1,W=760,name="",days=nu
   return s.replace("<svg ",`<svg${tipAttr({t:"b",lb:days?days.map(tipDay):labels,x:labels.map((_,i)=>+(L+i*bw+bw/2).toFixed(1)),bw:+bw.toFixed(1),y0:T,y1:H-B,tot:!!stacks,s:ser})} `)+"</svg>";
 }
 let REPORT={sum:"",csv:""};let rTab="mentions",rSrc="";
+/* ================= Listening report: a printable report of one alert, section by section (Mentions, Sentiment, Author gender,
+   Countries, Languages, Reach, Author age, Topic cloud, Top mentions, Top influencers, Account types, Sources by mentions,
+   Sources by reach, Most active, then each source's top influencers and most active). Uses the top bar's alert, period and sources. */
+const LR_FILL=new Set("every full last just like also really very much many more most some such than then there here when where what which while would could should will shall into over under after before about again still even ever never always only well good great best new one two three first next per get got make made take took come came goes going went see seen look need want know think way day days time times year years thing things lot lots yes yeah".split(" "));
+const LR_SENT={pos:["Positive","#22c55e"],neg:["Negative","#ef4444"],neu:["Neutral","#c9c9d6"]};
+function lrChange(cur,prev,has){if(!has||prev==null)return "";if(!prev)return cur?`<span class="lr-up">new</span>`:"";const d=(cur-prev)/prev*100;return `<span class="${d>=0?"lr-up":"lr-down"}">${d>=0?"+":""}${Math.round(d)}%</span>`;}
+function lrBars(rows,o={}){   // rows: [label, value, share 0..1, extra html]
+  if(!rows.length)return `<p class="lr-none">No data</p>`;
+  return `<table class="lr-tbl">${o.head?`<thead><tr><th></th>${o.head.map(h=>`<th class="r">${h}</th>`).join("")}<th></th></tr></thead>`:""}<tbody>${rows.map(([l,v,sh,ex])=>`<tr><td class="lr-l">${l}</td>${v!=null?`<td class="r lr-v">${v}</td>`:""}${ex!=null?`<td class="r">${ex}</td>`:""}<td class="r lr-p">${(sh*100).toFixed(1)}%</td><td class="lr-bar"><i style="width:${Math.max(0,Math.min(100,sh*100)).toFixed(1)}%;background:${o.color||"#29b6f6"}"></i></td></tr>`).join("")}</tbody></table>`;}
+function lrPeople(list,cols){if(!list.length)return `<p class="lr-none">No data</p>`;
+  return `<table class="lr-tbl lr-ppl"><thead><tr><th></th>${cols.map(c=>`<th class="r">${c[0]}</th>`).join("")}</tr></thead><tbody>${list.map(o=>`<tr><td class="lr-l"><span class="lr-who"><span class="src" style="background:${PCOLOR[o.m.platform]||"var(--c7)"}">${ABBR[o.m.platform]||"·"}</span><span><b>${esc(o.m.author||o.m.handle||"Unknown")}</b>${o.m.handle&&o.m.handle!==o.m.author?`<span class="lr-h">${esc(o.m.handle.startsWith("@")||/\./.test(o.m.handle)?o.m.handle:"@"+o.m.handle)}</span>`:""}</span></span></td>${cols.map(c=>`<td class="r${c[2]?" lr-hl":""}">${c[1](o)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;}
+function lrSnippet(m,kws){let t=String(m.text||m.title||"");if(t.length>260){const k=kws.map(x=>t.search(kwRe(x))).filter(i=>i>=0).sort((a,b)=>a-b)[0];const st=k>120?k-100:0;t=(st?"… ":"")+t.slice(st,st+250)+"…";}
+  let h=esc(t);kws.forEach(k=>{try{const r=new RegExp("("+esc(k).replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+")","giu");h=h.replace(r,"<mark>$1</mark>");}catch(e){}});return h;}
+function lrCloud(cur){const n=new Map(),add=(w,k)=>n.set(w,(n.get(w)||0)+k);
+  cur.forEach(m=>{const t=String((m.title||"")+" "+(m.text||"")).toLowerCase().replace(/https?:\/\/\S+/g," ");const seen=new Set();
+    (t.match(/#[\p{L}\p{N}_]+/gu)||[]).forEach(h=>{if(!seen.has(h)){seen.add(h);add(h,1);}});
+    (t.replace(/[#@][\p{L}\p{N}_]+/gu," ").match(/[\p{L}][\p{L}\p{M}\p{N}'’]{2,}/gu)||[]).forEach(w=>{if(STOP.has(w)||LR_FILL.has(w)||/^\d+$/.test(w)||seen.has(w))return;seen.add(w);add(w,1);});});
+  const top=[...n].filter(([,c])=>c>1||cur.length<30).sort((a,b)=>b[1]-a[1]).slice(0,55);if(!top.length)return `<p class="lr-none">No data</p>`;
+  const mx=top[0][1],mn=top[top.length-1][1],hash=s=>[...s].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7);
+  return `<div class="lr-cloud">${top.slice().sort((a,b)=>hash(a[0])-hash(b[0])).map(([w,c])=>{const f=mx===mn?1:(c-mn)/(mx-mn);return `<span style="font-size:${(13+f*34).toFixed(0)}px;color:${f>.5?"#0ea5e9":f>.2?"#38bdf8":"#7dd3fc"}" title="${c} mentions">${esc(w)}</span>`;}).join("")}</div>`;}
+function renderListenReport(){const root=$("lr-root");if(!root)return;
+  const al=activeAlert();if(!al){root.innerHTML=`<p class="empty">Add a listening alert first.</p>`;return;}
+  const {p,cur,prev}=pools(al),days=dayList(p),has=!!p.pStart,kws=(al.keywords||[]).filter(k=>String(k).trim());
+  const A=stats(cur),B=has?stats(prev):null,per=`${fmtDay(p.start)}, ${p.start.slice(0,4)} – ${fmtDay(p.end)}, ${p.end.slice(0,4)}`;
+  const byDay=days.map(d=>{const o={n:0,reach:0,pos:0,neg:0,neu:0};cur.forEach(m=>{if(m.day===d){o.n++;o.reach+=m.reach||0;o[labelOf(m)]++;}});return o;});
+  const grp=(arr,f)=>{const g=new Map();arr.forEach(x=>{const k=f(x);if(k==null||k==="")return;if(!g.has(k))g.set(k,[]);g.get(k).push(x);});return [...g].sort((a,b)=>b[1].length-a[1].length);};
+  const authors=arr=>grp(arr,m=>(m.author||m.handle||"")+"|"+m.platform).map(([,a])=>({m:a.slice().sort((x,y)=>(y.reach||0)-(x.reach||0))[0],n:a.length,aud:Math.max(0,...a.map(x=>x.reach||0))}));
+  const inf=list=>list.slice().sort((a,b)=>b.aud-a.aud||b.n-a.n).slice(0,10),act=list=>list.slice().sort((a,b)=>b.n-a.n||b.aud-a.aud).slice(0,10);
+  const colsInf=[["Audience",o=>compact(o.aud),1],["Mentions",o=>fmtInt(o.n)]],colsAct=[["Audience",o=>compact(o.aud)],["Mentions",o=>fmtInt(o.n),1]];
+  const sec=(t,body,cls)=>`<section class="lr-sec${cls?" "+cls:""}"><h2>${t}</h2>${body}</section>`;
+  const sp=A.s,sb=B&&B.s;
+  const sentHTML=`<div class="lr-sent">${["pos","neg","neu"].map(k=>{const share=k==="pos"?sp.p:k==="neg"?sp.n:sp.u;return `<div><div class="lr-sk"><i style="background:${LR_SENT[k][1]}"></i>${LR_SENT[k][0]}</div><div class="lr-sv"><b>${(share*100).toFixed(1)}%</b> <span class="lr-mut">${compact(sp.c[k])}</span> ${lrChange(sp.c[k],sb?sb.c[k]:null,has)}</div></div>`;}).join("")}</div>
+    <div class="lr-two">${(()=>{let a0=-Math.PI/2,s="";const tot=A.n||1;["pos","neg","neu"].forEach(k=>{const v=sp.c[k]/tot;if(v<=0)return;const a1=a0+v*2*Math.PI,L=v>.5?1:0,R=80,r=52,pt=(a,rr)=>`${90+rr*Math.cos(a)} ${90+rr*Math.sin(a)}`;
+      s+=v>=.999?`<circle cx="90" cy="90" r="66" fill="none" stroke="${LR_SENT[k][1]}" stroke-width="28"/>`:`<path d="M${pt(a0,R)} A${R} ${R} 0 ${L} 1 ${pt(a1,R)} L${pt(a1,r)} A${r} ${r} 0 ${L} 0 ${pt(a0,r)} Z" fill="${LR_SENT[k][1]}"/>`;a0=a1;});
+      return A.n?`<svg viewBox="0 0 180 180" width="180" height="180" style="flex:none">${s}</svg>`:"";})()}
+      <div style="flex:1;min-width:0">${A.n?lineChart(days,[{label:"positive",color:"#22c55e",values:byDay.map(o=>o.pos)},{label:"negative",color:"#ef4444",values:byDay.map(o=>o.neg)}],{H:200,W:600,L:40}):`<p class="lr-none">No data</p>`}</div></div>`;
+  const gd=cur.filter(m=>m.gender),ag=cur.filter(m=>m.age),known=cur.filter(m=>m.country&&m.country!=="Unknown");
+  const countries=grp(known,m=>m.country),langs=grp(cur,m=>m.lang).slice(0,5);
+  const top=cur.slice().sort((a,b)=>(b.reach||0)-(a.reach||0)).slice(0,10);
+  const topHTML=top.length?`<div class="lr-mgrid">${top.map(m=>`<div class="lr-mc"><div class="lr-mh"><span class="src" style="background:${PCOLOR[m.platform]||"var(--c7)"}">${ABBR[m.platform]||"·"}</span><span class="lr-mw"><b>${esc(m.author||m.handle||m.platform)}</b><span class="lr-h">${esc([m.handle&&m.handle!==m.author?m.handle:"",m.platform,fmtDay(m.day)].filter(Boolean).join(" · "))}</span></span>${m.url?`<a href="${esc(m.url)}" target="_blank" rel="noopener noreferrer" class="lr-open" title="Open">↗</a>`:""}</div>
+    <div class="lr-mt">${lrSnippet(m,kws)}</div><div class="lr-mf"><span>${compact(m.reach||0)} reach</span><span class="lr-pill ${labelOf(m)}">${LR_SENT[labelOf(m)][0]}</span></div></div>`).join("")}</div>`:`<p class="lr-none">No data</p>`;
+  const accts=grp(cur,m=>m.acct&&m.acct.t),est=cur.some(m=>m.acct&&m.acct.est);
+  const srcN=grp(cur,m=>m.platform),srcR=srcN.map(([k,a])=>[k,a.reduce((s,m)=>s+(m.reach||0),0),a]).sort((a,b)=>b[1]-a[1]);
+  const srcLabel=k=>`<span class="lr-who"><span class="src" style="background:${PCOLOR[k]||"var(--c7)"}">${ABBR[k]||"·"}</span><b>${esc(k)}</b></span>`;
+  const prevN=k=>prev.filter(m=>m.platform===k).length,prevR=k=>prev.filter(m=>m.platform===k).reduce((s,m)=>s+(m.reach||0),0);
+  const plats=PLATFORMS.filter(pl=>!S.srcOff.includes(pl)),withData=plats.filter(pl=>cur.some(m=>m.platform===pl)),noData=plats.filter(pl=>!withData.includes(pl));
+  const auAll=authors(cur);
+  root.innerHTML=`<div class="lr-bar-top no-print"><div><h1 style="margin:0">Listening report</h1><p class="sub" style="margin:4px 0 0">${esc(al.name)} · ${esc(per)}${has?" · changes compare with the previous "+days.length+" days":""}. Change the alert, period or sources in the bar above.</p></div><span class="spacer"></span><button class="btn primary" type="button" id="lr-pdf">Download PDF</button></div>
+  <div class="lr-doc">
+    <section class="lr-cover"><div class="lr-logo"><svg class="logo-mark" width="28" height="28" viewBox="0 0 64 64" aria-hidden="true">
+  <path d="M18 4h28a14 14 0 0 1 14 14v20a14 14 0 0 1-14 14H24l-11.5 9.2c-1.3 1-3.2.1-3.2-1.6V50.3A14 14 0 0 1 4 38V18A14 14 0 0 1 18 4z" fill="#6236ff"/>
+  <path d="M15 38a17 17 0 0 1 5.3-12.3" fill="none" stroke="#ff6b8a" stroke-width="5.2" stroke-linecap="round"/>
+  <path d="M25.6 22.4a17 17 0 0 1 12.8 0" fill="none" stroke="#ffc857" stroke-width="5.2" stroke-linecap="round"/>
+  <path d="M43.7 25.7A17 17 0 0 1 49 38" fill="none" stroke="#3fe0a0" stroke-width="5.2" stroke-linecap="round"/>
+  <path d="M32 38l8.6-9.4" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/>
+  <circle cx="32" cy="38" r="4" fill="#fff"/>
+</svg><span>Sentimeter</span></div><div class="lr-ct"><h1>Social Listening Report</h1><p><b>Alert:</b> ${esc(al.name)}</p>${kws.length?`<p class="lr-mut">Keywords: ${esc(kws.slice(0,12).join(", "))}${kws.length>12?` and ${kws.length-12} more`:""}</p>`:""}<p class="lr-per">${esc(per)}</p></div></section>
+    ${sec("Mentions",`<div class="lr-big">${compact(A.n)} ${lrChange(A.n,B&&B.n,has)}</div>${A.n?lineChart(days,[{label:"mentions",color:"#29b6f6",values:byDay.map(o=>o.n)}],{area:true,H:230,W:820,L:46}):`<p class="lr-none">No data</p>`}`)}
+    ${sec("Sentiment",sentHTML)}
+    ${sec("Author gender",gd.length?lrBars([["Male",null,gd.filter(m=>m.gender==="Male").length/gd.length],["Female",null,gd.filter(m=>m.gender==="Female").length/gd.length]].map(r=>[r[0],null,r[2]]),{color:"#29b6f6"})+`<p class="lr-note">From ${fmtInt(gd.length)} of ${fmtInt(A.n)} mentions where the source gives the author's gender.</p>`:`<p class="lr-none">No data</p><p class="lr-note">Sentimeter doesn't guess gender from names; it shows it when the data includes it (for example an Awario export).</p>`)}
+    ${sec("Countries",countries.length?lrBars(countries.slice(0,10).map(([k,a])=>[esc(k),fmtInt(a.length),a.length/known.length]),{head:["Mentions","Percentage"]})+`<p class="lr-note">${fmtInt(known.length)} of ${fmtInt(A.n)} mentions have a known country.</p>`:`<p class="lr-none">No data</p>`)}
+    ${sec("Languages",langs.length?lrBars(langs.map(([k,a])=>[esc(k),compact(a.length),a.length/(A.n||1)]),{head:["Mentions","Percentage"]}):`<p class="lr-none">No data</p>`)}
+    ${sec("Reach",`<div class="lr-big">${compact(A.reach)} ${lrChange(A.reach,B&&B.reach,has)}</div>${A.reach?lineChart(days,[{label:"reach",color:"#7dd3fc",values:byDay.map(o=>o.reach)}],{area:true,H:230,W:820,L:46}):`<p class="lr-none">No data</p>`}<p class="lr-note">Reach is each mention's estimated audience (followers or page traffic), added up.</p>`)}
+    ${sec("Author age",ag.length?lrBars(AGE_BUCKETS.map(b=>[b,null,ag.filter(m=>m.age===b).length/ag.length]),{head:["Percentage"]})+`<p class="lr-note">From ${fmtInt(ag.length)} of ${fmtInt(A.n)} mentions where the source gives the author's age.</p>`:`<p class="lr-none">No data</p>`)}
+    ${sec("Topic cloud",lrCloud(cur))}
+    ${sec("Top mentions",topHTML+`<p class="lr-note">The ${top.length} mentions with the largest reach.</p>`)}
+    ${sec("Top influencers",lrPeople(inf(auAll),colsInf))}
+    ${sec("Account types",accts.length?lrBars(accts.map(([k,a])=>[k,null,a.length/(A.n||1)]),{color:"#f59e0b"})+(est?`<p class="lr-note">Estimated from the source and the author's name where the data doesn't say.</p>`:""):`<p class="lr-none">No data</p>`)}
+    ${sec("Sources by mentions",srcN.length?lrBars(srcN.map(([k,a])=>[srcLabel(k),compact(a.length),a.length/(A.n||1),lrChange(a.length,prevN(k),has)]),{head:["Mentions","Difference","Percentage"]}):`<p class="lr-none">No data</p>`)}
+    ${sec("Sources by reach",srcR.length?lrBars(srcR.map(([k,r])=>[srcLabel(k),compact(r),A.reach?r/A.reach:0,lrChange(r,prevR(k),has)]),{head:["Reach","Difference","Percentage"]}):`<p class="lr-none">No data</p>`)}
+    ${sec("Most active",lrPeople(act(auAll),colsAct))}
+    ${withData.map(pl=>{const au=authors(cur.filter(m=>m.platform===pl));return sec(esc(pl)+": Top influencers",lrPeople(inf(au),colsInf))+sec(esc(pl)+": Most active",lrPeople(act(au),colsAct));}).join("")}
+    ${noData.length?sec("Other sources",`<p class="lr-none">No mentions in this period from ${esc(noData.join(", "))}.</p>`):""}
+    <section class="lr-end"><div class="lr-logo"><svg class="logo-mark" width="28" height="28" viewBox="0 0 64 64" aria-hidden="true">
+  <path d="M18 4h28a14 14 0 0 1 14 14v20a14 14 0 0 1-14 14H24l-11.5 9.2c-1.3 1-3.2.1-3.2-1.6V50.3A14 14 0 0 1 4 38V18A14 14 0 0 1 18 4z" fill="#6236ff"/>
+  <path d="M15 38a17 17 0 0 1 5.3-12.3" fill="none" stroke="#ff6b8a" stroke-width="5.2" stroke-linecap="round"/>
+  <path d="M25.6 22.4a17 17 0 0 1 12.8 0" fill="none" stroke="#ffc857" stroke-width="5.2" stroke-linecap="round"/>
+  <path d="M43.7 25.7A17 17 0 0 1 49 38" fill="none" stroke="#3fe0a0" stroke-width="5.2" stroke-linecap="round"/>
+  <path d="M32 38l8.6-9.4" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/>
+  <circle cx="32" cy="38" r="4" fill="#fff"/>
+</svg><span>Sentimeter</span></div><p class="lr-mut">Social listening and sentiment analysis · ${esc(al.name)} · ${esc(per)} · generated ${esc(new Date().toLocaleDateString("en-IN",{day:"numeric",month:"long",year:"numeric"}))}</p></section>
+  </div>`;
+  $("lr-pdf").onclick=()=>{const t=document.title;document.title=`Social Listening Report - ${al.name} - ${per}`.replace(/[\\/:*?"<>|]+/g," ");document.body.classList.add("print-lr");setTimeout(()=>{window.print();document.title=t;document.body.classList.remove("print-lr");},50);};
+}
 function renderReports(){
   const al=activeAlert();const{p,cur,prev}=pools(al);const days=dayList(p);const hasPrev=!!p.pStart;
   const A=stats(cur),B=hasPrev?stats(prev):null;
@@ -4468,7 +4578,7 @@ function preview(){if(!draft)return;readDraft();const p=periods();const n=MENTIO
   $("set-preview").textContent=`These settings match ${n} mentions in the selected period${ex?`, ${ex} removed by exclusions`:""}.`;}
 
 /* ---------- Routing ---------- */
-const VIEWS=["overview","calendar","dashboard","mentions","reports","sma","competitors","groupreport","builder","sources","analyze","alert-setup","users"];const PUBLIC_VIEWS=["home","login"];let AUTH=null,AUTH_MODE="local";
+const VIEWS=["overview","calendar","listenreport","dashboard","mentions","reports","sma","competitors","groupreport","builder","sources","analyze","alert-setup","users"];const PUBLIC_VIEWS=["home","login"];let AUTH=null,AUTH_MODE="local";
 function current(){if(location.hash==="#publish")history.replaceState(null,"","#overview");   // publishing was removed: old links open the dashboard
   const h=location.hash.slice(1);if(AUTH_MODE==="server"&&!AUTH)return h==="login"?"login":"home";if(PUBLIC_VIEWS.includes(h))return h;if(h.startsWith("m-"))return"mentions";if(h==="sma"||h.startsWith("sma-"))return"sma";if(h.startsWith("builder"))return"builder";return VIEWS.includes(h)?h:(AUTH_MODE==="server"?"overview":"dashboard");}
 function selId(){const h=location.hash.slice(1);return h.startsWith("m-")?h.slice(2):null;}
@@ -4485,7 +4595,7 @@ function render(){
    const show=["dashboard","mentions","reports","alert-setup"].includes(v)&&cb&&ab.toLowerCase()!==cb.toLowerCase()&&!brandAlert(cb);
    ln.hidden=!show;if(show)ln.innerHTML=`${esc(cb)} has no listening alerts yet, so this shows ${ab?`<b>${esc(ab)}</b>'s alert`:"a stand-alone alert"} <b>${esc(a.name)}</b>. <button class="btn" type="button" data-addsec="${esc(cb)}">Add an alert for ${esc(cb)}</button>`;}
   renderChrome();
-  if(v==="dashboard")renderDashboard();else if(v==="mentions")renderMentions();else if(v==="reports")renderReports();else if(v==="sma")renderSMA();else if(v==="competitors")renderCompetitors();else if(v==="groupreport")renderGroupReport();else if(v==="builder")renderBuilder();else if(v==="users")renderUsers();else if(v==="overview")renderOverview();else if(v==="calendar")renderCalendar();else if(v==="sources")renderSources();else if(v==="analyze")renderAnalyze();else renderSettings();
+  if(v==="dashboard")renderDashboard();else if(v==="mentions")renderMentions();else if(v==="reports")renderReports();else if(v==="listenreport")renderListenReport();else if(v==="sma")renderSMA();else if(v==="competitors")renderCompetitors();else if(v==="groupreport")renderGroupReport();else if(v==="builder")renderBuilder();else if(v==="users")renderUsers();else if(v==="overview")renderOverview();else if(v==="calendar")renderCalendar();else if(v==="sources")renderSources();else if(v==="analyze")renderAnalyze();else renderSettings();
 }
 function go(v){if(location.hash==="#"+v)render();else location.hash=v;}
 const isAdmin=()=>AUTH_MODE!=="server"||!AUTH||AUTH.role!=="user";
