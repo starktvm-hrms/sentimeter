@@ -22,7 +22,7 @@
   - Every run is capped in results and dollars. Always keep the Apify budget in mind when adding collection.
 - Stored mentions are capped per brand (`max_mentions`, 20,000 newest per brand in `fetcher/config.json`; a post matching two brands counts for both, posts of no brand share one allowance).
 
-- Reports › Listening report (`renderListenReport`): a printable A4 report of one alert, sections in the Awario "Mention Statistics" order; it uses the top bar's alert, period and sources.
+- Reports › Listening report (`renderListenReport`): a printable A4 report of one alert, sections in the Awario "Mention Statistics" order; it uses the top bar's alert, period and sources. Listening sources give no author age or gender: when mentions have none, it shows the alert's brand audience (Instagram/Facebook followers, YouTube viewers via `audienceOf`), labelled "Audience age / gender", never presented as authors.
 
 ## Audience & follower counts
 - Audience (`audienceOf` / `audienceHTML` in `src/app.template.html`): Instagram follower age & gender, cities, countries and Facebook follower cities, countries come from the Meta sync (`sma_meta._audience`, kept per month in `audience_hist`); YouTube uses its 90-day viewer breakdowns. Meta removed Facebook age & gender from the API in 2024, so those are typed in (`audience_manual.json`).
