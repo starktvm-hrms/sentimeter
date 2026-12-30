@@ -37,6 +37,10 @@ logo = (root / "src/brand/logo.svg").read_text()
 mark = lambda px: re.sub(r'<svg [^>]*>', f'<svg class="logo-mark" width="{px}" height="{px}" viewBox="0 0 64 64" aria-hidden="true">', logo.strip(), count=1)
 body = body.replace("__LOGO30__", mark(32)).replace("__LOGO28__", mark(28))
 (root / "public/logo.svg").write_text(logo)
+# maps for the countries / Indian states views (simplified from @svg-maps/world and @svg-maps/india, CC BY 4.0)
+(root / "public/vendor/maps").mkdir(parents=True, exist_ok=True)
+for f in ("world.json", "india.json"):
+    (root / "public/vendor/maps" / f).write_text((root / "src/maps" / f).read_text())
 (root / "public/logo-180.png").write_bytes((root / "src/brand/logo-180.png").read_bytes())
 # public/version.txt: lets anyone check which code the server has (no secrets in it)
 import datetime, subprocess

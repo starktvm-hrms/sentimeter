@@ -1038,9 +1038,9 @@ function T(doc) {
       return { period: { preset: "last_30" }, pages: [
         cover("Social listening report"),
         page("Mentions & sentiment", [L("mentions", 48, 70, 698, 440), L("sentiment", 48, 525, 698, 470)]),
-        page("Audience", [L("gender", 48, 70, 698, 230), L("countries", 48, 320, 698, 380), L("languages", 48, 720, 698, 320)]),
+        page("Audience", [L("gender", 48, 70, 698, 225), L("countries", 48, 310, 698, 455), L("languages", 48, 780, 698, 270)]),
         page("Reach & age", [L("reach", 48, 70, 698, 500), L("age", 48, 590, 698, 420)]),
-        page("Topic cloud", [L("cloud", 48, 70, 698, 560)]),
+        page("Regions & topics", [L("regions", 48, 70, 698, 470), L("cloud", 48, 560, 698, 460)]),
         page("Top mentions", [L("topmentions", 48, 70, 698, 980)]),
         page("Top influencers", [L("influencers", 48, 70, 698, 640), L("accounts", 48, 740, 698, 230)]),
         page("Sources", [L("srcmentions", 48, 70, 698, 420), L("srcreach", 48, 520, 698, 420)]),

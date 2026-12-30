@@ -24,6 +24,8 @@
 
 - Reports › Listening report (`renderListenReport`): a printable A4 report of one alert, sections in the Awario "Mention Statistics" order; it uses the top bar's alert, period and sources. Listening sources give no author age or gender: when mentions have none, it shows the alert's brand audience (Instagram/Facebook followers, YouTube viewers via `audienceOf`), labelled "Audience age / gender", never presented as authors. Its sections come from `lrSections`, shared with the report builder's "Listening report section" element (`lrsec`, `fitLr` shrinks a section to its box) and the "Listening Report (detailed)" template.
 
+- Mention locations: `geoOf` turns free-text profile locations into a country (ISO code, `m.ciso`/`m.country`) and, for India, a state (`m.siso`/`m.region`) using the map data's names plus aliases, flags and Indian cities; unrecognised text counts as no country. Countries and Indian states are drawn as maps (`geoMapHTML`, shapes in `src/maps/*.json` from @svg-maps, CC BY 4.0, copied to `public/vendor/maps`).
+
 ## Audience & follower counts
 - Audience (`audienceOf` / `audienceHTML` in `src/app.template.html`): Instagram follower age & gender, cities, countries and Facebook follower cities, countries come from the Meta sync (`sma_meta._audience`, kept per month in `audience_hist`); YouTube uses its 90-day viewer breakdowns. Meta removed Facebook age & gender from the API in 2024, so those are typed in (`audience_manual.json`).
 - Typed values (audience, follower counts in `follow_manual.json`) only fill gaps: automatic data always wins. Never overwrite or hide automatic data with typed values.
