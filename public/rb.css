@@ -268,3 +268,8 @@
 
 .rb-pn-in{font:inherit;font-size:12px;padding:2px 6px;border:1.5px solid var(--accent,#6739F5);border-radius:6px;background:#fff;color:var(--ink);max-width:100%}
 #rb-nav .rb-thl .t,#rb-pagebar .rb-pname{cursor:text}
+
+/* Listening report section element (styles of the Listening report page, lr-*) */
+.lr-w{overflow:hidden;color:#17132b;font-size:13px;line-height:1.4}.lr-wh{font-size:20px;font-weight:700;letter-spacing:-.01em;margin:0 0 10px}
+.lr-w .lr-tbl td{padding:7px 8px}.lr-w .lr-mgrid{gap:10px}.lr-w .lr-mc{padding:10px}.lr-w .lr-cloud{max-width:none}
+.lr-w svg[role="img"]{display:block;width:100%;height:auto;max-height:300px}.lr-w .lr-two svg[role="img"]{max-height:240px}

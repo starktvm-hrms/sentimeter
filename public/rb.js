@@ -567,6 +567,7 @@ const WIDGETS = {
   sov: { label: "Share of voice", ic: "sov", w: 360, h: 260, cfg: { basis: "followers", net: "ig", group: "all", limit: 6, alert: "", manual: "" } },
   topposts: { label: "Top performing posts", ic: "posts", w: 560, h: 330, cfg: { sort: "eng", limit: 3, campaign: "" } },
   postlist: { label: "Monthly posts", ic: "posts", w: 698, h: 600, cfg: { title: "Posts this period", layout: "cards", cols: 3, sort: "date_asc", paid: "all", combine: true, limit: 9, offset: 0, campaign: "" } },
+  lrsec: { label: "Listening report section", ic: "mentions", w: 698, h: 360, cfg: { lsec: "mentions", lplat: "X", lhead: true, limit: 10, alert: "" } },
   topmentions: { label: "Top mentions", ic: "mentions", w: 520, h: 300, cfg: { sort: "reach", limit: 4, tone: "all", alert: "" } },
   hashtags: { label: "Top hashtags", ic: "tags", w: 360, h: 240, cfg: { source: "listening", limit: 15, style: "cloud", alert: "" } },
   growth: { label: "Audience growth", ic: "growth", w: 460, h: 260, cfg: {} },
@@ -581,7 +582,7 @@ const WIDGETS = {
   compposts: { label: "Competitor posts", ic: "competitor", w: 698, h: 360, cfg: { net: "fb", cmetric: "eng", cstyle: "bars", group: "all", limit: 10 } }
 };
 const WIDGET_GROUPS = [["Metrics", ["kpi", "table", "platcompare", "growth", "followcmp", "followtbl", "audience"]], ["Charts", ["line", "bar", "area", "pie", "donut"]],
-  ["Listening & competitors", ["sentiment", "topmentions", "hashtags", "geo", "competitor", "sov"]], ["Content", ["pagecard", "contentmix", "contentcmp", "postlist", "topposts"]], ["X (public data)", ["xstats"]]];
+  ["Listening & competitors", ["lrsec", "sentiment", "topmentions", "hashtags", "geo", "competitor", "sov"]], ["Content", ["pagecard", "contentmix", "contentcmp", "postlist", "topposts"]], ["X (public data)", ["xstats"]]];
 
 function manualRows(txt) {
   return String(txt || "").split(/\n/).map(l => l.split(/[,\t]/)).filter(a => a.length >= 2 && a[0].trim() && !isNaN(parseFloat(a[1]))).map(a => [a[0].trim(), parseFloat(a[1])]);
@@ -739,6 +740,7 @@ function widgetBody(el, doc, c, w, h) {
   if (k === "pagecard") return pagecardBody(doc, c, b, w, h);
   if (k === "followcmp") return followcmpBody(doc, c, b, P, w, h);
   if (k === "followtbl") return followtblBody(doc, c, b, P, w, h);
+  if (k === "lrsec") return lrsecBody(doc, c, b, P, w, h);
   if (k === "contentmix" || k === "contentcmp") { const M = model(b, P), ps = postsOf(M, c.platform, c.campaign);
     if (ps.length < 1) return `<div class="rbc-empty">No posts in this period</div>`;
     const by = c.cby === "category" || (c.cby === "auto" && ((((b.extra || {}).config || {}).categories) || []).length) ? "category" : "format", rows = contentRows(ps, by, b);
@@ -776,6 +778,49 @@ function widgetBody(el, doc, c, w, h) {
 
 const net0 = c => AUD_NETS.some(x => x[0] === c.net) ? c.net : "instagram";
 /* Monthly follower comparison: the shared followCmp / followCmpHTML (app), at the element's size */
+/* Listening report section: one section of Reports › Listening report (shared lrSections), for the element's alert and period */
+function lrsecAlert(b, c) {
+  const id = c.alert || (((b.extra || {}).config || {}).alert_id) || "";
+  const nk = v => String(v || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+  return (id && id !== "__brand__" ? S.alerts.find(a => a.id === id) : null) || brandAlert(b.name) || S.alerts.find(a => !String(a.brand || "").trim() && nk(a.name) === nk(b.name)) || null;
+}
+function lrsecModel(b, c, P) {
+  const al = lrsecAlert(b, c); if (!al) return null;
+  const today = iso(new Date()), days = P.allDays.filter(k => k <= today), pd = P.prevDays || [];
+  const k = "LR|" + verKey(b) + "|" + al.id + "|" + P.from + "|" + P.to + "|" + MENTIONS.length + "|" + Object.keys(LR_AUD).join(",");
+  if (!MODELS.has(k)) {
+    const base = MENTIONS.filter(m => !isHidden(m) && matches(m, al));
+    const cur = base.filter(m => m.day >= P.from && m.day <= P.to), prev = pd.length ? base.filter(m => m.day >= pd[0] && m.day <= pd[pd.length - 1]) : [];
+    let R = null; try { R = lrSections(al, cur, prev, days.length ? days : P.allDays, pd.length > 0, [], () => { MODELS.clear(); if (ST && ST.doc) { renderStage(); renderNavSoon(); } }); } catch (e) { console.warn("lrsec", e); }
+    MODELS.set(k, R && { al, R });
+  }
+  return MODELS.get(k);
+}
+function lrsecBody(doc, c, b, P, w, h) {
+  const M = lrsecModel(b, c, P);
+  if (!M) return `<div class="rbc-empty">No listening alert for ${esc(b.name)}: choose one in this element's Content tab, or add an alert for the brand in Listening & Mentions</div>`;
+  const key = c.lsec === "inf" || c.lsec === "act" ? c.lsec + ":" + (c.lplat || "X") : c.lsec || "mentions";
+  const s = M.R.sections.find(x => x.key === key);
+  if (!s) return `<div class="rbc-empty">This section isn't available for ${esc(M.al.name)}</div>`;
+  const html = s.key === "topmentions" && s.top ? s.top(clamp(+c.limit || 10, 1, 10)) : s.html;
+  const W = WIDGETS.lrsec, ttl = c.title && c.title !== W.label ? c.title : s.title;
+  return `<div class="lr-w" style="height:${h}px"><div class="lr-wi">${c.lhead !== false ? `<div class="lr-wh">${esc(ttl)}</div>` : ""}${html}</div></div>`;
+}
+/* a section is taller than its box (it depends on the data): shrink it to fit, widening it by the same factor */
+function fitLr(root) {
+  (root || document).querySelectorAll(".lr-w").forEach(box => {
+    const inner = box.querySelector(":scope > .lr-wi"); if (!inner) return;
+    inner.style.transform = ""; inner.style.width = "";
+    const H = box.clientHeight; if (!H) return;
+    const n0 = inner.offsetHeight; if (n0 <= H + 1) return;
+    const sA = Math.max(.35, H / n0);   // shrink as it is (charts keep their shape, so this always fits)
+    let sB = sA;   // or widen while shrinking, so text and tables wrap less (better for lists)
+    for (let i = 0; i < 4; i++) { inner.style.width = (100 / sB).toFixed(2) + "%"; const n = inner.offsetHeight, nx = Math.min(1, H / n); if (Math.abs(nx - sB) < .005) { sB = nx; break; } sB = Math.max(.35, nx); }
+    inner.style.width = (100 / sB).toFixed(2) + "%"; const fitsB = inner.offsetHeight * sB <= H + 1;
+    const s = fitsB && sB > sA ? sB : sA;
+    inner.style.width = s === sA ? "" : (100 / s).toFixed(2) + "%"; inner.style.transformOrigin = "0 0"; inner.style.transform = `scale(${s.toFixed(4)})`;
+  });
+}
 /* Follower comparison table: months down the side, each platform's followers and % growth on the previous month */
 function followtblNets(b, c, end, n) {
   const pick = (c.nets || []).filter(k => FOLLOW_NETS.some(x => x[0] === k));
@@ -869,7 +914,7 @@ function widgetFields(k) {
     table: [...brand, "metrics", ...per], platcompare: [...brand, "metric", ...per, "manual"], sentiment: [...brand, "alert", ...per],
     competitor: [...brand, "net", "group", "limit"], sov: [...brand, "basis", "net", "group", "alert", "limit", ...per, "manual"],
     topposts: [...brand, "platform", "sort", "limit", "campaign", ...per],
-    postlist: [...brand, "platform", "paidf", "layout", "cols", "lsort", "limit", "offset", "combine", "campaign", ...per], topmentions: [...brand, "alert", "tone", "msort", "limit", ...per],
+    postlist: [...brand, "platform", "paidf", "layout", "cols", "lsort", "limit", "offset", "combine", "campaign", ...per], topmentions: [...brand, "alert", "tone", "msort", "limit", ...per], lrsec: [...brand, "alert", "lsec", "lplat", "lhead", "llimit", ...per],
     hashtags: [...brand, "source", "platform", "alert", "style", "limit", ...per], growth: [...brand, "platform", ...per], geo: [...brand, "alert", "limit", ...per],
     xstats: [...brand, "xshow", "limit", ...per],
     pagecard: [...brand, "pnet", "pparts", "pimgs"],
@@ -987,6 +1032,22 @@ function T(doc) {
           w("topmentions", 48, 598, 340, 400, { title: "Most positive", tone: "pos", limit: 3 }), w("topmentions", 402, 598, 344, 400, { title: "Most negative", tone: "neg", limit: 3 })])
       ]
     }),
+    listenfull: () => {
+      const L = (sec, x, y, ww, hh, cfg) => w("lrsec", x, y, ww, hh, { lsec: sec, showTitle: false, lhead: true, ...(cfg || {}) });
+      const srcs = ["X", "Instagram", "Facebook", "News/Blogs"];
+      return { period: { preset: "last_30" }, pages: [
+        cover("Social listening report"),
+        page("Mentions & sentiment", [L("mentions", 48, 70, 698, 440), L("sentiment", 48, 525, 698, 470)]),
+        page("Audience", [L("gender", 48, 70, 698, 230), L("countries", 48, 320, 698, 380), L("languages", 48, 720, 698, 320)]),
+        page("Reach & age", [L("reach", 48, 70, 698, 500), L("age", 48, 590, 698, 420)]),
+        page("Topic cloud", [L("cloud", 48, 70, 698, 560)]),
+        page("Top mentions", [L("topmentions", 48, 70, 698, 980)]),
+        page("Top influencers", [L("influencers", 48, 70, 698, 640), L("accounts", 48, 740, 698, 230)]),
+        page("Sources", [L("srcmentions", 48, 70, 698, 420), L("srcreach", 48, 520, 698, 420)]),
+        page("Most active", [L("active", 48, 70, 698, 640)]),
+        ...srcs.map(pl => page(pl, [L("inf", 48, 70, 698, 470, { lplat: pl }), L("act", 48, 570, 698, 470, { lplat: pl })]))
+      ] };
+    },
     listening: () => ({
       period: { preset: "last_30" }, pages: [
         cover("Social listening report"),
@@ -1018,6 +1079,7 @@ const TEMPLATE_LIST = [["monthly", "Monthly Social Media Report", "Cover, execut
   ["competitor", "Competitor Analysis Report", "Followers vs competitors and share of voice."],
   ["sentiment", "Brand Sentiment Report", "Sentiment split, trend, and the most positive and negative mentions."],
   ["listening", "Social Listening Report", "Mentions, reach, hashtags, countries and top conversations."],
+  ["listenfull", "Listening Report (detailed)", "Every section of Reports › Listening report: mentions, sentiment, audience, reach, topics, top mentions, influencers, sources and most active."],
   ["quarterly", "Quarterly Marketing Report", "Quarter summary, content, audience, sentiment and competitors."]];
 function applyBuiltin(doc, key) {
   ST = ST || { doc, page: 0, sel: [] };
@@ -1595,6 +1657,7 @@ function renderStage() {
     const t = $q(`.rb-el[data-id="${ST.editing}"] .rb-txt`, host);
     if (t && document.activeElement !== t) { t.focus(); const r = document.createRange(); r.selectNodeContents(t); r.collapse(false); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
   }
+  fitLr(host);
   drawOverlay();
 }
 function selBox(els) {
@@ -1988,6 +2051,7 @@ function renderNav() {
     return `<div class="rb-th${i === ST.page ? " on" : ""}" draggable="true" data-pi="${i}" title="${esc(lbl)} · double-click the name to rename"><div class="rb-thv" style="width:${TW}px;height:${Math.round(ph * s)}px"><div style="transform:scale(${s});transform-origin:0 0;width:${pw}px;height:${ph}px">${pageHTML(doc, i, "thumb")}</div></div>
       <div class="rb-thl"><span class="n">${i + 1}</span><span class="t">${esc(lbl)}</span><button type="button" class="rb-thm" data-pmenu="${i}" aria-label="Page options">⋯</button></div></div>`; }).join("") +
     `<button type="button" class="rb-addpage" data-act="addpage">+ Add page</button>`;
+  fitLr(nav);
 }
 
 /* ----- uploads ----- */
@@ -2218,6 +2282,10 @@ function widgetPanel(e) {
     manual: F("Manual data", `<textarea ${ck("manual")} rows="4" placeholder="Label, value&#10;Facebook, 1200">${esc(c.manual || "")}</textarea>`, "One 'Label, value' per line replaces the live data in this widget only."),
     metrics: `<div class="rb-f"><span>Columns</span><div class="rb-chks">${Object.entries(METRICS).filter(([, d]) => !d.listen).map(([m, d]) => `<label class="rb-chk"><input type="checkbox" data-act="tmetric" value="${m}" ${(c.metrics || []).includes(m) ? "checked" : ""}> ${esc(d.l)}</label>`).join("")}</div></div>`,
     alert: F("Listening alert", inSel(ck("alert"), alerts, c.alert)),
+    lsec: F("Section", inSel(ck("lsec"), LR_KEYS, c.lsec || "mentions"), "The same section as Reports › Listening report, for this element's alert and period."),
+    lplat: c.lsec === "inf" || c.lsec === "act" ? F("Source", inSel(ck("lplat"), PLATFORMS.map(x => [x, x]), c.lplat || "X")) : "",
+    lhead: inChk(ck("lhead"), c.lhead !== false, "Show the section heading"),
+    llimit: c.lsec === "topmentions" ? F("Mentions shown", inNum(ck("limit"), c.limit || 10, { min: 1, max: 10 })) : "",
     net: F("Network", inSel(ck("net"), CNET, c.net)),
     group: F("Competitor group", inSel(ck("group"), [["all", "All competitors"], ["national", "Domestic"], ["international", "International"]], c.group)),
     basis: F("Based on", inSel(ck("basis"), [["followers", "Followers (competitor data)"], ["mentions", "Mentions (listening)"]], c.basis)),
@@ -2446,7 +2514,7 @@ function exportHost(doc) {
   let h = $q("#rb-exphost"); if (h) h.remove();
   h = document.createElement("div"); h.id = "rb-exphost";
   h.innerHTML = doc.pages.map((p, i) => pageHTML(doc, i, "export")).join("");
-  document.body.appendChild(h); return h;
+  document.body.appendChild(h); fitLr(h); return h;
 }
 async function pageCanvas(node, scale) {
   return html2canvas(node, { scale, useCORS: true, backgroundColor: "#ffffff", logging: false, imageTimeout: 15000 });
@@ -2641,6 +2709,7 @@ function renderPreview(root) {
     const W = mob ? 340 : Math.min(980, wrap.clientWidth - 40);
     wrap.innerHTML = (mob ? `<div class="rb-phone"><div class="rb-phone-in">` : "") + doc.pages.map((p, i) => { const [pw, ph] = pageDims(doc, p), s = W / pw;
       return `<div class="rb-pv" style="width:${W}px;height:${Math.round(ph * s)}px"><div style="transform:scale(${s});transform-origin:0 0;width:${pw}px;height:${ph}px">${pageHTML(doc, i, "view")}</div></div>`; }).join("") + (mob ? `</div></div>` : "");
+    fitLr(wrap);
   });
   root.onclick = async ev => {
     const pm = ev.target.closest("[data-pmode]"); if (pm) { ST.pmode = pm.dataset.pmode; renderPreview(root); return; }
@@ -2750,6 +2819,7 @@ function bsePreview() {
   const d = BSE.doc, [pw, ph] = pageDims(d, d.pages[1]), w = host.clientWidth || 560, z = Math.min(1, w / pw);
   host.style.height = Math.round(ph * z) + "px";   // an inner page (page 2): the first page often hides the header
   host.innerHTML = `<div style="transform:scale(${z});transform-origin:0 0;width:${pw}px;height:${ph}px">${pageHTML(d, 1, "view")}</div>`;
+  fitLr(host);
   const msg = $q("#bse-msg"), dirty = JSON.stringify([d.header, d.footer]) !== BSE.saved; if (msg) msg.textContent = dirty ? "Unsaved changes" : "";
   const sv = $q('[data-bse="save"]'); if (sv) sv.disabled = !dirty && !!(BSE.has && BSE.has.header && BSE.has.footer);
 }
@@ -2801,7 +2871,7 @@ async function renderLibrary(root) {
       <span class="spacer"></span><select id="rb-lbrand" aria-label="Filter by brand" ${LIST.tab === "brands" ? "hidden" : ""}><option value="">All brands</option>${SMA.brands.map(b => opt(b.id, b.name, bf)).join("")}</select></div>
     ${LIST.tab === "brands" ? `<div id="rb-bse"><div class="rb-loading"><span class="rb-spin"></span>Loading…</div></div>` : LIST.tab === "reports" ? (reports.length ? `<div class="card"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Report</th><th>Brand</th><th>Period</th><th>Pages</th><th>Updated</th><th></th></tr></thead><tbody>${reports.map(row).join("")}</tbody></table></div></div>`
       : `<div class="card"><div class="rb-empty-state">${icon("table", 40)}<h3>No ${isPaidList() ? "paid ads" : "custom"} reports${bf ? " for this brand" : ""} yet</h3><p>${isPaidList() ? "Pick a brand and period, start from a paid media template or a blank page, and drag in spend, results, campaigns and top ads from the brand's Meta ad accounts." : "Pick a brand and period, start from a template or a blank page, and drag in analytics and your own content."}</p><a class="btn primary" href="${newHash()}">Create your first report</a></div></div>`)
-    : `<div class="rb-subh2">Sentimeter templates</div><div class="rb-tplgrid">${tplList().map(([k, n, d]) => `<div class="rb-tplcard"><div class="rb-tplic">${icon(k.startsWith("paid_") ? (k === "paid_campaign" ? "table" : k === "paid_onepage" ? "kpi" : "bar") : k === "competitor" ? "competitor" : k === "sentiment" ? "sentiment" : k === "listening" ? "mentions" : k === "campaign" ? "tags" : "line", 26)}</div><b>${esc(n)}</b><span>${esc(d)}</span><a class="btn primary" href="${newHash()}" data-usetpl="b:${k}">Use template</a></div>`).join("")}</div>
+    : `<div class="rb-subh2">Sentimeter templates</div><div class="rb-tplgrid">${tplList().map(([k, n, d]) => `<div class="rb-tplcard"><div class="rb-tplic">${icon(k.startsWith("paid_") ? (k === "paid_campaign" ? "table" : k === "paid_onepage" ? "kpi" : "bar") : k === "competitor" ? "competitor" : k === "sentiment" ? "sentiment" : k === "listening" || k === "listenfull" ? "mentions" : k === "campaign" ? "tags" : "line", 26)}</div><b>${esc(n)}</b><span>${esc(d)}</span><a class="btn primary" href="${newHash()}" data-usetpl="b:${k}">Use template</a></div>`).join("")}</div>
       <div class="rb-subh2">Your templates</div>${tpls.length ? `<div class="card"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Template</th><th>For</th><th>Pages</th><th>Updated</th><th></th></tr></thead><tbody>${tpls.map(i => `<tr><td><b>${esc(i.name)}</b></td><td>${esc(brandName(i.template_for) || "All brands")}</td><td>${i.pages}</td><td>${relAgo(i.updated)}</td>
         <td class="r" style="white-space:nowrap"><a class="btn primary" href="${newHash()}" data-usetpl="s:${i.id}">Use</a> <a class="btn" href="#builder-${i.id}">Edit</a> <button type="button" class="btn" data-dupr="${i.id}">Duplicate</button> <button type="button" class="btn danger" data-delr="${i.id}">Delete</button></td></tr>`).join("")}</tbody></table></div></div>`
       : `<p class="hint">Open any report and click <b>Save as Template</b> to reuse its layout, for every brand or for one client.</p>`}`}`;
@@ -3044,7 +3114,7 @@ function onField(ev, final) {
     if (t.dataset.k.startsWith("props.font") && v) loadGoogleFont(v);
     if (t.dataset.k.startsWith("props.cfg")) { const e = els[0]; if (t.dataset.k === "props.cfg.brand") ensureData(doc).then(() => { renderStage(); renderNavSoon(); }); }
     renderStage(); renderNavSoon();
-    if (final) { commit("edit"); if (/cfg\.(mode|source|basis|period|brand|layout|offset|limit|paid|platform|combine|campaign|plevel|adid|q|dim|gmetric)|ratio|^props\.(bgShape|mode)$|cfg\.net$/.test(t.dataset.k)) renderRight(); }
+    if (final) { commit("edit"); if (/cfg\.(mode|source|basis|period|brand|layout|offset|limit|paid|platform|combine|campaign|plevel|adid|q|dim|gmetric)|ratio|^props\.(bgShape|mode)$|cfg\.net$|cfg\.lsec$/.test(t.dataset.k)) renderRight(); }
     return;
   }
   if (t.dataset.pg) { setPath(curPage(), t.dataset.pg, v); renderStage(); renderNavSoon(); if (final) { commit("page"); if (t.dataset.pg === "orientation" && ST.fit) { ST.zoom = fitZoom(); renderStage(); } if (t.dataset.pg === "name") renderNav(); } return; }

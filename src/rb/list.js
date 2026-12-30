@@ -93,6 +93,7 @@ function bsePreview() {
   const d = BSE.doc, [pw, ph] = pageDims(d, d.pages[1]), w = host.clientWidth || 560, z = Math.min(1, w / pw);
   host.style.height = Math.round(ph * z) + "px";   // an inner page (page 2): the first page often hides the header
   host.innerHTML = `<div style="transform:scale(${z});transform-origin:0 0;width:${pw}px;height:${ph}px">${pageHTML(d, 1, "view")}</div>`;
+  fitLr(host);
   const msg = $q("#bse-msg"), dirty = JSON.stringify([d.header, d.footer]) !== BSE.saved; if (msg) msg.textContent = dirty ? "Unsaved changes" : "";
   const sv = $q('[data-bse="save"]'); if (sv) sv.disabled = !dirty && !!(BSE.has && BSE.has.header && BSE.has.footer);
 }
@@ -144,7 +145,7 @@ async function renderLibrary(root) {
       <span class="spacer"></span><select id="rb-lbrand" aria-label="Filter by brand" ${LIST.tab === "brands" ? "hidden" : ""}><option value="">All brands</option>${SMA.brands.map(b => opt(b.id, b.name, bf)).join("")}</select></div>
     ${LIST.tab === "brands" ? `<div id="rb-bse"><div class="rb-loading"><span class="rb-spin"></span>Loading…</div></div>` : LIST.tab === "reports" ? (reports.length ? `<div class="card"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Report</th><th>Brand</th><th>Period</th><th>Pages</th><th>Updated</th><th></th></tr></thead><tbody>${reports.map(row).join("")}</tbody></table></div></div>`
       : `<div class="card"><div class="rb-empty-state">${icon("table", 40)}<h3>No ${isPaidList() ? "paid ads" : "custom"} reports${bf ? " for this brand" : ""} yet</h3><p>${isPaidList() ? "Pick a brand and period, start from a paid media template or a blank page, and drag in spend, results, campaigns and top ads from the brand's Meta ad accounts." : "Pick a brand and period, start from a template or a blank page, and drag in analytics and your own content."}</p><a class="btn primary" href="${newHash()}">Create your first report</a></div></div>`)
-    : `<div class="rb-subh2">Sentimeter templates</div><div class="rb-tplgrid">${tplList().map(([k, n, d]) => `<div class="rb-tplcard"><div class="rb-tplic">${icon(k.startsWith("paid_") ? (k === "paid_campaign" ? "table" : k === "paid_onepage" ? "kpi" : "bar") : k === "competitor" ? "competitor" : k === "sentiment" ? "sentiment" : k === "listening" ? "mentions" : k === "campaign" ? "tags" : "line", 26)}</div><b>${esc(n)}</b><span>${esc(d)}</span><a class="btn primary" href="${newHash()}" data-usetpl="b:${k}">Use template</a></div>`).join("")}</div>
+    : `<div class="rb-subh2">Sentimeter templates</div><div class="rb-tplgrid">${tplList().map(([k, n, d]) => `<div class="rb-tplcard"><div class="rb-tplic">${icon(k.startsWith("paid_") ? (k === "paid_campaign" ? "table" : k === "paid_onepage" ? "kpi" : "bar") : k === "competitor" ? "competitor" : k === "sentiment" ? "sentiment" : k === "listening" || k === "listenfull" ? "mentions" : k === "campaign" ? "tags" : "line", 26)}</div><b>${esc(n)}</b><span>${esc(d)}</span><a class="btn primary" href="${newHash()}" data-usetpl="b:${k}">Use template</a></div>`).join("")}</div>
       <div class="rb-subh2">Your templates</div>${tpls.length ? `<div class="card"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Template</th><th>For</th><th>Pages</th><th>Updated</th><th></th></tr></thead><tbody>${tpls.map(i => `<tr><td><b>${esc(i.name)}</b></td><td>${esc(brandName(i.template_for) || "All brands")}</td><td>${i.pages}</td><td>${relAgo(i.updated)}</td>
         <td class="r" style="white-space:nowrap"><a class="btn primary" href="${newHash()}" data-usetpl="s:${i.id}">Use</a> <a class="btn" href="#builder-${i.id}">Edit</a> <button type="button" class="btn" data-dupr="${i.id}">Duplicate</button> <button type="button" class="btn danger" data-delr="${i.id}">Delete</button></td></tr>`).join("")}</tbody></table></div></div>`
       : `<p class="hint">Open any report and click <b>Save as Template</b> to reuse its layout, for every brand or for one client.</p>`}`}`;
@@ -387,7 +388,7 @@ function onField(ev, final) {
     if (t.dataset.k.startsWith("props.font") && v) loadGoogleFont(v);
     if (t.dataset.k.startsWith("props.cfg")) { const e = els[0]; if (t.dataset.k === "props.cfg.brand") ensureData(doc).then(() => { renderStage(); renderNavSoon(); }); }
     renderStage(); renderNavSoon();
-    if (final) { commit("edit"); if (/cfg\.(mode|source|basis|period|brand|layout|offset|limit|paid|platform|combine|campaign|plevel|adid|q|dim|gmetric)|ratio|^props\.(bgShape|mode)$|cfg\.net$/.test(t.dataset.k)) renderRight(); }
+    if (final) { commit("edit"); if (/cfg\.(mode|source|basis|period|brand|layout|offset|limit|paid|platform|combine|campaign|plevel|adid|q|dim|gmetric)|ratio|^props\.(bgShape|mode)$|cfg\.net$|cfg\.lsec$/.test(t.dataset.k)) renderRight(); }
     return;
   }
   if (t.dataset.pg) { setPath(curPage(), t.dataset.pg, v); renderStage(); renderNavSoon(); if (final) { commit("page"); if (t.dataset.pg === "orientation" && ST.fit) { ST.zoom = fitZoom(); renderStage(); } if (t.dataset.pg === "name") renderNav(); } return; }

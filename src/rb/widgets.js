@@ -32,6 +32,7 @@ const WIDGETS = {
   sov: { label: "Share of voice", ic: "sov", w: 360, h: 260, cfg: { basis: "followers", net: "ig", group: "all", limit: 6, alert: "", manual: "" } },
   topposts: { label: "Top performing posts", ic: "posts", w: 560, h: 330, cfg: { sort: "eng", limit: 3, campaign: "" } },
   postlist: { label: "Monthly posts", ic: "posts", w: 698, h: 600, cfg: { title: "Posts this period", layout: "cards", cols: 3, sort: "date_asc", paid: "all", combine: true, limit: 9, offset: 0, campaign: "" } },
+  lrsec: { label: "Listening report section", ic: "mentions", w: 698, h: 360, cfg: { lsec: "mentions", lplat: "X", lhead: true, limit: 10, alert: "" } },
   topmentions: { label: "Top mentions", ic: "mentions", w: 520, h: 300, cfg: { sort: "reach", limit: 4, tone: "all", alert: "" } },
   hashtags: { label: "Top hashtags", ic: "tags", w: 360, h: 240, cfg: { source: "listening", limit: 15, style: "cloud", alert: "" } },
   growth: { label: "Audience growth", ic: "growth", w: 460, h: 260, cfg: {} },
@@ -46,7 +47,7 @@ const WIDGETS = {
   compposts: { label: "Competitor posts", ic: "competitor", w: 698, h: 360, cfg: { net: "fb", cmetric: "eng", cstyle: "bars", group: "all", limit: 10 } }
 };
 const WIDGET_GROUPS = [["Metrics", ["kpi", "table", "platcompare", "growth", "followcmp", "followtbl", "audience"]], ["Charts", ["line", "bar", "area", "pie", "donut"]],
-  ["Listening & competitors", ["sentiment", "topmentions", "hashtags", "geo", "competitor", "sov"]], ["Content", ["pagecard", "contentmix", "contentcmp", "postlist", "topposts"]], ["X (public data)", ["xstats"]]];
+  ["Listening & competitors", ["lrsec", "sentiment", "topmentions", "hashtags", "geo", "competitor", "sov"]], ["Content", ["pagecard", "contentmix", "contentcmp", "postlist", "topposts"]], ["X (public data)", ["xstats"]]];
 
 function manualRows(txt) {
   return String(txt || "").split(/\n/).map(l => l.split(/[,\t]/)).filter(a => a.length >= 2 && a[0].trim() && !isNaN(parseFloat(a[1]))).map(a => [a[0].trim(), parseFloat(a[1])]);
@@ -204,6 +205,7 @@ function widgetBody(el, doc, c, w, h) {
   if (k === "pagecard") return pagecardBody(doc, c, b, w, h);
   if (k === "followcmp") return followcmpBody(doc, c, b, P, w, h);
   if (k === "followtbl") return followtblBody(doc, c, b, P, w, h);
+  if (k === "lrsec") return lrsecBody(doc, c, b, P, w, h);
   if (k === "contentmix" || k === "contentcmp") { const M = model(b, P), ps = postsOf(M, c.platform, c.campaign);
     if (ps.length < 1) return `<div class="rbc-empty">No posts in this period</div>`;
     const by = c.cby === "category" || (c.cby === "auto" && ((((b.extra || {}).config || {}).categories) || []).length) ? "category" : "format", rows = contentRows(ps, by, b);
@@ -241,6 +243,49 @@ function widgetBody(el, doc, c, w, h) {
 
 const net0 = c => AUD_NETS.some(x => x[0] === c.net) ? c.net : "instagram";
 /* Monthly follower comparison: the shared followCmp / followCmpHTML (app), at the element's size */
+/* Listening report section: one section of Reports › Listening report (shared lrSections), for the element's alert and period */
+function lrsecAlert(b, c) {
+  const id = c.alert || (((b.extra || {}).config || {}).alert_id) || "";
+  const nk = v => String(v || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+  return (id && id !== "__brand__" ? S.alerts.find(a => a.id === id) : null) || brandAlert(b.name) || S.alerts.find(a => !String(a.brand || "").trim() && nk(a.name) === nk(b.name)) || null;
+}
+function lrsecModel(b, c, P) {
+  const al = lrsecAlert(b, c); if (!al) return null;
+  const today = iso(new Date()), days = P.allDays.filter(k => k <= today), pd = P.prevDays || [];
+  const k = "LR|" + verKey(b) + "|" + al.id + "|" + P.from + "|" + P.to + "|" + MENTIONS.length + "|" + Object.keys(LR_AUD).join(",");
+  if (!MODELS.has(k)) {
+    const base = MENTIONS.filter(m => !isHidden(m) && matches(m, al));
+    const cur = base.filter(m => m.day >= P.from && m.day <= P.to), prev = pd.length ? base.filter(m => m.day >= pd[0] && m.day <= pd[pd.length - 1]) : [];
+    let R = null; try { R = lrSections(al, cur, prev, days.length ? days : P.allDays, pd.length > 0, [], () => { MODELS.clear(); if (ST && ST.doc) { renderStage(); renderNavSoon(); } }); } catch (e) { console.warn("lrsec", e); }
+    MODELS.set(k, R && { al, R });
+  }
+  return MODELS.get(k);
+}
+function lrsecBody(doc, c, b, P, w, h) {
+  const M = lrsecModel(b, c, P);
+  if (!M) return `<div class="rbc-empty">No listening alert for ${esc(b.name)}: choose one in this element's Content tab, or add an alert for the brand in Listening & Mentions</div>`;
+  const key = c.lsec === "inf" || c.lsec === "act" ? c.lsec + ":" + (c.lplat || "X") : c.lsec || "mentions";
+  const s = M.R.sections.find(x => x.key === key);
+  if (!s) return `<div class="rbc-empty">This section isn't available for ${esc(M.al.name)}</div>`;
+  const html = s.key === "topmentions" && s.top ? s.top(clamp(+c.limit || 10, 1, 10)) : s.html;
+  const W = WIDGETS.lrsec, ttl = c.title && c.title !== W.label ? c.title : s.title;
+  return `<div class="lr-w" style="height:${h}px"><div class="lr-wi">${c.lhead !== false ? `<div class="lr-wh">${esc(ttl)}</div>` : ""}${html}</div></div>`;
+}
+/* a section is taller than its box (it depends on the data): shrink it to fit, widening it by the same factor */
+function fitLr(root) {
+  (root || document).querySelectorAll(".lr-w").forEach(box => {
+    const inner = box.querySelector(":scope > .lr-wi"); if (!inner) return;
+    inner.style.transform = ""; inner.style.width = "";
+    const H = box.clientHeight; if (!H) return;
+    const n0 = inner.offsetHeight; if (n0 <= H + 1) return;
+    const sA = Math.max(.35, H / n0);   // shrink as it is (charts keep their shape, so this always fits)
+    let sB = sA;   // or widen while shrinking, so text and tables wrap less (better for lists)
+    for (let i = 0; i < 4; i++) { inner.style.width = (100 / sB).toFixed(2) + "%"; const n = inner.offsetHeight, nx = Math.min(1, H / n); if (Math.abs(nx - sB) < .005) { sB = nx; break; } sB = Math.max(.35, nx); }
+    inner.style.width = (100 / sB).toFixed(2) + "%"; const fitsB = inner.offsetHeight * sB <= H + 1;
+    const s = fitsB && sB > sA ? sB : sA;
+    inner.style.width = s === sA ? "" : (100 / s).toFixed(2) + "%"; inner.style.transformOrigin = "0 0"; inner.style.transform = `scale(${s.toFixed(4)})`;
+  });
+}
 /* Follower comparison table: months down the side, each platform's followers and % growth on the previous month */
 function followtblNets(b, c, end, n) {
   const pick = (c.nets || []).filter(k => FOLLOW_NETS.some(x => x[0] === k));
@@ -334,7 +379,7 @@ function widgetFields(k) {
     table: [...brand, "metrics", ...per], platcompare: [...brand, "metric", ...per, "manual"], sentiment: [...brand, "alert", ...per],
     competitor: [...brand, "net", "group", "limit"], sov: [...brand, "basis", "net", "group", "alert", "limit", ...per, "manual"],
     topposts: [...brand, "platform", "sort", "limit", "campaign", ...per],
-    postlist: [...brand, "platform", "paidf", "layout", "cols", "lsort", "limit", "offset", "combine", "campaign", ...per], topmentions: [...brand, "alert", "tone", "msort", "limit", ...per],
+    postlist: [...brand, "platform", "paidf", "layout", "cols", "lsort", "limit", "offset", "combine", "campaign", ...per], topmentions: [...brand, "alert", "tone", "msort", "limit", ...per], lrsec: [...brand, "alert", "lsec", "lplat", "lhead", "llimit", ...per],
     hashtags: [...brand, "source", "platform", "alert", "style", "limit", ...per], growth: [...brand, "platform", ...per], geo: [...brand, "alert", "limit", ...per],
     xstats: [...brand, "xshow", "limit", ...per],
     pagecard: [...brand, "pnet", "pparts", "pimgs"],

@@ -103,6 +103,22 @@ function T(doc) {
           w("topmentions", 48, 598, 340, 400, { title: "Most positive", tone: "pos", limit: 3 }), w("topmentions", 402, 598, 344, 400, { title: "Most negative", tone: "neg", limit: 3 })])
       ]
     }),
+    listenfull: () => {
+      const L = (sec, x, y, ww, hh, cfg) => w("lrsec", x, y, ww, hh, { lsec: sec, showTitle: false, lhead: true, ...(cfg || {}) });
+      const srcs = ["X", "Instagram", "Facebook", "News/Blogs"];
+      return { period: { preset: "last_30" }, pages: [
+        cover("Social listening report"),
+        page("Mentions & sentiment", [L("mentions", 48, 70, 698, 440), L("sentiment", 48, 525, 698, 470)]),
+        page("Audience", [L("gender", 48, 70, 698, 230), L("countries", 48, 320, 698, 380), L("languages", 48, 720, 698, 320)]),
+        page("Reach & age", [L("reach", 48, 70, 698, 500), L("age", 48, 590, 698, 420)]),
+        page("Topic cloud", [L("cloud", 48, 70, 698, 560)]),
+        page("Top mentions", [L("topmentions", 48, 70, 698, 980)]),
+        page("Top influencers", [L("influencers", 48, 70, 698, 640), L("accounts", 48, 740, 698, 230)]),
+        page("Sources", [L("srcmentions", 48, 70, 698, 420), L("srcreach", 48, 520, 698, 420)]),
+        page("Most active", [L("active", 48, 70, 698, 640)]),
+        ...srcs.map(pl => page(pl, [L("inf", 48, 70, 698, 470, { lplat: pl }), L("act", 48, 570, 698, 470, { lplat: pl })]))
+      ] };
+    },
     listening: () => ({
       period: { preset: "last_30" }, pages: [
         cover("Social listening report"),
@@ -134,6 +150,7 @@ const TEMPLATE_LIST = [["monthly", "Monthly Social Media Report", "Cover, execut
   ["competitor", "Competitor Analysis Report", "Followers vs competitors and share of voice."],
   ["sentiment", "Brand Sentiment Report", "Sentiment split, trend, and the most positive and negative mentions."],
   ["listening", "Social Listening Report", "Mentions, reach, hashtags, countries and top conversations."],
+  ["listenfull", "Listening Report (detailed)", "Every section of Reports › Listening report: mentions, sentiment, audience, reach, topics, top mentions, influencers, sources and most active."],
   ["quarterly", "Quarterly Marketing Report", "Quarter summary, content, audience, sentiment and competitors."]];
 function applyBuiltin(doc, key) {
   ST = ST || { doc, page: 0, sel: [] };

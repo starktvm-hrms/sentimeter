@@ -40,7 +40,7 @@ function exportHost(doc) {
   let h = $q("#rb-exphost"); if (h) h.remove();
   h = document.createElement("div"); h.id = "rb-exphost";
   h.innerHTML = doc.pages.map((p, i) => pageHTML(doc, i, "export")).join("");
-  document.body.appendChild(h); return h;
+  document.body.appendChild(h); fitLr(h); return h;
 }
 async function pageCanvas(node, scale) {
   return html2canvas(node, { scale, useCORS: true, backgroundColor: "#ffffff", logging: false, imageTimeout: 15000 });
@@ -235,6 +235,7 @@ function renderPreview(root) {
     const W = mob ? 340 : Math.min(980, wrap.clientWidth - 40);
     wrap.innerHTML = (mob ? `<div class="rb-phone"><div class="rb-phone-in">` : "") + doc.pages.map((p, i) => { const [pw, ph] = pageDims(doc, p), s = W / pw;
       return `<div class="rb-pv" style="width:${W}px;height:${Math.round(ph * s)}px"><div style="transform:scale(${s});transform-origin:0 0;width:${pw}px;height:${ph}px">${pageHTML(doc, i, "view")}</div></div>`; }).join("") + (mob ? `</div></div>` : "");
+    fitLr(wrap);
   });
   root.onclick = async ev => {
     const pm = ev.target.closest("[data-pmode]"); if (pm) { ST.pmode = pm.dataset.pmode; renderPreview(root); return; }

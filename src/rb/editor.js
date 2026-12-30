@@ -170,6 +170,7 @@ function renderStage() {
     const t = $q(`.rb-el[data-id="${ST.editing}"] .rb-txt`, host);
     if (t && document.activeElement !== t) { t.focus(); const r = document.createRange(); r.selectNodeContents(t); r.collapse(false); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
   }
+  fitLr(host);
   drawOverlay();
 }
 function selBox(els) {
@@ -563,6 +564,7 @@ function renderNav() {
     return `<div class="rb-th${i === ST.page ? " on" : ""}" draggable="true" data-pi="${i}" title="${esc(lbl)} · double-click the name to rename"><div class="rb-thv" style="width:${TW}px;height:${Math.round(ph * s)}px"><div style="transform:scale(${s});transform-origin:0 0;width:${pw}px;height:${ph}px">${pageHTML(doc, i, "thumb")}</div></div>
       <div class="rb-thl"><span class="n">${i + 1}</span><span class="t">${esc(lbl)}</span><button type="button" class="rb-thm" data-pmenu="${i}" aria-label="Page options">⋯</button></div></div>`; }).join("") +
     `<button type="button" class="rb-addpage" data-act="addpage">+ Add page</button>`;
+  fitLr(nav);
 }
 
 /* ----- uploads ----- */
